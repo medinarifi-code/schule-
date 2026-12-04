@@ -1,0 +1,103 @@
+// ============================================================
+//  LAVA RUSH 3D – Online-Bestenliste
+//  Nutzt das Firebase-Projekt der Schul-App (js/firebase.js).
+//  Wird vom Spiel erst geladen, wenn die Bestenliste gebraucht wird,
+//  damit das Spiel auch ohne Internet funktioniert.
+// ============================================================
+import { auth, db } from "../js/firebase.js";
+import {
+  signInAnonymously,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  doc, getDoc, setDoc, serverTimestamp, collection, query, where, orderBy, limit, getDocs, getCountFromServer,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const PLAYERS = "lavaPlayers"; // ein Dokument pro Spieler (Dokument-ID = anonyme Nutzer-ID)
+const GROUPS = "lavaGroups";   // Freundes-Gruppen (Dokument-ID = 6-stelliger Code)
+
+let uidPromise = null;
+let myUid = null;
+
+// Bricht ab, wenn der Server nicht antwortet (z. B. kein Internet)
+const withTimeout = (p, ms = 12000) =>
+  Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
+// Anonym anmelden (wie die Schul-App) und die Nutzer-ID liefern
+function ready() {
+  if (!uidPromise) {
+    uidPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("timeout")), 15000);
+      const stop = onAuthStateChanged(auth, (user) => {
+        if (user) { clearTimeout(timer); stop(); myUid = user.uid; resolve(user.uid); }
+      });
+      signInAnonymously(auth).catch((e) => { clearTimeout(timer); reject(e); });
+    }).catch((e) => { uidPromise = null; throw e; });
+  }
+  return uidPromise;
+}
+
+export const uid = () => myUid;
+
+// Eigenen Eintrag speichern. Der Rekord wird nie kleiner.
+export async function submit({ name, best, score, skin, groups }) {
+  const id = await ready();
+  const ref = doc(db, PLAYERS, id);
+  const old = await withTimeout(getDoc(ref));
+  const o = old.exists() ? old.data() : {};
+  const data = {
+    name: String(name).slice(0, 16),
+    best: Math.min(5000, Math.max(best | 0, o.best | 0)),
+    score: Math.min(10000000, Math.max(score | 0, o.score | 0)),
+    skin: String(skin).slice(0, 16),
+    groups: groups.slice(0, 5),
+    updatedAt: serverTimestamp(),
+  };
+  await withTimeout(setDoc(ref, data));
+  return data;
+}
+
+// Weltweite Top-Liste
+export async function top(n = 25) {
+  await ready();
+  const snap = await withTimeout(getDocs(query(collection(db, PLAYERS), orderBy("best", "desc"), limit(n))));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+// Eigener Platz weltweit = Anzahl Spieler mit mehr Metern + 1
+export async function worldRank(best) {
+  await ready();
+  const snap = await withTimeout(getCountFromServer(query(collection(db, PLAYERS), where("best", ">", best | 0))));
+  return snap.data().count + 1;
+}
+
+// Alle Mitglieder einer Gruppe, sortiert nach Rekord
+export async function groupMembers(code) {
+  await ready();
+  const snap = await withTimeout(getDocs(query(collection(db, PLAYERS), where("groups", "array-contains", code), limit(200))));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.best - a.best) || (b.score - a.score));
+}
+
+export async function getGroup(code) {
+  await ready();
+  const snap = await withTimeout(getDoc(doc(db, GROUPS, code)));
+  return snap.exists() ? snap.data() : null;
+}
+
+// Neue Gruppe mit zufälligem Code (ohne verwechselbare Zeichen wie 0/O, 1/I)
+const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export async function createGroup(name) {
+  const id = await ready();
+  for (let i = 0; i < 5; i++) {
+    let code = "";
+    for (let k = 0; k < 6; k++) code += CHARS[Math.floor(Math.random() * CHARS.length)];
+    const ref = doc(db, GROUPS, code);
+    const ex = await withTimeout(getDoc(ref));
+    if (ex.exists()) continue;
+    await withTimeout(setDoc(ref, { name: String(name).slice(0, 20), owner: id, createdAt: serverTimestamp() }));
+    return code;
+  }
+  throw new Error("Kein freier Code gefunden – bitte nochmal versuchen.");
+}
