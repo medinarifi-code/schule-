@@ -70,6 +70,8 @@ nutzt **dasselbe Firebase-Projekt** wie die Abstimmung.
 **Einmalig nötig:** Die neuen Regeln für `lavaPlayers` und `lavaGroups` aus `firestore.rules` in der Firebase-Konsole
 unter **Firestore → Regeln** einfügen und **Veröffentlichen** (einfach die komplette Datei hineinkopieren).
 
-- Freche Namen kannst du als Admin in der Firebase-Konsole unter **Firestore → lavaPlayers** löschen.
+- **Admin-Seite:** `lava-rush-3d/admin.html` (Login mit dem Admin-Konto der Schul-App): Geschenk-Codes erstellen
+  (Münzen und/oder Skin), Bestenliste zurücksetzen, Spieler entfernen oder sperren. Spieler lösen Codes im Spiel
+  über „🎁 Code einlösen“ ein (jeder Code pro Spieler nur einmal).
 - Einladungslink für Freunde: `…/lava-rush-3d/?join=CODE` (wird im Spiel über „Code teilen“ erzeugt).
 - Lokal testen: wie oben mit dem Emulator und `lava-rush-3d/?emulator`.
