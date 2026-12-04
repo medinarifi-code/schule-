@@ -64,7 +64,7 @@ Tipp: Mach aus dem Schüler-Link einen QR-Code und häng ihn in der Schule auf. 
 Mit dem Firebase-Emulator: `firebase emulators:start --only auth,firestore`, dann die Seiten mit `?emulator` aufrufen, z. B. `http://localhost:5000/index.html?emulator`.
 
 ## 🔥 Lava Rush 3D – Spiel mit Online-Bestenliste
-Das Spiel liegt in `lava-rush-3d/` (2D-Version: `lava-rush/`). Die Bestenliste (weltweit + Freundes-Gruppen mit Code)
+Das Spiel liegt in `lava-rush-3d/`. Die Bestenliste (weltweit + Freundes-Gruppen mit Code)
 nutzt **dasselbe Firebase-Projekt** wie die Abstimmung.
 
 **Einmalig nötig:** Die neuen Regeln für `lavaPlayers` und `lavaGroups` aus `firestore.rules` in der Firebase-Konsole
