@@ -66,6 +66,14 @@
   #hearts span { display: inline-block; transition: transform .15s; color: #ff3b5c; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
   #hearts span.lost { color: rgba(255,255,255,.2); }
   #hearts.pulse span { transform: scale(1.4); }
+  /* Respawn-Frage */
+  #respawn h2 { font-size: 30px; line-height: 1.15; max-width: 340px; }
+  .lives { display: flex; gap: 10px; font-size: 44px; justify-content: center; }
+  .lives span { color: #ff3b5c; text-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 18px rgba(255,60,90,.6); display: inline-block; }
+  .lives span.lost { color: rgba(255,255,255,.18); text-shadow: none; }
+  .lives span.use { animation: useLife 1s ease-in-out infinite; }
+  @keyframes useLife { 50% { transform: scale(.75) rotate(-12deg); opacity: .45; } }
+  #rYes { min-width: 200px; }
   #pows { position: absolute; right: 14px; top: calc(env(safe-area-inset-top) + 66px); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
   .pw { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; position: relative; }
   .pw::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: rgba(20,10,30,.8); z-index: -1; }
@@ -264,6 +272,14 @@
   <button class="btn sec" id="pSetBtn">⚙️ Einstellungen</button>
   <button class="btn sec" id="quitBtn">Hauptmenü</button>
 </div>
+<div id="respawn" class="screen hidden">
+  <div class="sub" id="rWhy">Erwischt!</div>
+  <h2>Leben einsetzen und weiterspielen?</h2>
+  <div class="lives" id="rLives"></div>
+  <div class="sub" id="rInfo"></div>
+  <button class="btn big" id="rYes">Ja</button>
+  <button class="btn sec" id="rNo">Nein</button>
+</div>
 <div id="over" class="screen hidden">
   <h2 id="overTitle">VERBRANNT!</h2>
   <div class="badge hidden" id="recBadge">🏆 NEUER REKORD!</div>
@@ -305,7 +321,10 @@ const PLAT_R = 6.6;       // wo Plattformen entstehen dürfen
 const LAVA_START = -3;    // Lava-Höhe am Anfang
 const LAVA_BASE = 0.55, LAVA_MAX_EXTRA = 1.5; // Lava-Geschwindigkeit
 const MILESTONE = 50;     // alle 50 m ein Meilenstein
-const STEP = 1 / 60;
+const STEP = 1 / 60;       // feste Physik-Schrittweite (60 Schritte pro Sekunde, unabhängig von der Bildrate)
+const START_LIVES = 3, MAX_LIVES = 5; // Leben (Respawn an der Todesstelle)
+const RESPAWN_INVULN = 2;  // Sekunden unverwundbar nach dem Respawn
+const SAFE_LAVA = 2.5;     // so viel Abstand zur Lava muss ein sicherer Platz haben
 
 // ---------- HILFSFUNKTIONEN ----------
 const $ = id => document.getElementById(id);
@@ -455,9 +474,12 @@ scene.background = new THREE.Color(0x2a0a0a);
 scene.fog = new THREE.Fog(0x2a0a0a, 14, 46);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
 let baseFov = 62;
+// PERFORMANCE: dynamische Auflösung. Wird das Handy zu langsam, rendern wir mit etwas weniger Pixeln.
+let dprScale = 1;
+const maxDpr = () => Math.min(window.devicePixelRatio || 1, save.lowfx ? 1 : 1.75);
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, save.lowfx ? 1 : 1.75));
+  renderer.setPixelRatio(Math.max(0.6, maxDpr() * dprScale));
   renderer.setSize(w, h);
   camera.aspect = w / h; baseFov = w / h < 0.75 ? 68 : 56; camera.fov = baseFov; camera.updateProjectionMatrix();
 }
@@ -552,21 +574,31 @@ class Particles {
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n);
     this.mesh.frustumCulled = false;
     this.p = [];
-    for (let i = 0; i < n; i++) { this.p.push({ a: false }); this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, tmpC.set(0xffffff)); }
+    this.live = 0; // wie viele Partikel gerade leben (0 = GPU-Upload sparen)
+    for (let i = 0; i < n; i++) {
+      // alle Felder von Anfang an anlegen -> gleiche "Form" für die JS-Engine, schneller Zugriff
+      this.p.push({ a: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 0, grav: 0, drag: 0, rx: 0, ry: 0, vr: 0 });
+      this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, tmpC.set(0xffffff));
+    }
     scene.add(this.mesh);
   }
   spawn(x, y, z, vx, vy, vz, life, size, color, grav = 0, drag = 0) {
     if (save.lowfx && Math.random() < 0.5) return;
     for (let k = 0; k < this.n; k++) { this.i = (this.i + 1) % this.n; if (!this.p[this.i].a) break; }
+    // PERFORMANCE: Felder direkt beschreiben statt jedes Mal ein neues Objekt zu bauen (kein Speicher-Müll)
     const p = this.p[this.i];
-    Object.assign(p, { a: true, x, y, z, vx, vy, vz, life, max: life, size, grav, drag, rx: Math.random() * 6, ry: Math.random() * 6, vr: rand(-8, 8) });
+    p.a = true; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = life; p.max = life;
+    p.size = size; p.grav = grav; p.drag = drag; p.rx = Math.random() * 6; p.ry = Math.random() * 6; p.vr = rand(-8, 8); this.live++;
     this.mesh.setColorAt(this.i, tmpC.set(color)); this.mesh.instanceColor.needsUpdate = true;
   }
   update(dt) {
+    if (this.live === 0) return; // nichts los -> nichts rechnen, nichts zur Grafikkarte schicken
+    let live = 0;
     for (let i = 0; i < this.n; i++) {
       const p = this.p[i]; if (!p.a) continue;
       p.life -= dt;
       if (p.life <= 0) { p.a = false; this.mesh.setMatrixAt(i, ZERO); continue; }
+      live++;
       p.vy -= p.grav * dt;
       if (p.drag) { const f = Math.max(0, 1 - p.drag * dt); p.vx *= f; p.vy *= f; p.vz *= f; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.vr * dt; p.ry += p.vr * dt * 0.7;
@@ -574,9 +606,10 @@ class Particles {
       dummy.scale.setScalar(Math.max(0.001, p.size * (p.life / p.max))); dummy.updateMatrix();
       this.mesh.setMatrixAt(i, dummy.matrix);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.live = live;
+    this.mesh.instanceMatrix.needsUpdate = true; // nur wenn etwas lebt(e) – sonst wurde oben schon abgebrochen
   }
-  clear() { for (let i = 0; i < this.n; i++) { this.p[i].a = false; this.mesh.setMatrixAt(i, ZERO); } this.mesh.instanceMatrix.needsUpdate = true; }
+  clear() { for (let i = 0; i < this.n; i++) { this.p[i].a = false; this.mesh.setMatrixAt(i, ZERO); } this.mesh.instanceMatrix.needsUpdate = true; this.live = 0; }
 }
 const PS = new Particles(420, false);   // Steine, Staub, Konfetti
 const GS = new Particles(420, true);    // leuchtende Funken
@@ -597,8 +630,8 @@ const rings = Array.from({ length: 10 }, () => {
 });
 let ringI = 0;
 function ringFx(x, y, z, color, size = 1.5, life = 0.45) {
-  const m = rings[ringI = (ringI + 1) % rings.length];
-  m.position.set(x, y + 0.05, z); m.material.color.set(color); m.visible = true; m.userData = { t: 0, life, size };
+  const m = rings[ringI = (ringI + 1) % rings.length], u = m.userData;
+  m.position.set(x, y + 0.05, z); m.material.color.set(color); m.visible = true; u.t = 0; u.life = life; u.size = size; // kein neues Objekt
 }
 function updateRings(dt) {
   for (const m of rings) {
@@ -910,12 +943,22 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 
 // ---------- HUD-HELFER ----------
 const fxEl = $('fx');
-const toScreen = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight, v.z < 1]; };
+// PERFORMANCE: ein wiederverwendeter Vektor + Ergebnis-Array statt bei jedem Aufruf neue Objekte
+const scrV = new THREE.Vector3(), scrOut = [0, 0, false];
+const toScreen = (x, y, z) => { scrV.set(x, y, z).project(camera); scrOut[0] = (scrV.x + 1) / 2 * window.innerWidth; scrOut[1] = (1 - scrV.y) / 2 * window.innerHeight; scrOut[2] = scrV.z < 1; return scrOut; };
+// PERFORMANCE: Object Pool für schwebende Texte (+50, COMBO …): DOM-Elemente werden versteckt und wiederverwendet
+const textPool = [];
 function addText(x, y, z, s, color = '#fff', size = 18) {
   const [sx, sy, ok] = toScreen(x, y, z); if (!ok) return;
-  const d = document.createElement('div'); d.className = 'ftxt out'; d.textContent = s;
-  d.style.left = sx + 'px'; d.style.top = sy + 'px'; d.style.color = color; d.style.fontSize = size + 'px';
-  fxEl.appendChild(d); d.addEventListener('animationend', () => d.remove());
+  let d = textPool.pop();
+  if (!d) {
+    d = document.createElement('div'); d.className = 'ftxt out';
+    d.addEventListener('animationend', () => { d.style.display = 'none'; textPool.push(d); });
+  }
+  d.textContent = s; d.style.left = sx + 'px'; d.style.top = sy + 'px'; d.style.color = color; d.style.fontSize = size + 'px';
+  d.style.display = ''; d.style.animation = 'none';
+  if (d.parentNode !== fxEl) fxEl.appendChild(d);
+  void d.offsetWidth; d.style.animation = ''; // Animation neu starten
 }
 function flyCoin(x, y, z) {
   const [sx, sy, ok] = toScreen(x, y, z);
@@ -941,12 +984,15 @@ let g = null;
 function removeObj(o) { if (o) scene.remove(o); }
 function clearWorld() {
   if (!g) return;
+  // alles zurück in die Pools legen statt wegzuwerfen
   for (const pl of g.plats) disposePlat(pl);
-  for (const c of g.coins) removeObj(c.mesh);
-  for (const pw of g.pows) removeObj(pw.obj);
-  for (const e of g.ens) { removeObj(e.obj); removeObj(e.warnObj); }
-  for (const d of g.deco) removeObj(d);
-  PS.clear(); GS.clear(); fxEl.innerHTML = '';
+  for (const c of g.coins) releaseCoin(c);
+  for (const pw of g.pows) releasePow(pw);
+  for (const e of g.ens) releaseEnemy(e);
+  for (const d of g.deco) { removeObj(d); if (d.userData.own) { d.geometry.dispose(); d.material.dispose(); } }
+  g.plats.length = g.coins.length = g.pows.length = g.ens.length = 0;
+  PS.clear(); GS.clear();
+  for (const d of [...fxEl.children]) { if (d.classList.contains('ftxt')) { if (d.style.display !== 'none') { d.style.display = 'none'; textPool.push(d); } } else d.remove(); }
 }
 
 function newGame() {
@@ -954,8 +1000,10 @@ function newGame() {
   g = {
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
-         face: Math.PI, sx: 1, sy: 1, spin: 0, spinT: 0, hp: 3, invuln: 0, shield: false, rocket: 0, magnet: 0,
-         blink: 2, blinkT: 0, maxY: 0, lastPlat: null, run: 0, dead: false, trailT: 0 },
+         face: Math.PI, sx: 1, sy: 1, spin: 0, spinT: 0, invuln: 0, shield: false, rocket: 0, magnet: 0,
+         blink: 2, blinkT: 0, maxY: 0, lastPlat: null, run: 0, dead: false, trailT: 0,
+         _px: 0, _py: 0, _pz: 2, _x: 0, _y: 0, _z: 2 }, // _p* / _* = Positionen für die Interpolation
+    lives: START_LIVES, deathPos: null, respawns: 0,
     plats: [], coins: [], ens: [], pows: [], deco: [],
     lava: { y: LAVA_START, freeze: 0, sparkT: 0 },
     nextY: 0, lastX: 0, lastZ: -1, lastR: 3, lastTop: 0,
@@ -971,7 +1019,7 @@ function newGame() {
   // Rekord-Ring
   if (save.best > 0) {
     const rm = new THREE.Mesh(new THREE.RingGeometry(7.4, 8.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4dff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-    rm.rotation.x = -Math.PI / 2; rm.position.y = save.best; scene.add(rm); g.deco.push(rm); g.recordRing = rm;
+    rm.rotation.x = -Math.PI / 2; rm.position.y = save.best; rm.userData.own = true; scene.add(rm); g.deco.push(rm); g.recordRing = rm;
   }
   g.lastX = 0; g.lastZ = 0; g.lastR = 3.6; g.lastTop = 0;
   gen(14);
@@ -979,34 +1027,63 @@ function newGame() {
   playerObj.visible = true;
 }
 
-function mkPlat(x, top, z, r, type) {
-  const obj = new THREE.Group(); obj.position.set(x, top, z);
-  const pl = { obj, x, z, x0: x, z0: z, top, r, type, dx: 0, dz: 0, offY: 0, vOff: 0, heat: 0, spr: 0, trig: false, timer: 0,
-               falling: false, gone: false, vy: 0, topOff: 0, mats: [] };
+// ---------- OBJECT POOLS ----------
+// PERFORMANCE: Plattformen, Münzen, Power-ups, Fledermäuse und Feuerbälle werden nicht mehr ständig neu gebaut
+// und gelöscht (das erzeugt Speicher-Müll -> Ruckler durch den Garbage Collector). Stattdessen werden fertige
+// Objekte unsichtbar in einen Pool gelegt und beim nächsten Mal wiederverwendet.
+const springCoilGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.24, 8), springPadGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.1, 18);
+const decoRingGeo = new THREE.RingGeometry(7.8, 8.2, 48); decoRingGeo.rotateX(-Math.PI / 2);
+const decoRingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
+const platPool = {}; // pro Typ eine Liste freier Plattformen
+
+// Interpolation: vorherige (_p*) und aktuelle (_*) Position merken; gezeichnet wird dazwischen
+function setI(o, x, y, z) { o._px = o._x; o._py = o._y; o._pz = o._z; o._x = x; o._y = y; o._z = z; }
+function snapI(o, x, y, z) { o._px = o._x = x; o._py = o._y = y; o._pz = o._z = z; }
+function placeI(obj, o, a) { obj.position.set(o._px + (o._x - o._px) * a, o._py + (o._y - o._py) * a, o._pz + (o._z - o._pz) * a); }
+
+function buildPlatObj(type) { // einmalig pro Pool-Objekt: Meshes anlegen
+  const obj = new THREE.Group(), pl = { obj, type, mats: [], parts: [] };
   if (type === 'cloud') {
     const m = cloudMat.clone(); pl.mats.push(m);
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2, s = new THREE.Mesh(sphereGeo, m);
-      s.position.set(Math.cos(a) * r * 0.6, -0.15, Math.sin(a) * r * 0.6); s.scale.set(r * 0.5, 0.32, r * 0.5); obj.add(s);
-    }
-    const c = new THREE.Mesh(sphereGeo, m); c.scale.set(r * 0.7, 0.35, r * 0.7); c.position.y = -0.1; obj.add(c);
+    for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(sphereGeo, m); obj.add(sp); pl.parts.push(sp); }
   } else {
     let mat = MATS[type] || MATS.normal, cap = CAPS[type] || CAPS.normal;
     if (type === 'hot' || type === 'crumble') { mat = mat.clone(); cap = cap.clone(); mat.transparent = cap.transparent = type === 'crumble'; pl.mats.push(mat, cap); }
-    const rock = new THREE.Mesh(platGeo, mat); rock.scale.set(r, type === 'floor' ? 3 : 1, r); rock.position.y = type === 'floor' ? -0.825 : -0.275; obj.add(rock);
-    const cp = new THREE.Mesh(capGeo, cap); cp.scale.set(r * 0.97, 1, r * 0.97); cp.position.y = -0.02; obj.add(cp);
-    pl.rock = rock; pl.cap = cp;
+    pl.rock = new THREE.Mesh(platGeo, mat); pl.cap = new THREE.Mesh(capGeo, cap); obj.add(pl.rock, pl.cap);
     if (type === 'spring') {
-      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.24, 8), coilMat); coil.position.y = 0.12; obj.add(coil);
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 18), padMat); pad.position.y = 0.26; obj.add(pad);
-      pl.pad = pad; pl.coil = coil; pl.topOff = 0.3; pl.top = top + 0.3;
+      pl.coil = new THREE.Mesh(springCoilGeo, coilMat); pl.pad = new THREE.Mesh(springPadGeo, padMat); obj.add(pl.coil, pl.pad);
+    }
+  }
+  return pl;
+}
+function mkPlat(x, top, z, r, type) {
+  const pl = (platPool[type] && platPool[type].pop()) || buildPlatObj(type);
+  Object.assign(pl, { x, z, x0: x, z0: z, top, r, dx: 0, dz: 0, offY: 0, vOff: 0, heat: 0, spr: 0, trig: false, timer: 0,
+               falling: false, gone: false, vy: 0, topOff: 0, axis: 'x', amp: 0, ph: 0, sp: 0 });
+  const obj = pl.obj; obj.visible = true; obj.rotation.set(0, 0, 0); obj.position.set(x, top, z); scene.add(obj);
+  if (type === 'cloud') {
+    pl.mats[0].opacity = 0.92;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2, sp = pl.parts[i];
+      sp.position.set(Math.cos(a) * r * 0.6, -0.15, Math.sin(a) * r * 0.6); sp.scale.set(r * 0.5, 0.32, r * 0.5);
+    }
+    pl.parts[6].scale.set(r * 0.7, 0.35, r * 0.7); pl.parts[6].position.set(0, -0.1, 0);
+  } else {
+    pl.rock.scale.set(r, type === 'floor' ? 3 : 1, r); pl.rock.position.y = type === 'floor' ? -0.825 : -0.275;
+    pl.cap.scale.set(r * 0.97, 1, r * 0.97); pl.cap.position.y = -0.02;
+    if (type === 'crumble') for (const m of pl.mats) m.opacity = 1;
+    if (type === 'hot') { pl.mats[0].color.setHex(0x5a4a6b); pl.mats[0].emissive.setHex(0); pl.mats[1].color.setHex(0x8a76a0); pl.mats[1].emissive.setHex(0); pl.heatK = 0; }
+    if (type === 'spring') {
+      pl.coil.position.y = 0.12; pl.coil.scale.y = 1; pl.pad.position.y = 0.26;
+      pl.topOff = 0.3; pl.top = top + 0.3;
     }
     if (type === 'move') { pl.axis = Math.random() < 0.5 ? 'x' : 'z'; pl.amp = rand(1.4, 2.4); pl.ph = Math.random() * 6; pl.sp = rand(0.9, 1.5); }
   }
-  scene.add(obj);
+  snapI(pl, x, top - pl.topOff, z);
   return pl;
 }
-function disposePlat(pl) { scene.remove(pl.obj); for (const m of pl.mats) m.dispose(); }
+// Pool-Objekte werden aus der Szene genommen (nicht gelöscht) -> three.js muss sie beim Zeichnen nicht mehr durchgehen
+function disposePlat(pl) { scene.remove(pl.obj); (platPool[pl.type] || (platPool[pl.type] = [])).push(pl); }
 
 function pickType(m) {
   const o = [['normal', 1]];
@@ -1022,36 +1099,98 @@ function pickType(m) {
   return 'normal';
 }
 function pickPow() {
-  const o = [['shield', 0.28], ['rocket', 0.2], ['freeze', 0.2], ['magnet', 0.22], ['heart', g.p.hp < 3 ? 0.25 : 0.06]];
+  const o = [['shield', 0.28], ['rocket', 0.2], ['freeze', 0.2], ['magnet', 0.22], ['heart', g.lives < START_LIVES ? 0.22 : 0.06]];
   let sum = 0; for (const e of o) sum += e[1];
   let r = Math.random() * sum;
   for (const e of o) { r -= e[1]; if (r <= 0) return e[0]; }
   return 'shield';
 }
+const coinPool = [];
 function mkCoin(x, y, z) {
-  const mesh = new THREE.Mesh(coinGeo, coinMat); mesh.position.set(x, y, z); scene.add(mesh);
-  return { mesh, x, y, z, t: Math.random() * 6, a: true };
+  let mesh = coinPool.pop();
+  if (!mesh) mesh = new THREE.Mesh(coinGeo, coinMat);
+  mesh.position.set(x, y, z); scene.add(mesh);
+  const c = { mesh, x, y, z, t: Math.random() * 6, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 }; snapI(c, x, y, z);
+  return c;
+}
+function releaseCoin(c) { if (c.mesh) { scene.remove(c.mesh); coinPool.push(c.mesh); c.mesh = null; } c.a = false; }
+
+// Power-ups: Materialien je Typ nur EINMAL erzeugen (vorher bei jedem Power-up 3 neue Materialien)
+const POW_MATS = {}, powPool = {};
+function powMats(type) {
+  return POW_MATS[type] || (POW_MATS[type] = {
+    bub: new THREE.MeshLambertMaterial({ color: POW[type].c, emissive: POW[type].c, emissiveIntensity: 0.35, transparent: true, opacity: 0.35, depthWrite: false }),
+    icon: new THREE.SpriteMaterial({ map: POW_TEX[type], depthWrite: false }),
+    glow: new THREE.SpriteMaterial({ map: glowTex, color: POW[type].c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }),
+  });
 }
 function mkPow(x, y, z, type) {
-  const obj = new THREE.Group(); obj.position.set(x, y, z);
-  const bub = new THREE.Mesh(sphereGeo, new THREE.MeshLambertMaterial({ color: POW[type].c, emissive: POW[type].c, emissiveIntensity: 0.35, transparent: true, opacity: 0.35, depthWrite: false }));
-  bub.scale.setScalar(0.45); obj.add(bub);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: POW_TEX[type], depthWrite: false })); sp.scale.setScalar(0.55); obj.add(sp);
-  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: POW[type].c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); gl.scale.setScalar(1.6); obj.add(gl);
-  scene.add(obj);
-  return { obj, x, y, z, type, t: Math.random() * 6, a: true };
+  let obj = (powPool[type] && powPool[type].pop());
+  if (!obj) {
+    const M = powMats(type); obj = new THREE.Group();
+    const bub = new THREE.Mesh(sphereGeo, M.bub); bub.scale.setScalar(0.45); obj.add(bub);
+    const sp = new THREE.Sprite(M.icon); sp.scale.setScalar(0.55); obj.add(sp);
+    const gl = new THREE.Sprite(M.glow); gl.scale.setScalar(1.6); obj.add(gl);
+  }
+  obj.position.set(x, y, z); scene.add(obj);
+  const pw = { obj, x, y, z, type, t: Math.random() * 6, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 }; snapI(pw, x, y, z);
+  return pw;
 }
-function mkBat(cx, cy, cz) {
+function releasePow(pw) { if (pw.obj) { scene.remove(pw.obj); (powPool[pw.type] || (powPool[pw.type] = [])).push(pw.obj); pw.obj = null; } pw.a = false; }
+
+const batPool = [], wingGeo = new THREE.PlaneGeometry(0.6, 0.3); wingGeo.translate(0.3, 0, 0);
+function buildBat() {
   const obj = new THREE.Group();
   const body = new THREE.Mesh(sphereGeo, batMat); body.scale.setScalar(0.28); obj.add(body);
   const wl = new THREE.Group(), wr = new THREE.Group();
-  const wgeo = new THREE.PlaneGeometry(0.6, 0.3); wgeo.translate(0.3, 0, 0);
-  const w1 = new THREE.Mesh(wgeo, wingMat), w2 = new THREE.Mesh(wgeo, wingMat);
+  const w1 = new THREE.Mesh(wingGeo, wingMat), w2 = new THREE.Mesh(wingGeo, wingMat);
   w1.rotation.x = -Math.PI / 2; w2.rotation.x = -Math.PI / 2; wl.add(w1); wr.add(w2); wr.rotation.y = Math.PI;
   obj.add(wl, wr);
   for (const s of [-0.1, 0.1]) { const e = new THREE.Mesh(sphereGeo, eyeGlowMat); e.scale.setScalar(0.05); e.position.set(s, 0.06, 0.24); obj.add(e); }
-  scene.add(obj);
-  return { type: 'bat', obj, wl, wr, cx, cy, cz, rad: rand(1.6, 2.8), ang: Math.random() * 6, sp: rand(0.8, 1.4) * (Math.random() < 0.5 ? -1 : 1), t: Math.random() * 6, x: cx, y: cy, z: cz, a: true };
+  return { obj, wl, wr };
+}
+function mkBat(cx, cy, cz) {
+  const b = batPool.pop() || buildBat();
+  b.obj.rotation.set(0, 0, 0); b.obj.position.set(cx, cy, cz); scene.add(b.obj);
+  const e = { type: 'bat', obj: b.obj, wl: b.wl, wr: b.wr, cx, cy, cz, rad: rand(1.6, 2.8), ang: Math.random() * 6, sp: rand(0.8, 1.4) * (Math.random() < 0.5 ? -1 : 1),
+    t: Math.random() * 6, x: cx, y: cy, z: cz, a: true, kbx: 0, kbz: 0, kbT: 0, warnObj: null, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 };
+  snapI(e, cx, cy, cz);
+  return e;
+}
+
+// Feuerbälle: Kugel + Leuchten + Warnring, alles mit geteilten Materialien und aus dem Pool
+const fireGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a2f, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const warnRingMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+const warnSignMat = new THREE.SpriteMaterial({ map: warnTex, depthWrite: false });
+const firePool = [];
+function buildFire() {
+  const obj = new THREE.Group();
+  const core = new THREE.Mesh(sphereGeo, fireMat); core.scale.setScalar(0.28); obj.add(core);
+  const gl = new THREE.Sprite(fireGlowMat); gl.scale.setScalar(1.4); obj.add(gl);
+  const warnObj = new THREE.Group();
+  const wr = new THREE.Mesh(ringGeo, warnRingMat); wr.scale.setScalar(0.7); warnObj.add(wr);
+  const ws = new THREE.Sprite(warnSignMat); ws.position.y = 0.9; ws.scale.setScalar(0.9); warnObj.add(ws);
+  return { obj, warnObj, ring: wr };
+}
+function mkFire(x, y, z) {
+  const f = firePool.pop() || buildFire();
+  f.obj.visible = false; f.warnObj.visible = true; scene.add(f.obj, f.warnObj); f.warnObj.position.set(x, y + 0.05, z); f.ring.scale.setScalar(0.7);
+  const e = { type: 'fire', obj: f.obj, warnObj: f.warnObj, ring: f.ring, pooled: f, x, y, z, vy: 0, warn: 1.0, t: 0, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 };
+  snapI(e, x, y, z);
+  return e;
+}
+function releaseEnemy(e) {
+  if (!e.obj) return;
+  scene.remove(e.obj);
+  if (e.type === 'bat') batPool.push({ obj: e.obj, wl: e.wl, wr: e.wr });
+  else { scene.remove(e.warnObj); firePool.push(e.pooled); }
+  e.obj = null; e.a = false;
+}
+// Liste aufräumen OHNE neues Array (statt filter() in jedem Frame)
+function compact(arr, keep) {
+  let w = 0;
+  for (let i = 0; i < arr.length; i++) { const o = arr[i]; if (keep(o)) arr[w++] = o; }
+  arr.length = w;
 }
 
 // Erzeugt Plattformen nach oben. Abstände bleiben unter der Sprunghöhe (2,07 m).
@@ -1088,8 +1227,8 @@ function gen(topY) {
     if (m > 25 && Math.random() < 0.07 + d * 0.15) g.ens.push(mkBat(x, top + 1.2, z));
     // Meilenstein-Ring & Münzregen
     if (top >= g.nextDeco) {
-      const mm = new THREE.Mesh(new THREE.RingGeometry(7.8, 8.2, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
-      mm.rotation.x = -Math.PI / 2; mm.position.y = g.nextDeco; scene.add(mm); g.deco.push(mm);
+      const mm = new THREE.Mesh(decoRingGeo, decoRingMat); // geteilte Geometrie + Material
+      mm.position.y = g.nextDeco; scene.add(mm); g.deco.push(mm);
       for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; g.coins.push(mkCoin(x + Math.cos(a) * 1.6, top + 1.2 + Math.sin(k) * 0.3, z + Math.sin(a) * 1.6)); }
       g.nextDeco += MILESTONE;
     }
@@ -1153,15 +1292,16 @@ function hurt() {
     addText(p.x, p.y + 1.3, p.z, 'SCHILD WEG!', '#4fd2ff', 20);
     return;
   }
-  p.hp--; p.invuln = 1.6; g.hitstop = 0.13; addTrauma(0.6); flash('#ff2d2d', 0.45); vib(90);
-  A.play('hurt'); p.vy = 9; p.onGround = false; p.ground = null; p.sx = 1.5; p.sy = 0.6; g.heartPulse = 0.25; g.combo = 0;
+  // Keine Herzen mehr: jeder Treffer ist ein Tod -> danach kommt die Frage „Leben einsetzen?“
+  A.play('hurt'); g.combo = 0;
   burst(PS, p.x, cy, p.z, 20, [0xff3b3b, 0xffb03b, 0xffffff], 6, 0.5, 0.12, 12);
-  if (p.hp <= 0) { g.deathBy = 'hp'; die(); }
+  g.deathBy = 'hit'; die();
 }
 function die() {
   if (state !== 'play') return;
   const p = g.p, sk = skinById(save.skinId), cy = p.y + 0.5;
-  state = 'dying'; g.dieT = 1.7; g.timeScale = 0.3; p.dead = true; playerObj.visible = false;
+  g.deathPos = { x: p.x, y: p.y, z: p.z, by: g.deathBy, ground: p.ground }; // genaue Todesstelle merken
+  state = 'dying'; g.dieT = 1.4; g.timeScale = 0.3; p.dead = true; playerObj.visible = false;
   addTrauma(1); flash('#ffffff', 0.85); g.hitstop = 0.15; g.zoom = 1.15;
   burst(GS, p.x, cy, p.z, 45, [0xffd23f, 0xff7a2f, 0xff3b1f, 0xfff3a0], 9, 1.2, 0.2, 8);
   burst(PS, p.x, cy, p.z, 26, [sk.rainbow ? 0xff8fd0 : sk.galaxy ? 0x6a4aff : sk.veins ? 0xff7a2f : sk.body, sk.dark], 8, 1.4, 0.2, 18, 0, 3);
@@ -1174,7 +1314,7 @@ function applyPow(pw) {
   else if (pw.type === 'rocket') { p.rocket = 2.2; p.onGround = false; p.ground = null; }
   else if (pw.type === 'freeze') g.lava.freeze = 5;
   else if (pw.type === 'magnet') p.magnet = 8;
-  else if (pw.type === 'heart') { if (p.hp < 3) p.hp++; else g.bonus += 200; g.heartPulse = 0.25; }
+  else if (pw.type === 'heart') { if (g.lives < MAX_LIVES) g.lives++; else g.bonus += 200; g.heartPulse = 0.4; }
   banner(info.n, info.css); A.play('power'); g.hitstop = 0.05; g.zoom = 1.08; flash(info.css, 0.25); vib(25);
   burst(GS, pw.x, pw.y, pw.z, 24, [info.c, 0xffffff], 6, 0.6, 0.1, 0, 2);
   ringFx(pw.x, pw.y, pw.z, info.c, 2.5); ringFx(pw.x, pw.y, pw.z, 0xffffff, 1.5);
@@ -1195,6 +1335,7 @@ function skinTrail(p) {
 }
 
 // ---------- SPIELER-UPDATE ----------
+const ROCKET_COLS = [0xffd23f, 0xff7a2f, 0xff3b8a];
 function updatePlayer(dt) {
   const p = g.p, L = g.lava;
   if (p.ground) { p.x += p.ground.dx; p.z += p.ground.dz; }
@@ -1220,7 +1361,7 @@ function updatePlayer(dt) {
   if (onIce && Math.hypot(p.vx, p.vz) > 3 && Math.random() < 0.3) PS.spawn(p.x, p.y + 0.05, p.z, -p.vx * 0.1, 0.5, -p.vz * 0.1, 0.3, 0.06, 0xe6fbff);
 
   // Springen: Coyote-Time, Sprung-Puffer, Doppelsprung
-  const held = JUMP_KEYS.some(k => keys[k]) || input.tJ;
+  const held = keys.Space || keys.KeyJ || input.tJ; // ohne Hilfs-Funktion pro Frame
   p.coyote = p.onGround ? COYOTE : p.coyote - dt;
   if (input.jumpPressed) { p.buffer = BUFFER; input.jumpPressed = false; } else p.buffer -= dt;
   if (p.buffer > 0 && p.rocket <= 0) {
@@ -1231,7 +1372,7 @@ function updatePlayer(dt) {
 
   if (p.rocket > 0) {
     p.rocket -= dt; p.vy = approach(p.vy, 14, 80 * dt); addTrauma(0.03);
-    for (let i = 0; i < 3; i++) GS.spawn(p.x + rand(-0.15, 0.15), p.y - 0.1, p.z + rand(-0.15, 0.15), rand(-1, 1), rand(-8, -4), rand(-1, 1), rand(0.2, 0.45), rand(0.1, 0.2), [0xffd23f, 0xff7a2f, 0xff3b8a][i]);
+    for (let i = 0; i < 3; i++) GS.spawn(p.x + rand(-0.15, 0.15), p.y - 0.1, p.z + rand(-0.15, 0.15), rand(-1, 1), rand(-8, -4), rand(-1, 1), rand(0.2, 0.45), rand(0.1, 0.2), ROCKET_COLS[i]);
     if (p.rocket <= 0) { p.usedDouble = false; addText(p.x, p.y + 1.3, p.z, 'Doppelsprung bereit!', '#fff', 14); }
   } else {
     const gm = (Math.abs(p.vy) < 2.5 && held) ? 0.55 : 1; // am Scheitelpunkt schweben
@@ -1282,12 +1423,17 @@ function updatePlayer(dt) {
 
   // Lava berührt?
   if (p.y < L.y + 0.15) {
-    if (p.shield || p.rocket > 0) {
+    if (p.rocket > 0 || p.invuln > 0) { // Rakete oder Respawn-Schutz: zurück nach oben, ohne Schild zu verbrauchen
+      p.vy = SPRING * 1.05; p.usedDouble = false; p.trailT = 0.6; p.onGround = false; p.ground = null;
+      burst(GS, p.x, L.y, p.z, 25, [0xffd23f, 0xff7a2f, 0xffffff], 7, 0.7, 0.13, 14, 0, 4);
+      addTrauma(0.3); A.play('spring'); vib(30);
+    } else if (p.shield) {
       p.shield = false; p.vy = SPRING * 1.05; p.invuln = 1.2; p.usedDouble = false; p.trailT = 0.6;
       burst(GS, p.x, L.y, p.z, 35, [0xffd23f, 0xff7a2f, 0xffffff], 8, 0.8, 0.15, 14, 0, 4);
       addTrauma(0.5); flash('#ffd23f', 0.4); A.play('shield'); banner('GERETTET!', '#4fd2ff'); vib(60);
     } else { g.deathBy = 'lava'; die(); }
   }
+  setI(p, p.x, p.y + (p.ground ? p.ground.offY : 0), p.z); // Position für die Interpolation
 }
 
 // ---------- WELT-UPDATE ----------
@@ -1341,12 +1487,15 @@ function update(dt) {
         if (pl.heat > 1.3) { hurt(); A.play('sizzle'); p.vy = 11; p.onGround = false; p.ground = null; pl.heat = 0.5; }
       } else pl.heat = Math.max(0, pl.heat - dt * 0.5);
       const k = clamp(pl.heat / 1.3, 0, 1);
-      pl.mats[0].color.setHex(0x5a4a6b).lerp(tmpC.setHex(0xff4a1c), k); pl.mats[0].emissive.setHex(0x000000).lerp(tmpC.setHex(0x801000), k);
-      pl.mats[1].color.setHex(0x8a76a0).lerp(tmpC.setHex(0xffd25a), k); pl.mats[1].emissive.setHex(0x000000).lerp(tmpC.setHex(0xa03000), k);
+      if (Math.abs(k - pl.heatK) > 0.01 || (k === 0 && pl.heatK !== 0)) { // Farben nur neu mischen, wenn sich die Hitze ändert
+        pl.heatK = k;
+        pl.mats[0].color.setHex(0x5a4a6b).lerp(tmpC.setHex(0xff4a1c), k); pl.mats[0].emissive.setHex(0x000000).lerp(tmpC.setHex(0x801000), k);
+        pl.mats[1].color.setHex(0x8a76a0).lerp(tmpC.setHex(0xffd25a), k); pl.mats[1].emissive.setHex(0x000000).lerp(tmpC.setHex(0xa03000), k);
+      }
     }
     if (pl.spr > 0) { pl.spr = Math.max(0, pl.spr - dt * 4); }
     if (pl.pad) { const c = pl.spr; pl.pad.position.y = 0.26 - c * 0.15; pl.coil.scale.y = 1 - c * 0.6; pl.coil.position.y = 0.12 - c * 0.07; }
-    pl.obj.position.set(pl.x + jit, pl.top - pl.topOff + pl.offY, pl.z + jit);
+    setI(pl, pl.x + jit, pl.top - pl.topOff + pl.offY, pl.z + jit); // gezeichnet wird in render() (interpoliert)
   }
 
   if (state === 'play') updatePlayer(dt);
@@ -1381,16 +1530,8 @@ function update(dt) {
       g.fireT = rand(2.5, 5) - Math.min(1.5, g.heightM / 300);
       if (p.y - L.y < 16) {
         const a = Math.random() * Math.PI * 2, r = rand(0.5, 3);
-        let fx = p.x + Math.cos(a) * r, fz = p.z + Math.sin(a) * r;
-        const fireObj = new THREE.Group();
-        const core = new THREE.Mesh(sphereGeo, fireMat); core.scale.setScalar(0.28); fireObj.add(core);
-        const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a2f, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); gl.scale.setScalar(1.4); fireObj.add(gl);
-        fireObj.visible = false; scene.add(fireObj);
-        const warnObj = new THREE.Group();
-        const wr = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, depthWrite: false, side: THREE.DoubleSide })); wr.scale.setScalar(0.7); warnObj.add(wr);
-        const ws = new THREE.Sprite(new THREE.SpriteMaterial({ map: warnTex, depthWrite: false })); ws.position.y = 0.9; ws.scale.setScalar(0.9); warnObj.add(ws);
-        scene.add(warnObj);
-        g.ens.push({ type: 'fire', obj: fireObj, warnObj, x: fx, y: L.y, z: fz, vy: 0, warn: 1.0, t: 0, a: true });
+        const fx = p.x + Math.cos(a) * r, fz = p.z + Math.sin(a) * r;
+        g.ens.push(mkFire(fx, L.y, fz)); // aus dem Pool statt jedes Mal 2 Gruppen + 3 Materialien neu
       }
     }
   }
@@ -1402,24 +1543,30 @@ function update(dt) {
     e.t += dt;
     if (e.type === 'bat') {
       e.ang += e.sp * dt;
+      if (e.kbT > 0) { // vom Respawn weggestoßen: fliegt kurz weg und trudelt
+        e.kbT -= dt; e.cx += e.kbx * dt; e.cz += e.kbz * dt; const dmp = Math.exp(-3 * dt); e.kbx *= dmp; e.kbz *= dmp;
+        const cl = Math.hypot(e.cx, e.cz); if (cl > PLAT_R) { e.cx *= PLAT_R / cl; e.cz *= PLAT_R / cl; }
+        e.obj.rotation.z = e.kbT * 8;
+      } else e.obj.rotation.z = 0;
       e.x = e.cx + Math.cos(e.ang) * e.rad; e.z = e.cz + Math.sin(e.ang) * e.rad; e.y = e.cy + Math.sin(e.t * 3) * 0.35;
-      e.obj.position.set(e.x, e.y, e.z); e.obj.rotation.y = -e.ang + (e.sp > 0 ? 0 : Math.PI);
+      setI(e, e.x, e.y, e.z); e.obj.rotation.y = -e.ang + (e.sp > 0 ? 0 : Math.PI);
       const f = Math.sin(e.t * 20) * 0.7; e.wl.rotation.z = f; e.wr.rotation.z = -f;
     } else if (e.type === 'fire') {
       if (e.warn > 0) {
         e.warn -= dt; e.y = L.y;
         e.warnObj.position.set(e.x, L.y + 0.05, e.z);
         e.warnObj.visible = Math.floor(e.warn * 10) % 2 === 0;
-        e.warnObj.children[0].scale.setScalar(0.5 + (1 - e.warn) * 0.6);
+        e.ring.scale.setScalar(0.5 + (1 - e.warn) * 0.6);
+        snapI(e, e.x, e.y, e.z);
         if (e.warn <= 0) {
-          scene.remove(e.warnObj); e.warnObj = null; e.obj.visible = true;
+          e.warnObj.visible = false; e.obj.visible = true;
           const h = Math.max(4, p.y + 2.5 - L.y);
           e.vy = Math.sqrt(2 * GRAV * 0.5 * h); A.play('whoosh');
           burst(GS, e.x, L.y, e.z, 16, [0xffd23f, 0xff7a2f], 5, 0.6, 0.12, 10, 0, 3);
         }
       } else {
         e.vy -= GRAV * 0.5 * dt; e.y += e.vy * dt;
-        e.obj.position.set(e.x, e.y, e.z);
+        setI(e, e.x, e.y, e.z);
         GS.spawn(e.x + rand(-0.1, 0.1), e.y + rand(-0.1, 0.1), e.z + rand(-0.1, 0.1), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(0.25, 0.5), rand(0.1, 0.18), Math.random() < 0.5 ? 0xffd23f : 0xff5a1f);
         if (e.vy < 0 && e.y < L.y - 0.3) { e.a = false; burst(GS, e.x, L.y, e.z, 10, [0xffd23f, 0xff7a2f], 4, 0.5, 0.1, 10, 0, 2); }
       }
@@ -1441,12 +1588,12 @@ function update(dt) {
   for (const c of g.coins) {
     if (!c.a) continue;
     c.t += dt;
-    c.mesh.rotation.y = c.t * 4; c.mesh.position.set(c.x, c.y + Math.sin(c.t * 3) * 0.08, c.z);
+    c.mesh.rotation.y = c.t * 4; setI(c, c.x, c.y + Math.sin(c.t * 3) * 0.08, c.z);
     if (state !== 'play') continue;
     const dx = p.x - c.x, dy = pcy - c.y, dz = p.z - c.z, d = Math.hypot(dx, dy, dz) || 1;
     if (p.magnet > 0 && d < 6) { const s = 14 * dt / d; c.x += dx * s; c.y += dy * s; c.z += dz * s; }
     if (d < 0.75) {
-      c.a = false; scene.remove(c.mesh); g.coinsRun++;
+      releaseCoin(c); g.coinsRun++;
       g.coinStreak = g.t - g.lastCoinT < 0.8 ? g.coinStreak + 1 : 0; g.lastCoinT = g.t;
       A.play('coin', g.coinStreak);
       burst(GS, c.x, c.y, c.z, 8, [0xfff3a0, 0xffd23f], 3, 0.35, 0.07);
@@ -1458,29 +1605,32 @@ function update(dt) {
   for (const pw of g.pows) {
     if (!pw.a) continue;
     pw.t += dt;
-    pw.obj.position.set(pw.x, pw.y + Math.sin(pw.t * 2.5) * 0.15, pw.z);
+    setI(pw, pw.x, pw.y + Math.sin(pw.t * 2.5) * 0.15, pw.z);
     pw.obj.children[0].scale.setScalar(0.45 + Math.sin(pw.t * 5) * 0.03);
-    if (state === 'play' && Math.hypot(p.x - pw.x, pcy - pw.y, p.z - pw.z) < 0.9) { pw.a = false; scene.remove(pw.obj); applyPow(pw); }
+    if (state === 'play' && Math.hypot(p.x - pw.x, pcy - pw.y, p.z - pw.z) < 0.9) { releasePow(pw); applyPow(pw); }
   }
 
   PS.update(dt); GS.update(dt); updateRings(dt);
 
   // Neue Welt erzeugen, alte löschen
   gen(Math.max(p.maxY, g.camLook.y) + 16);
-  const cut = L.y - 6;
-  g.plats = g.plats.filter(pl => {
-    const dead = pl.top < cut || pl.gone || (pl.falling && pl.mats[0] && pl.mats[0].opacity <= 0);
-    if (dead) { disposePlat(pl); if (p.ground === pl) { p.ground = null; p.onGround = false; } }
-    return !dead;
-  });
-  g.coins = g.coins.filter(c => { if (c.a && c.y < cut) { scene.remove(c.mesh); c.a = false; } return c.a; });
-  g.pows = g.pows.filter(pw => { if (pw.a && pw.y < cut) { scene.remove(pw.obj); pw.a = false; } return pw.a; });
-  g.ens = g.ens.filter(e => {
-    if (e.a && e.y < cut - 3) e.a = false;
-    if (!e.a) { scene.remove(e.obj); if (e.warnObj) scene.remove(e.warnObj); }
-    return e.a;
-  });
+  cleanupWorld();
   g.score = g.heightM * 10 + g.bonus;
+}
+
+// Alte Objekte unter der Lava zurück in die Pools (ohne neue Arrays zu erzeugen)
+let cutY = 0;
+const keepPlat = pl => {
+  const dead = pl.top < cutY || pl.gone || (pl.falling && pl.mats[0] && pl.mats[0].opacity <= 0);
+  if (dead) { disposePlat(pl); if (g.p.ground === pl) { g.p.ground = null; g.p.onGround = false; } }
+  return !dead;
+};
+const keepCoin = c => { if (c.a && c.y < cutY) releaseCoin(c); return c.a; };
+const keepPow = pw => { if (pw.a && pw.y < cutY) releasePow(pw); return pw.a; };
+const keepEnemy = e => { if (e.a && e.y < cutY - 3) e.a = false; if (!e.a) releaseEnemy(e); return e.a; };
+function cleanupWorld() {
+  cutY = g.lava.y - 6;
+  compact(g.plats, keepPlat); compact(g.coins, keepCoin); compact(g.pows, keepPow); compact(g.ens, keepEnemy);
 }
 
 // ---------- DARSTELLUNG ----------
@@ -1489,15 +1639,26 @@ const THEMES = [
   { m: 300, c: 0x070b26, w: 0x2a2a50 }, { m: 500, c: 0x02030c, w: 0x1a1a30 },
 ].map(t => ({ m: t.m, c: new THREE.Color(t.c), w: new THREE.Color(t.w) }));
 const bgC = new THREE.Color(), wC = new THREE.Color();
+let themeM = -999;
 function applyTheme(m) {
+  if (Math.abs(m - themeM) < 0.25) return; // PERFORMANCE: Farben nur neu mischen, wenn man merklich höher ist
+  themeM = m;
   let a = THEMES[THEMES.length - 1], b = a, k = 0;
   for (let i = 0; i < THEMES.length - 1; i++) if (m < THEMES[i + 1].m) { a = THEMES[i]; b = THEMES[i + 1]; k = (m - a.m) / (b.m - a.m); break; }
   bgC.copy(a.c).lerp(b.c, clamp(k, 0, 1)); wC.copy(a.w).lerp(b.w, clamp(k, 0, 1));
   scene.background.copy(bgC); scene.fog.color.copy(bgC); wallMat.color.copy(wC);
 }
 
-function updateLavaMesh() {
+let lavaAcc = 1, lavaFrozenShown = null;
+function updateLavaMesh(dt) {
   const L = g.lava, t = g.t, frozen = L.freeze > 0, arr = lavaPos.array, col = lavaCol.array;
+  lavaMesh.position.y = L.y;
+  if (frozen !== lavaFrozenShown) { lavaFrozenShown = frozen; lavaLight.color.set(frozen ? 0x6ac8ff : 0xff5a1a); }
+  // PERFORMANCE: die 2025 Wellen-Punkte höchstens 60× pro Sekunde (bei „Weniger Effekte“ 30×) neu berechnen –
+  // auf 120-Hz-Handys halbiert das die Arbeit, sieht aber gleich aus.
+  lavaAcc += dt;
+  if (lavaAcc < (save.lowfx ? 1 / 30 : 1 / 61)) return;
+  lavaAcc = 0;
   const amp = frozen ? 0.15 : 1;
   for (let i = 0; i < lavaPos.count; i++) {
     const x = lavaOX[i], z = lavaOZ[i];
@@ -1510,11 +1671,11 @@ function updateLavaMesh() {
     col[i * 3] = tmpC.r; col[i * 3 + 1] = tmpC.g; col[i * 3 + 2] = tmpC.b;
   }
   lavaPos.needsUpdate = true; lavaCol.needsUpdate = true;
-  lavaMesh.position.y = L.y;
-  lavaLight.color.set(frozen ? 0x6ac8ff : 0xff5a1a);
 }
 
 function shadowHeight(x, z, y) {
+  const p = g.p;
+  if (p.onGround && p.ground) return p.ground.top + p.ground.offY + 0.02; // PERFORMANCE: steht man, ist die Antwort klar
   let best = g.lava.y + 0.02;
   for (const pl of g.plats) {
     if (pl.falling || pl.gone || pl.top > y + 0.01 || pl.top < best) continue;
@@ -1524,46 +1685,52 @@ function shadowHeight(x, z, y) {
   return best;
 }
 
-let shownH = -1, shownS = -1, shownC = -1, shownHP = -1, shownPows = '';
+// PERFORMANCE: HUD-Elemente einmal suchen und nur bei Änderungen ins DOM schreiben
+let shownH = -1, shownS = -1, shownC = -1, shownHP = -1, shownPows = -1;
+const H = {}; for (const id of ['hH', 'hS', 'hCn', 'hC', 'hearts', 'pows', 'combo', 'lavaWarn', 'tut', 'flash', 'vig']) H[id] = $(id);
+const shown = {};
+function resetShown() { for (const k in shown) delete shown[k]; }
+function chg(key, v) { if (shown[key] === v) return false; shown[key] = v; return true; } // true = Wert hat sich geändert
 function updateHUD(dt) {
   const p = g.p;
-  if (g.heightM !== shownH) { shownH = g.heightM; $('hH').textContent = g.heightM + ' m'; }
-  if (g.score !== shownS) { shownS = g.score; $('hS').textContent = 'Punkte ' + g.score; }
-  if (g.coinsShown !== shownC) { shownC = g.coinsShown; $('hCn').textContent = g.coinsShown; }
-  $('hC').classList.toggle('pulse', g.coinPulse > 0);
-  if (p.hp !== shownHP) {
-    shownHP = p.hp;
-    $('hearts').innerHTML = [0, 1, 2].map(i => `<span class="${i < p.hp ? '' : 'lost'}">❤</span>`).join('');
-  }
-  $('hearts').classList.toggle('pulse', g.heartPulse > 0);
+  if (g.heightM !== shownH) { shownH = g.heightM; H.hH.textContent = g.heightM + ' m'; }
+  if (g.score !== shownS) { shownS = g.score; H.hS.textContent = 'Punkte ' + g.score; }
+  if (g.coinsShown !== shownC) { shownC = g.coinsShown; H.hCn.textContent = g.coinsShown; }
+  const cp = g.coinPulse > 0; if (chg('cp', cp)) H.hC.classList.toggle('pulse', cp);
+  if (g.lives !== shownHP) { shownHP = g.lives; H.hearts.innerHTML = livesHtml(g.lives); } // Leben oben im Bild
+  const hp = g.heartPulse > 0; if (chg('hp', hp)) H.hearts.classList.toggle('pulse', hp);
   // Power-up-Anzeigen
-  const act = [];
-  if (p.shield) act.push(['shield', 1]);
-  if (p.rocket > 0) act.push(['rocket', p.rocket / 2.2]);
-  if (g.lava.freeze > 0) act.push(['freeze', g.lava.freeze / 5]);
-  if (p.magnet > 0) act.push(['magnet', p.magnet / 8]);
-  const key = act.map(a => a[0] + Math.round(a[1] * 30)).join();
+  // PERFORMANCE: erst eine Zahl als „Fingerabdruck“ berechnen; HTML wird nur gebaut, wenn er sich ändert
+  const kS = p.shield ? 1 : 0, kR = p.rocket > 0 ? Math.round(p.rocket / 2.2 * 30) + 1 : 0,
+        kF = g.lava.freeze > 0 ? Math.round(g.lava.freeze / 5 * 30) + 1 : 0, kM = p.magnet > 0 ? Math.round(p.magnet / 8 * 30) + 1 : 0;
+  const key = ((kS * 64 + kR) * 64 + kF) * 64 + kM;
   if (key !== shownPows) {
     shownPows = key;
-    $('pows').innerHTML = act.map(([k, v]) => `<div class="pw" style="background:conic-gradient(${POW[k].css} ${v * 360}deg, rgba(0,0,0,.35) 0)">${POW[k].i}</div>`).join('');
+    const act = [];
+    if (kS) act.push(['shield', 1]);
+    if (kR) act.push(['rocket', p.rocket / 2.2]);
+    if (kF) act.push(['freeze', g.lava.freeze / 5]);
+    if (kM) act.push(['magnet', p.magnet / 8]);
+    H.pows.innerHTML = act.map(([k, v]) => `<div class="pw" style="background:conic-gradient(${POW[k].css} ${v * 360}deg, rgba(0,0,0,.35) 0)">${POW[k].i}</div>`).join('');
   }
   // Combo
-  const ct = g.t - g.comboT, cEl = $('combo');
+  const ct = g.t - g.comboT, cEl = H.combo;
   if (g.combo >= 3 && ct < 1.8) {
     const col = g.combo >= 10 ? '#ff4dff' : g.combo >= 6 ? '#4fd2ff' : '#ffd23f';
     if (cEl.dataset.c !== String(g.combo)) {
       cEl.dataset.c = g.combo; cEl.innerHTML = `x${g.combo}<div class="bar"></div>`; cEl.style.color = col;
       cEl.classList.remove('popin'); void cEl.offsetWidth; cEl.classList.add('popin');
+      H.bar = cEl.firstElementChild; H.bar.style.background = col;
     }
-    const bar = cEl.querySelector('.bar'); if (bar) { bar.style.width = (60 * (1 - ct / 1.8)) + 'px'; bar.style.background = col; }
-  } else if (cEl.dataset.c !== '') { cEl.dataset.c = ''; cEl.innerHTML = ''; }
+    if (H.bar) H.bar.style.width = (60 * (1 - ct / 1.8)).toFixed(1) + 'px';
+  } else if (cEl.dataset.c !== '') { cEl.dataset.c = ''; cEl.innerHTML = ''; H.bar = null; }
   // Lava-Warnung
   const dm = Math.round(p.y - g.lava.y);
-  $('lavaWarn').textContent = state === 'play' && dm > 7 ? '▼ LAVA ' + dm + ' m' : '';
+  const lw = state === 'play' && dm > 7 ? dm : 0; if (chg('lw', lw)) H.lavaWarn.textContent = lw ? '▼ LAVA ' + lw + ' m' : '';
   // Tutorial
-  const tut = $('tut');
+  const tut = H.tut;
   const showTut = g.tut && g.heightM < 8 && state === 'play';
-  tut.classList.toggle('hidden', !showTut);
+  if (chg('tut', showTut)) tut.classList.toggle('hidden', !showTut);
   if (showTut && !tut.dataset.on) {
     tut.dataset.on = '1';
     tut.innerHTML = '🕹️ Links: Joystick = laufen<br>⤒ Rechts: springen · 2× = Doppelsprung<br>↔ Rechts wischen = Kamera drehen';
@@ -1573,10 +1740,16 @@ function updateHUD(dt) {
 
 function render(dt) {
   if (shopOpen) { renderPreview(dt); return; }
-  const p = g.p;
+  const p = g.p, a = alpha;
+  // Interpolierte Positionen für alles, was sich in der Physik bewegt
+  for (const pl of g.plats) placeI(pl.obj, pl, a);
+  for (const e of g.ens) if (e.a && e.obj) placeI(e.obj, e, a);
+  for (const c of g.coins) if (c.a) placeI(c.mesh, c, a);
+  for (const pw of g.pows) if (pw.a) placeI(pw.obj, pw, a);
+  const ix = p._px + (p._x - p._px) * a, iy = p._py + (p._y - p._py) * a, iz = p._pz + (p._z - p._pz) * a;
   // Spielfigur
   if (!p.dead) {
-    playerObj.position.set(p.x, p.y + (p.ground ? p.ground.offY : 0), p.z);
+    playerObj.position.set(ix, iy, iz);
     playerObj.rotation.y = p.face;
     char.squash.scale.set(p.sx, p.sy, p.sx);
     char.spin.rotation.x = p.spin;
@@ -1590,8 +1763,8 @@ function render(dt) {
     pGlow.intensity = p.rocket > 0 ? 6 : 0; pGlow.color.set(0xffa030);
     if (state === 'play' || state === 'menu') playerObj.visible = !(p.invuln > 0 && p.rocket <= 0 && Math.floor(p.invuln * 16) % 2 === 0);
     char.animate(g.t, dt);
-    const sh = shadowHeight(p.x, p.z, p.y + 0.05), hd = p.y - sh;
-    pShadow.visible = true; pShadow.position.set(p.x, sh, p.z);
+    const sh = shadowHeight(ix, iz, iy + 0.05), hd = iy - sh;
+    pShadow.visible = true; pShadow.position.set(ix, sh, iz);
     pShadow.scale.setScalar(clamp(1 - hd * 0.08, 0.35, 1)); shadowMat.opacity = clamp(0.5 - hd * 0.03, 0.18, 0.5);
   } else pShadow.visible = false;
 
@@ -1599,8 +1772,8 @@ function render(dt) {
   const look = g.camLook;
   if (!p.dead) {
     const k = 1 - Math.exp(-dt * 7);
-    look.x += (p.x - look.x) * k; look.z += (p.z - look.z) * k;
-    look.y += (p.y + 1.4 - look.y) * (1 - Math.exp(-dt * (p.y + 1.4 > look.y ? 6 : 3)));
+    look.x += (ix - look.x) * k; look.z += (iz - look.z) * k;
+    look.y += (iy + 1.4 - look.y) * (1 - Math.exp(-dt * (iy + 1.4 > look.y ? 6 : 3)));
   }
   const dist = 7.6, pitch = 0.42;
   camera.position.set(look.x + Math.sin(camYaw) * Math.cos(pitch) * dist, look.y + Math.sin(pitch) * dist, look.z + Math.cos(camYaw) * Math.cos(pitch) * dist);
@@ -1610,7 +1783,8 @@ function render(dt) {
   }
   camera.lookAt(look);
   if (save.shake && g.trauma > 0) camera.rotation.z += rand(-1, 1) * g.trauma * g.trauma * 0.04;
-  camera.fov = baseFov / g.zoom; camera.updateProjectionMatrix();
+  const fov = baseFov / g.zoom;
+  if (Math.abs(camera.fov - fov) > 0.001) { camera.fov = fov; camera.updateProjectionMatrix(); } // nur bei Zoom-Änderung
 
   // Licht folgt dem Spieler
   sun.position.set(look.x + 5, look.y + 10, look.z + 6); sun.target.position.copy(look);
@@ -1621,30 +1795,51 @@ function render(dt) {
     while (w.position.y > look.y + WALL_H * 1.5) w.position.y -= WALL_H * 3;
   }
   applyTheme(Math.max(0, look.y));
-  updateLavaMesh();
+  updateLavaMesh(dt);
 
-  // Bildschirm-Effekte
-  $('flash').style.opacity = g.flash.toFixed(3); $('flash').style.background = g.flashColor;
-  $('vig').style.opacity = (g.danger * (0.75 + 0.25 * Math.sin(g.t * 9))).toFixed(3);
+  // Bildschirm-Effekte (nur schreiben, wenn sich etwas ändert)
+  const fl = Math.round(g.flash * 100), vg = Math.round(g.danger * (0.75 + 0.25 * Math.sin(g.t * 9)) * 100);
+  if (chg('fl', fl)) H.flash.style.opacity = fl / 100;
+  if (chg('flc', g.flashColor)) H.flash.style.background = g.flashColor;
+  if (chg('vg', vg)) H.vig.style.opacity = vg / 100;
   if (state !== 'menu') updateHUD(dt);
   renderer.render(scene, camera);
 }
 
 // ---------- SPIEL-SCHLEIFE ----------
-let last = performance.now(), acc = 0;
+// PHYSIK & DARSTELLUNG GETRENNT:
+//  - update() läuft immer mit festen 1/60 s (gleiches Spielgefühl auf jedem Handy, stabile Kollisionen)
+//  - render() läuft so oft, wie der Bildschirm kann (60, 90, 120 Hz) und zeichnet die Objekte
+//    zwischen dem letzten und dem aktuellen Physik-Zustand (alpha = Interpolation) -> kein Ruckeln
+let last = performance.now(), acc = 0, alpha = 1;
+// Dynamische Auflösung: misst die Bildzeit und passt die Pixeldichte an
+const perf = { t: 0, n: 0, good: 0 };
+function adaptQuality(dt) {
+  if (state !== 'play') { perf.t = perf.n = 0; return; }
+  perf.t += dt; perf.n++;
+  if (perf.t < 2) return;
+  const fps = perf.n / perf.t; perf.t = perf.n = 0;
+  if (fps < 48 && dprScale > 0.55) { dprScale = Math.max(0.55, dprScale - 0.15); perf.good = 0; resize(); }
+  else if (fps > 57 && dprScale < 1) { if (++perf.good >= 4) { dprScale = Math.min(1, dprScale + 0.15); perf.good = 0; resize(); } }
+  else perf.good = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now;
   if (dt > 0.1) dt = 0.1;
+  alpha = 1;
   if (state === 'play' || state === 'dying') {
     if (g.hitstop > 0) g.hitstop -= dt;
     else {
       acc += dt * g.timeScale;
       let n = 0;
       while (acc >= STEP && n < 8) { update(STEP); acc -= STEP; n++; }
-      if (n >= 8) acc = 0;
+      if (n >= 8) acc = 0; // Schutz: nach einem langen Hänger nicht ewig nachrechnen
     }
-    if (state === 'dying') { g.dieT -= dt; if (g.dieT <= 0) gameOver(); }
+    alpha = clamp(acc / STEP, 0, 1);
+    if (state === 'dying') { g.dieT -= dt; if (g.dieT <= 0) afterDeath(); }
+  } else if (state === 'ask') { // Respawn-Frage: Welt steht, Funken fliegen weiter
+    g.t += dt; PS.update(dt); GS.update(dt); updateRings(dt);
   } else if (state === 'menu' || state === 'over') {
     g.t += dt; PS.update(dt); GS.update(dt); updateRings(dt);
     const L = g.lava;
@@ -1664,6 +1859,7 @@ function frame(now) {
   g.heartPulse = Math.max(0, g.heartPulse - dt);
   if (state === 'dying') g.timeScale = Math.min(1, g.timeScale + dt * 0.3);
   if (state === 'play') A.updateMusic(g.danger);
+  adaptQuality(dt);
   // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
   if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings') && (++slowFrame % 6)) return;
   render(dt);
@@ -1677,13 +1873,13 @@ function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
   $('controls').style.display = on ? 'block' : 'none';
   $('pauseBtn').style.display = on ? 'flex' : 'none';
-  $('hud').classList.toggle('hidden', !on && state !== 'paused');
+  $('hud').classList.toggle('hidden', !on && state !== 'paused' && state !== 'ask');
   touches.clear(); input.jx = input.jy = 0; refreshJump(); joyHome();
 }
 function startGame() {
   A.init(); if (document.activeElement) document.activeElement.blur();
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
-  shownH = shownS = shownC = shownHP = -1; shownPows = 'x';
+  shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
 }
 function pauseGame() { if (state !== 'play') return; state = 'paused'; A.stopMusic(); show('pause'); setPlayUI(false); }
@@ -1696,7 +1892,7 @@ function gameOver() {
   save.best = Math.max(save.best, g.heightM);
   save.bestScore = Math.max(save.bestScore, g.score);
   save.coins += g.coinsRun; save.games++; save.tut = true; storeSave();
-  $('overTitle').textContent = g.deathBy === 'hp' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
+  $('overTitle').textContent = g.deathBy === 'hit' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
   $('recBadge').classList.toggle('hidden', !rec);
   $('oB').textContent = save.best + ' m';
   $('oCombo').textContent = 'x' + g.bestCombo;
@@ -1712,6 +1908,110 @@ function gameOver() {
   showRank();
 }
 function refreshMenu() { $('mBest').textContent = save.best; $('mCoins').textContent = save.coins; }
+
+// ---------- RESPAWN MIT LEBEN ----------
+function livesHtml(n, using = false) {
+  const total = Math.max(START_LIVES, n);
+  let h = '';
+  for (let i = 0; i < total; i++) h += `<span class="${i < n ? (using && i === n - 1 ? 'use' : '') : 'lost'}">❤</span>`;
+  return h;
+}
+// Nach der Todes-Animation: noch Leben übrig -> fragen, sonst Game Over
+function afterDeath() {
+  if (g.lives <= 0) { gameOver(); return; }
+  state = 'ask'; setPlayUI(false); H.lavaWarn.textContent = ''; shown.lw = 0; H.combo.innerHTML = ''; H.combo.dataset.c = ''; H.bar = null;
+  $('rWhy').textContent = g.deathBy === 'lava' ? '🔥 In die Lava gefallen!' : '💥 Erwischt!';
+  $('rLives').innerHTML = livesHtml(g.lives, true);
+  $('rInfo').textContent = `Du bist bei ${g.heightM} m. Für 1 ❤ geht es genau dort weiter.`;
+  show('respawn'); A.play('heart');
+}
+
+// Ist dieser Punkt sicher? (über Lava, nicht in einem Gegner)
+function enemyNear(x, y, z, r) {
+  for (const e of g.ens) {
+    if (!e.a) continue;
+    const dx = e.x - x, dz = e.z - z;
+    if (e.type === 'fire' && e.warn > 0) { if (dx * dx + dz * dz < r * r) return true; continue; } // Warnstelle = bald Feuerball
+    if (dx * dx + dz * dz < r * r && Math.abs(e.y - y) < r + 0.5) return true;
+  }
+  return false;
+}
+// benutzbar = steht fest, ist nicht heiß und liegt nicht in der Lava (zu nahe Lava wird beim Respawn abgesenkt)
+const platUsable = pl => !pl.falling && !pl.gone && !pl.trig && pl.type !== 'hot' && pl.top > g.lava.y + 0.4;
+// Sichere Stelle suchen: zuerst genau die Todesstelle, sonst die nächste sichere Plattform
+function findSafeSpot(d) {
+  // 1) Genau an der Todesstelle, wenn darunter eine sichere Plattform ist (kein Abgrund, keine Lava)
+  let support = null;
+  for (const pl of g.plats) {
+    if (!platUsable(pl)) continue;
+    const dx = d.x - pl.x, dz = d.z - pl.z;
+    if (dx * dx + dz * dz < pl.r * pl.r && pl.top <= d.y + 0.3 && d.y - pl.top < 3 && (!support || pl.top > support.top)) support = pl;
+  }
+  if (support && d.by !== 'lava') {
+    let x = d.x, z = d.z;
+    const dx = x - support.x, dz = z - support.z, l = Math.hypot(dx, dz), maxR = support.r * 0.65; // nicht direkt an der Kante
+    if (l > maxR) { x = support.x + dx / l * maxR; z = support.z + dz / l * maxR; }
+    return { x, y: support.top, z, pl: support, exact: true };
+  }
+  // 2) Sonst die nächste sichere Plattform in der Nähe (leicht bevorzugt: einfache Plattformen, ohne Gegner)
+  let best = null, bestScore = Infinity;
+  for (const pl of g.plats) {
+    if (!platUsable(pl)) continue;
+    let sc = Math.hypot(pl.x - d.x, (pl.top - d.y) * 1.3, pl.z - d.z);
+    if (pl.type === 'crumble' || pl.type === 'cloud' || pl.type === 'spring') sc += 4;
+    else if (pl.type === 'move' || pl.type === 'ice') sc += 1.5;
+    if (enemyNear(pl.x, pl.top + 0.5, pl.z, 1.6)) sc += 3;
+    if (pl.top < g.lava.y + SAFE_LAVA) sc += 2; // knapp über der Lava: lieber etwas höher
+    if (sc < bestScore) { bestScore = sc; best = pl; }
+  }
+  // 3) Notfall: irgendeine Plattform über der Lava (die Lava wird gleich abgesenkt)
+  if (!best) for (const pl of g.plats) if (!pl.falling && !pl.gone && (!best || Math.abs(pl.top - d.y) < Math.abs(best.top - d.y))) best = pl;
+  if (!best) { best = mkPlat(clamp(d.x, -PLAT_R, PLAT_R), Math.max(d.y, g.lava.y + SAFE_LAVA + 1), clamp(d.z, -PLAT_R, PLAT_R), 1.3, 'normal'); g.plats.push(best); }
+  return { x: best.x, y: best.top, z: best.z, pl: best, exact: false };
+}
+
+// „Ja“: ein Leben einsetzen und an der Todesstelle (bzw. nächster sicherer Stelle) weiterspielen
+function respawn() {
+  if (state !== 'ask' || g.lives <= 0) return;
+  g.lives--; g.respawns++; g.heartPulse = 0.4;
+  const spot = findSafeSpot(g.deathPos), p = g.p, L = g.lava;
+  // Falls nötig: Lava etwas absenken, damit man Luft zum Atmen hat
+  if (L.y > spot.y - 5) L.y = spot.y - 5;
+  // Spieler zurücksetzen – „volle Gesundheit“, ohne alte Power-ups
+  Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, vx: 0, vy: 0, vz: 0, onGround: true, ground: spot.pl, coyote: COYOTE, buffer: 0,
+    usedDouble: false, dead: false, invuln: RESPAWN_INVULN, shield: false, rocket: 0, magnet: 0, sx: 0.6, sy: 1.5, spin: 0, spinT: 0,
+    lastPlat: spot.pl, trailT: 0.5 });
+  snapI(p, p.x, p.y, p.z);
+  g.combo = 0; g.timeScale = 1; g.hitstop = 0; g.trauma = 0; g.zoom = 1.1;
+  g.fireT = Math.max(g.fireT, 3); // kurz keine neuen Feuerbälle
+  // Gegner in der Nähe zurückstoßen, Feuerbälle verpuffen
+  const KB_R = 4.2, cy = p.y + 0.5;
+  for (const e of g.ens) {
+    if (!e.a) continue;
+    let dx = e.x - p.x, dz = e.z - p.z; const dy = e.y - cy, dist = Math.hypot(dx, dy, dz);
+    if (e.type === 'fire') {
+      if (Math.hypot(dx, dz) < KB_R || dist < KB_R) { e.a = false; burst(GS, e.x, e.warn > 0 ? L.y : e.y, e.z, 12, [0xffd23f, 0xff7a2f], 4, 0.5, 0.1, 6); }
+      continue;
+    }
+    if (dist < KB_R) {
+      let l = Math.hypot(dx, dz); if (l < 0.01) { const a = Math.random() * Math.PI * 2; dx = Math.cos(a); dz = Math.sin(a); l = 1; }
+      const pow = 15 * (1 - dist / KB_R) + 6;
+      e.kbx = dx / l * pow; e.kbz = dz / l * pow; e.kbT = 0.9; e.cy += 0.6;
+      burst(PS, e.x, e.y, e.z, 8, [0x3a2250, 0x7a4aa0], 4, 0.4, 0.1, 8);
+    }
+  }
+  // Juice: Schockwelle, Funken, Sound
+  ringFx(p.x, p.y, p.z, 0xffffff, KB_R, 0.5); ringFx(p.x, p.y, p.z, 0xff4d6d, KB_R * 0.7, 0.7);
+  burst(GS, p.x, cy, p.z, 36, [0xff4d6d, 0xffd23f, 0xffffff], 7, 0.7, 0.12, 0, 2);
+  addTrauma(0.35); flash('#ffffff', 0.5); vib([40, 40, 60]);
+  A.play('power');
+  banner('WEITER!', '#ff4d6d', g.lives === 1 ? 'Letztes Leben!' : `Noch ${g.lives} Leben`);
+  g.start = 0.6; g.cdIdx = -1; // kurzes „LOS!“, Lava wartet einen Moment
+  resetShown(); shownHP = -1;
+  state = 'play'; show(null); setPlayUI(true); playerObj.visible = true; last = performance.now(); acc = 0;
+}
+$('rYes').onclick = () => { A.init(); respawn(); };
+$('rNo').onclick = () => { if (state !== 'ask') return; A.play('click'); gameOver(); };
 
 // ---------- SKIN-SHOP MIT 3D-VORSCHAU ----------
 const pv = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.1, 60), tcam: new THREE.PerspectiveCamera(30, 1, 0.1, 20), char: null, t: 0, jumpT: 0 };
@@ -2075,7 +2375,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Zum Testen in der Konsole
-window.LR = { get g() { return g; }, get state() { return state; }, startGame };
+window.LR = { get g() { return g; }, get state() { return state; }, startGame, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
 
 newGame(); refreshMenu(); joyHome();
 requestAnimationFrame(t => { last = t; frame(t); });
