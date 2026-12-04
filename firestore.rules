@@ -56,5 +56,45 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
       allow update: if false;
     }
+
+    // ===== Lava Rush 3D: Online-Bestenliste =====
+    // Ein Eintrag pro Spieler (Dokument-ID = anonyme Nutzer-ID). Der Rekord kann nur steigen.
+    match /lavaPlayers/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'best', 'score', 'skin', 'groups', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 16
+        && request.resource.data.best is int
+        && request.resource.data.best >= 0
+        && request.resource.data.best <= 5000
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 10000000
+        && request.resource.data.skin is string
+        && request.resource.data.skin.size() <= 16
+        && request.resource.data.groups is list
+        && request.resource.data.groups.size() <= 5
+        && request.resource.data.updatedAt == request.time
+        && (resource == null || request.resource.data.best >= resource.data.best);
+      allow delete: if isAdmin();
+    }
+
+    // Freundes-Gruppen: Dokument-ID = 6-stelliger Code. Nur anlegen, nicht ändern.
+    match /lavaGroups/{code} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 20
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
   }
 }

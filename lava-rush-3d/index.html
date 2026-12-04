@@ -134,6 +134,56 @@
   .swatch::before { left: 9px; } .swatch::after { right: 9px; }
   .settings { display: flex; flex-direction: column; gap: 10px; width: min(320px, 90vw); }
   .settings .btn { min-width: 0; width: 100%; font-size: 18px; }
+  /* Skin-Shop */
+  #shop { background: linear-gradient(rgba(0,0,0,0) 0, rgba(0,0,0,0) 44vh, rgba(14,6,16,.94) 58vh); justify-content: flex-start; gap: 10px; }
+  #shop > :first-child { margin-top: 0; }
+  .shopHead { width: min(420px, 94vw); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .shopHead h2 { font-size: 30px; }
+  #pvSpace { height: 30vh; flex-shrink: 0; }
+  #pvInfo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #pvName { font-size: 30px; font-weight: 900; }
+  .rar { font-size: 13px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; padding: 3px 12px; border-radius: 999px; background: rgba(0,0,0,.45); }
+  #pvMsg { font-size: 14px; font-weight: 700; color: #ffb0b0; min-height: 18px; }
+  #pvBtn.got { background: linear-gradient(#4fc45a, #2a8a34); box-shadow: 0 6px 0 #145a1c, 0 10px 22px rgba(0,0,0,.45); }
+  #pvBtn.lock { background: linear-gradient(#6a6070, #4a4050); box-shadow: 0 6px 0 #2a2430; }
+  #shop .grid { grid-template-columns: repeat(3, minmax(92px, 120px)); gap: 10px; padding-bottom: 10px; }
+  .card { position: relative; cursor: pointer; padding: 8px 4px; gap: 3px; transition: transform .1s; }
+  .card:active { transform: scale(.94); }
+  .card img { width: 78px; height: 78px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+  .card .nm { font-weight: 800; font-size: 14px; }
+  .card .pr { font-size: 12px; font-weight: 800; color: #ffd23f; }
+  .card.locked img { filter: brightness(.55) drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+  .card.eq::after { content: "✔"; position: absolute; top: 4px; right: 6px; font-size: 14px; font-weight: 900; color: #7dff8a; }
+  .card.pv { transform: translateY(-3px); box-shadow: 0 0 0 3px #fff inset, 0 6px 18px rgba(0,0,0,.5); }
+  .card.leg { border-color: transparent; background: linear-gradient(rgba(20,10,20,.85), rgba(20,10,20,.85)) padding-box, linear-gradient(120deg, #ffc83d, #fff6b0, #ff8a3d, #ffc83d) border-box; background-size: 100% 100%, 300% 300%; animation: shimmer 2.5s linear infinite; }
+  @keyframes shimmer { to { background-position: 0 0, 300% 0; } }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+  .cf { position: absolute; width: 9px; height: 14px; border-radius: 2px; animation: cf 1.6s cubic-bezier(.2,.6,.4,1) forwards; }
+  @keyframes cf { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+
+  /* Bestenliste */
+  .tabs { display: flex; gap: 8px; overflow-x: auto; max-width: 94vw; padding: 4px; touch-action: pan-x; }
+  .tab { flex-shrink: 0; padding: 9px 14px; border-radius: 12px; border: none; font: 800 15px system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.12); }
+  .tab.on { background: linear-gradient(#ff9440, #e0401a); }
+  .lb { width: min(400px, 94vw); min-height: 200px; max-height: 58vh; overflow-y: auto; background: rgba(0,0,0,.45); border-radius: 18px; padding: 8px; display: flex; flex-direction: column; gap: 6px; touch-action: pan-y; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.06); font-weight: 800; text-align: left; }
+  .row.me { background: linear-gradient(90deg, rgba(255,150,50,.45), rgba(255,150,50,.15)); box-shadow: 0 0 0 2px #ffb347 inset; }
+  .row .rk { width: 34px; text-align: center; font-size: 18px; }
+  .row .dot { width: 22px; height: 26px; border-radius: 11px 11px 8px 8px; flex-shrink: 0; box-shadow: inset 0 -6px 0 rgba(0,0,0,.25); }
+  .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .sc { color: #ffd27a; }
+  .gap { text-align: center; opacity: .5; font-weight: 900; }
+  .lbMsg { margin: auto; padding: 20px; opacity: .85; font-weight: 700; line-height: 1.5; }
+  .grpHead { padding: 8px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .code { font: 900 30px ui-monospace, monospace; letter-spacing: 6px; color: #7fe7ff; background: rgba(0,0,0,.4); padding: 6px 14px; border-radius: 12px; }
+  .inp { width: min(300px, 86vw); padding: 14px 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,.3); background: rgba(0,0,0,.45); color: #fff; font: 800 20px system-ui, sans-serif; text-align: center; user-select: text; -webkit-user-select: text; touch-action: auto; }
+  .inp:focus { outline: none; border-color: #ffb347; }
+  .errTxt { color: #ff9a9a; font-weight: 700; min-height: 20px; }
+  .box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.05); }
+  .box h3 { font-size: 18px; }
+  .rankBox { font-size: 17px; font-weight: 800; background: rgba(0,0,0,.4); padding: 10px 16px; border-radius: 14px; line-height: 1.5; }
+  .spin { width: 34px; height: 34px; margin: 30px auto; border-radius: 50%; border: 4px solid rgba(255,255,255,.2); border-top-color: #ffb347; animation: rot 0.8s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
   #err { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; background: #200; font-size: 18px; }
 </style>
 </head>
@@ -171,16 +221,37 @@
   <div class="sub">Spring um dein Leben – die Lava kommt!</div>
   <div class="pill"><span>🏆 <b id="mBest">0</b> m</span><span>🪙 <b id="mCoins">0</b></span></div>
   <button class="btn big" id="playBtn">▶ SPIELEN</button>
-  <button class="btn sec" id="shopBtn">🛒 Shop</button>
+  <button class="btn sec" id="boardBtn">🏆 Bestenliste</button>
+  <button class="btn sec" id="shopBtn">🛒 Skins</button>
   <button class="btn sec" id="setBtn">⚙️ Einstellungen</button>
   <div class="sub" style="font-size:13px;opacity:.6">Ton an für das volle Erlebnis 🔊</div>
 </div>
 <div id="shop" class="screen hidden">
-  <h2>SHOP</h2>
-  <div class="pill">🪙 <b id="sCoins">0</b></div>
+  <div class="shopHead"><button class="btn sec small" id="shopBack">◀ Zurück</button><h2>SKINS</h2><div class="pill">🪙 <b id="sCoins">0</b></div></div>
+  <div id="pvSpace"></div>
+  <div id="pvInfo">
+    <div id="pvRar" class="rar">Gewöhnlich</div>
+    <div id="pvName" class="out">Kiesel</div>
+    <button class="btn" id="pvBtn">Auswählen</button>
+    <div id="pvMsg"></div>
+  </div>
   <div class="grid" id="shopGrid"></div>
-  <button class="btn sec" id="shopBack">Zurück</button>
 </div>
+<div id="board" class="screen hidden">
+  <h2>BESTENLISTE</h2>
+  <div class="tabs" id="bTabs"></div>
+  <div class="lb" id="bBody"></div>
+  <button class="btn sec" id="boardBack">Zurück</button>
+</div>
+<div id="nameScr" class="screen hidden">
+  <h2>DEIN NAME</h2>
+  <div class="sub">So erscheinst du in der Bestenliste.</div>
+  <input id="nameIn" class="inp" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="z. B. LavaLena">
+  <div id="nameErr" class="errTxt"></div>
+  <button class="btn big" id="nameOk">✔ Fertig</button>
+  <button class="btn sec" id="nameBack">Zurück</button>
+</div>
+<div id="confetti"></div>
 <div id="settings" class="screen hidden">
   <h2>EINSTELLUNGEN</h2>
   <div class="settings" id="setList"></div>
@@ -204,7 +275,9 @@
     <div>Punkte</div><div id="oS">0</div>
     <div>Rekord</div><div id="oB">0 m</div>
   </div>
+  <div id="oRank" class="rankBox hidden"></div>
   <button class="btn big" id="againBtn">↻ NOCHMAL</button>
+  <button class="btn sec" id="oBoardBtn">🏆 Bestenliste</button>
   <button class="btn sec" id="overMenuBtn">Hauptmenü</button>
 </div>
 <div id="err">Dein Browser kann leider kein 3D (WebGL). Probiere die 2D-Version: <a href="../lava-rush/" style="color:#ffd23f">Lava Rush 2D</a></div>
@@ -250,16 +323,36 @@ const save = (() => {
 })();
 function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
 
+// ---------- SKINS ----------
+// rar: c = Gewöhnlich, r = Selten, e = Episch, l = Legendär
+const RARITY = {
+  c: { n: 'Gewöhnlich', css: '#b8b4c8' }, r: { n: 'Selten', css: '#4fb4ff' },
+  e: { n: 'Episch', css: '#c070ff' }, l: { n: 'Legendär', css: '#ffc83d' },
+};
 const SKINS = [
-  { name: 'Kiesel', price: 0, body: 0x9a96a8, dark: 0x625e74 },
-  { name: 'Obsidian', price: 100, body: 0x3d3454, dark: 0x1d1730, glow: 0x6a3cc0 },
-  { name: 'Magma', price: 200, body: 0xff7a2f, dark: 0xb8320e, glow: 0x802000 },
-  { name: 'Kristall', price: 300, body: 0x7fe7ff, dark: 0x2f8fb8, glow: 0x205a70 },
-  { name: 'Moos', price: 400, body: 0x6fcf6a, dark: 0x2e7d3a },
-  { name: 'Goldstein', price: 600, body: 0xffd23f, dark: 0xb8860b, glow: 0x604000 },
-  { name: 'Bonbon', price: 800, body: 0xff8fd0, dark: 0xc2408a },
-  { name: 'Regenbogen', price: 1200, body: 'rainbow', dark: 0x3a3a4a, glow: 0x404040 },
+  { id: 'kiesel', name: 'Kiesel', rar: 'c', price: 0, body: 0x9a96a8, dark: 0x625e74, rough: 0.85, css: '#9a96a8' },
+  { id: 'moos', name: 'Moos', rar: 'c', price: 150, body: 0x6fcf6a, dark: 0x2e7d3a, rough: 0.8, hat: 'sprout', trail: 0x7dff8a, css: '#6fcf6a' },
+  { id: 'bonbon', name: 'Bonbon', rar: 'c', price: 250, body: 0xff8fd0, dark: 0xc2408a, rough: 0.3, hat: 'bow', trail: 0xff9ad8, css: '#ff8fd0' },
+  { id: 'kristall', name: 'Kristall', rar: 'r', price: 450, body: 0xa8f0ff, dark: 0x3aa0c8, rough: 0.05, metal: 0.15, opacity: 0.82, emissive: 0x0e3a50, hat: 'crystals', trail: 0xc8f6ff, glowTrail: true, css: '#a8f0ff' },
+  { id: 'obsidian', name: 'Obsidian', rar: 'r', price: 550, body: 0x1c1626, dark: 0x0c0a12, rough: 0.12, metal: 0.4, veins: '#c070ff', emissive: 0xb050ff, hat: 'horns', trail: 0xb070ff, glowTrail: true, css: '#3a2a55' },
+  { id: 'ritter', name: 'Ritter', rar: 'r', price: 650, body: 0xb8bccb, dark: 0x4a4e5c, rough: 0.35, metal: 0.6, hat: 'helmet', trail: 0xe0e6ff, css: '#b8bccb' },
+  { id: 'magma', name: 'Magma', rar: 'e', price: 900, body: 0x4a160a, dark: 0x1a0603, rough: 0.7, veins: '#ffb040', emissive: 0xff5a10, pulse: true, hat: 'flames', trail: 0xff7a2f, glowTrail: true, css: '#ff6a1f' },
+  { id: 'zauberer', name: 'Zauberer', rar: 'e', price: 1000, body: 0x6a6ae0, dark: 0x2a2a70, rough: 0.55, hat: 'wizard', trail: 0xffe680, glowTrail: true, css: '#6a6ae0' },
+  { id: 'ninja', name: 'Ninja', rar: 'e', price: 1100, body: 0x26262e, dark: 0x111116, rough: 0.6, hat: 'headband', trail: 0xff3040, css: '#26262e' },
+  { id: 'gold', name: 'Goldstein', rar: 'l', price: 1600, body: 0xffc83d, dark: 0xb8860b, rough: 0.16, metal: 1, hat: 'crown', trail: 0xffe27a, glowTrail: true, css: '#ffc83d' },
+  { id: 'galaxie', name: 'Galaxie', rar: 'l', price: 2000, body: 0xffffff, dark: 0x1a1040, rough: 0.3, galaxy: true, hat: 'halo', trail: 0x9ab0ff, glowTrail: true, css: '#4a3aa0' },
+  { id: 'regenbogen', name: 'Regenbogen', rar: 'l', price: 2500, body: 0xffffff, dark: 0x3a3a4a, rough: 0.35, rainbow: true, hat: 'propeller', trail: 'rainbow', glowTrail: true, css: 'linear-gradient(135deg,#ff4d6d,#ffd23f,#7dff8a,#4fd2ff,#c58cff)' },
 ];
+const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
+// Alte Speicherstände (Skins als Nummer) übernehmen
+if (!save.ownedIds) {
+  const OLD = ['kiesel', 'obsidian', 'magma', 'kristall', 'moos', 'gold', 'bonbon', 'regenbogen'];
+  save.ownedIds = (save.owned || [0]).map(i => OLD[i]).filter(Boolean);
+  save.skinId = OLD[save.skin] || 'kiesel';
+  if (!save.ownedIds.includes('kiesel')) save.ownedIds.unshift('kiesel');
+}
+if (!save.groups) save.groups = [];
+if (typeof save.name !== 'string') save.name = '';
 const POW = {
   shield: { c: 0x4fd2ff, css: '#4fd2ff', i: '🛡️', n: 'SCHILD!' },
   rocket: { c: 0xff5fa2, css: '#ff5fa2', i: '🚀', n: 'RAKETE!' },
@@ -516,23 +609,224 @@ function updateRings(dt) {
   }
 }
 
-// ---------- SPIELFIGUR ----------
-const playerObj = new THREE.Group(); scene.add(playerObj);
-const squashG = new THREE.Group(); playerObj.add(squashG);
-const spinG = new THREE.Group(); spinG.position.y = 0.47; squashG.add(spinG);
-const skinMat = new THREE.MeshLambertMaterial({ color: 0x9a96a8 });
-const darkMat = new THREE.MeshLambertMaterial({ color: 0x625e74 });
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.26, 6, 14), skinMat); spinG.add(torso);
-const footGeo = new THREE.BoxGeometry(0.16, 0.1, 0.26);
-const footL = new THREE.Mesh(footGeo, darkMat), footR = new THREE.Mesh(footGeo, darkMat);
-footL.position.set(-0.14, -0.42, 0.04); footR.position.set(0.14, -0.42, 0.04); spinG.add(footL, footR);
-const eyes = new THREE.Group(); eyes.position.set(0, 0.15, 0.27); spinG.add(eyes);
-const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x1a1020 });
-for (const sx of [-0.13, 0.13]) {
-  const e = new THREE.Mesh(sphereGeo, eyeWhite); e.scale.set(0.1, 0.12, 0.07); e.position.x = sx; eyes.add(e);
-  const pu = new THREE.Mesh(sphereGeo, pupilMat); pu.scale.set(0.05, 0.06, 0.04); pu.position.set(sx, -0.01, 0.06); eyes.add(pu);
+// ---------- SPIELFIGUR: Baukasten für alle Skins ----------
+// Umgebungs-Spiegelung (macht Gold, Metall und Kristall glänzend)
+const envMap = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#fff6e6'); gr.addColorStop(0.3, '#c890a0'); gr.addColorStop(0.5, '#3a1a2a');
+  gr.addColorStop(0.72, '#a03010'); gr.addColorStop(1, '#ffb050');
+  x.fillStyle = gr; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i = 0; i < 5; i++) { x.beginPath(); x.ellipse(50 + i * 100, 45 + (i % 2) * 20, 30, 12, 0, 0, Math.PI * 2); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+  return env;
+})();
+scene.environment = envMap; // wirkt nur auf die glänzenden Figur-Materialien
+
+const texCache = {};
+function veinTex(color) { // leuchtende Risse (Obsidian, Magma)
+  if (texCache[color]) return texCache[color];
+  const t = makeTex((x, s) => {
+    x.fillStyle = '#000'; x.fillRect(0, 0, s, s);
+    x.strokeStyle = color; x.shadowColor = color; x.shadowBlur = 8; x.lineCap = 'round';
+    for (let i = 0; i < 22; i++) {
+      let px = Math.random() * s, py = Math.random() * s;
+      x.lineWidth = rand(3, 7); x.beginPath(); x.moveTo(px, py);
+      for (let k = 0; k < 6; k++) { px += rand(-30, 30); py += rand(-30, 30); x.lineTo(px, py); }
+      x.stroke();
+    }
+  }, 256);
+  return (texCache[color] = t);
 }
-const mouth = new THREE.Mesh(sphereGeo, pupilMat); mouth.scale.set(0.05, 0.02, 0.03); mouth.position.set(0, 0.0, 0.32); spinG.add(mouth);
+function galaxyTex() { // Sternenhimmel für den Galaxie-Skin
+  if (texCache.galaxy) return texCache.galaxy;
+  const t = makeTex((x, s) => {
+    x.fillStyle = '#0a0828'; x.fillRect(0, 0, s, s);
+    for (const [cx, cy, r, c] of [[0.3, 0.4, 0.45, 'rgba(160,60,255,0.6)'], [0.75, 0.6, 0.4, 'rgba(40,140,255,0.55)'], [0.5, 0.85, 0.35, 'rgba(255,60,170,0.45)'], [0.1, 0.9, 0.3, 'rgba(40,200,255,0.4)']]) {
+      const gr = x.createRadialGradient(cx * s, cy * s, 0, cx * s, cy * s, r * s);
+      gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, s, s);
+    }
+    for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(255,255,255,${rand(0.4, 1)})`; const r = Math.random() < 0.1 ? 2 : 1; x.fillRect(Math.random() * s, Math.random() * s, r, r); }
+  }, 256);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (texCache.galaxy = t);
+}
+
+const CG = {
+  torso: new THREE.CapsuleGeometry(0.34, 0.26, 8, 20),
+  foot: new THREE.BoxGeometry(0.16, 0.1, 0.26),
+  cone: new THREE.ConeGeometry(1, 1, 12), cone6: new THREE.ConeGeometry(1, 1, 6),
+  oct: new THREE.OctahedronGeometry(1, 0),
+};
+const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x1a1020 });
+const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff6a8a, transparent: true, opacity: 0.45, depthWrite: false });
+
+function buildCharacter(skin) {
+  const mats = [], geos = [];
+  const M = o => { const m = new THREE.MeshStandardMaterial(o); mats.push(m); return m; };
+  const B = o => { const m = new THREE.MeshBasicMaterial(o); mats.push(m); return m; };
+  const G = g => { geos.push(g); return g; };
+  const mesh = (geo, mat, parent, pos, scl, rot) => {
+    const m = new THREE.Mesh(geo, mat);
+    if (pos) m.position.set(pos[0], pos[1], pos[2]);
+    if (scl) { if (typeof scl === 'number') m.scale.setScalar(scl); else m.scale.set(scl[0], scl[1], scl[2]); }
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    parent.add(m); return m;
+  };
+  const root = new THREE.Group(), squash = new THREE.Group(), spin = new THREE.Group();
+  root.add(squash); squash.add(spin); spin.position.y = 0.47;
+
+  // Körper
+  const bodyMat = M({ color: skin.body, roughness: skin.rough ?? 0.7, metalness: skin.metal ?? 0, envMapIntensity: skin.metal ? 1.4 : 0.7 });
+  if (skin.opacity) { bodyMat.transparent = true; bodyMat.opacity = skin.opacity; }
+  if (skin.veins) { bodyMat.emissive.set(0xffffff); bodyMat.emissiveMap = veinTex(skin.veins); bodyMat.emissiveIntensity = 1; }
+  else if (skin.emissive) { bodyMat.emissive.set(skin.emissive); bodyMat.emissiveIntensity = 0.5; }
+  if (skin.galaxy) { const t = galaxyTex(); bodyMat.map = t; bodyMat.emissiveMap = t; bodyMat.emissive.set(0xffffff); bodyMat.emissiveIntensity = 0.6; }
+  const darkMat = M({ color: skin.dark, roughness: 0.7, metalness: skin.metal ? 0.7 : 0 });
+  mesh(CG.torso, bodyMat, spin);
+  const footL = mesh(CG.foot, darkMat, spin, [-0.14, -0.42, 0.04]);
+  const footR = mesh(CG.foot, darkMat, spin, [0.14, -0.42, 0.04]);
+  // Gesicht
+  const eyes = new THREE.Group(); eyes.position.set(0, 0.15, 0.27); spin.add(eyes);
+  for (const sx of [-0.13, 0.13]) {
+    mesh(sphereGeo, eyeWhite, eyes, [sx, 0, 0], [0.1, 0.12, 0.07]);
+    mesh(sphereGeo, pupilMat, eyes, [sx, -0.01, 0.06], [0.05, 0.06, 0.04]);
+    mesh(sphereGeo, eyeWhite, eyes, [sx + 0.018, 0.025, 0.095], 0.016);
+  }
+  for (const sx of [-0.22, 0.22]) mesh(sphereGeo, cheekMat, spin, [sx, 0.04, 0.24], [0.055, 0.032, 0.02], [0, sx * 2.2, 0]);
+  const mouth = mesh(sphereGeo, pupilMat, spin, [0, 0, 0.32], [0.05, 0.02, 0.03]);
+
+  // Hüte & Extras (Kopf-Oberkante liegt bei y = 0.47)
+  const ex = {};
+  switch (skin.hat) {
+    case 'sprout': {
+      const g = new THREE.Group(); g.position.y = 0.44; spin.add(g); ex.sway = g;
+      mesh(G(new THREE.CylinderGeometry(0.022, 0.03, 0.2, 6)), M({ color: 0x3a8a30, roughness: 0.8 }), g, [0, 0.1, 0]);
+      const lm = M({ color: 0x8aff6a, roughness: 0.5 });
+      for (const s of [-1, 1]) mesh(sphereGeo, lm, g, [s * 0.09, 0.2, 0], [0.11, 0.028, 0.06], [0, 0, s * 0.5]);
+      break;
+    }
+    case 'bow': {
+      const g = new THREE.Group(); g.position.set(0.17, 0.38, 0.06); g.rotation.z = -0.35; spin.add(g); ex.sway = g;
+      const bm = M({ color: 0xff2f7a, roughness: 0.35 });
+      mesh(CG.cone, bm, g, [-0.08, 0, 0], [0.09, 0.15, 0.06], [0, 0, -Math.PI / 2]);
+      mesh(CG.cone, bm, g, [0.08, 0, 0], [0.09, 0.15, 0.06], [0, 0, Math.PI / 2]);
+      mesh(sphereGeo, M({ color: 0xffd0e6, roughness: 0.3 }), g, [0, 0, 0], 0.045);
+      break;
+    }
+    case 'crystals': {
+      const cm = M({ color: 0xd8faff, emissive: 0x40c8ff, emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.9 });
+      ex.glowMat = cm;
+      mesh(CG.cone6, cm, spin, [0, 0.58, 0], [0.07, 0.3, 0.07]);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; mesh(CG.cone6, cm, spin, [Math.cos(a) * 0.14, 0.5, Math.sin(a) * 0.14], [0.05, 0.2, 0.05], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5]); }
+      break;
+    }
+    case 'horns': {
+      const hm = M({ color: 0xe8e0d0, roughness: 0.45 });
+      const tm = M({ color: 0xb050ff, emissive: 0xb050ff, emissiveIntensity: 1 });
+      for (const s of [-1, 1]) {
+        mesh(CG.cone, hm, spin, [s * 0.19, 0.44, 0], [0.07, 0.24, 0.07], [0, 0, -s * 0.55]);
+        mesh(sphereGeo, tm, spin, [s * 0.255, 0.555, 0], 0.025);
+      }
+      break;
+    }
+    case 'helmet': {
+      const hm = M({ color: 0xd0d4e0, metalness: 1, roughness: 0.22, envMapIntensity: 1.5 });
+      mesh(G(new THREE.SphereGeometry(0.37, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.42)), hm, spin, [0, 0.13, 0]);
+      mesh(G(new THREE.TorusGeometry(0.36, 0.025, 8, 32)), hm, spin, [0, 0.225, 0], null, [Math.PI / 2, 0, 0]);
+      mesh(G(new THREE.BoxGeometry(0.04, 0.17, 0.04)), hm, spin, [0, 0.16, 0.345]);
+      const plume = new THREE.Group(); plume.position.set(0, 0.5, 0); spin.add(plume); ex.sway = plume;
+      const pm = M({ color: 0xe02030, roughness: 0.8 });
+      for (let i = 0; i < 4; i++) mesh(sphereGeo, pm, plume, [0, 0.02 + i * 0.02, -0.04 - i * 0.06], [0.06 - i * 0.008, 0.06, 0.09]);
+      break;
+    }
+    case 'flames': {
+      ex.flames = [];
+      const fo = B({ color: 0xff6a10, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fi = B({ color: 0xffe070, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+      [[-0.11, 0.17], [0, 0.26], [0.11, 0.17]].forEach(([fx, h], i) => {
+        const g = new THREE.Group(); g.position.set(fx, 0.45, -0.02); spin.add(g);
+        mesh(CG.cone, fo, g, [0, h / 2, 0], [0.08, h, 0.08]); mesh(CG.cone, fi, g, [0, h * 0.35, 0], [0.045, h * 0.6, 0.045]);
+        ex.flames.push(g);
+      });
+      break;
+    }
+    case 'wizard': {
+      const g = new THREE.Group(); g.position.y = 0.34; spin.add(g); ex.sway = g;
+      const hm = M({ color: 0x3a2ab0, roughness: 0.6 });
+      const gm = M({ color: 0xffd23f, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.5, roughness: 0.3 });
+      mesh(G(new THREE.CylinderGeometry(0.44, 0.44, 0.03, 28)), hm, g, [0, 0, 0]);
+      const cone = mesh(G(new THREE.ConeGeometry(0.27, 0.6, 24)), hm, g, [0.02, 0.31, -0.02], null, [-0.12, 0, 0.12]);
+      mesh(G(new THREE.CylinderGeometry(0.272, 0.272, 0.06, 24)), gm, g, [0, 0.05, 0]);
+      ex.stars = [];
+      [[0.14, 0.25, 0.17], [-0.12, 0.38, 0.12], [0.05, 0.5, 0.06]].forEach(p => ex.stars.push(mesh(CG.oct, gm, g, p, 0.04)));
+      void cone;
+      break;
+    }
+    case 'headband': {
+      const bm = M({ color: 0xe02030, roughness: 0.55 });
+      mesh(G(new THREE.TorusGeometry(0.343, 0.035, 8, 36)), bm, spin, [0, 0.27, 0], null, [Math.PI / 2, 0, 0]);
+      mesh(sphereGeo, bm, spin, [0, 0.27, -0.34], 0.05);
+      ex.tails = [];
+      for (const s of [-1, 1]) {
+        const g = new THREE.Group(); g.position.set(s * 0.04, 0.27, -0.36); spin.add(g);
+        mesh(G(new THREE.BoxGeometry(0.06, 0.015, 0.32)), bm, g, [0, 0, -0.16]);
+        g.userData.s = s; ex.tails.push(g);
+      }
+      break;
+    }
+    case 'crown': {
+      const gm = M({ color: 0xffc83d, metalness: 1, roughness: 0.18, envMapIntensity: 1.6, side: THREE.DoubleSide });
+      const g = new THREE.Group(); g.position.y = 0.43; spin.add(g); ex.crown = g;
+      mesh(G(new THREE.CylinderGeometry(0.22, 0.25, 0.12, 24, 1, true)), gm, g, [0, 0.04, 0]);
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; mesh(CG.cone, gm, g, [Math.cos(a) * 0.22, 0.16, Math.sin(a) * 0.22], [0.05, 0.13, 0.05]); mesh(sphereGeo, gm, g, [Math.cos(a) * 0.22, 0.235, Math.sin(a) * 0.22], 0.025); }
+      [0xff2040, 0x30a0ff, 0x30ff80].forEach((c, i) => { const a = Math.PI / 2 + (i - 1) * 0.7; mesh(sphereGeo, M({ color: c, emissive: c, emissiveIntensity: 0.6, roughness: 0.1 }), g, [Math.cos(a) * 0.235, 0.04, Math.sin(a) * 0.235], 0.035); });
+      break;
+    }
+    case 'halo': {
+      const g = new THREE.Group(); g.position.y = 0.66; spin.add(g); ex.halo = g;
+      mesh(G(new THREE.TorusGeometry(0.22, 0.03, 10, 36)), B({ color: 0xffe9a0 }), g, null, null, [Math.PI / 2, 0, 0]);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+      mats.push(sp.material); sp.scale.set(0.9, 0.35, 1); g.add(sp);
+      break;
+    }
+    case 'propeller': {
+      const cm = M({ color: 0xff3b5c, roughness: 0.5 }), ym = M({ color: 0xffd23f, roughness: 0.5 }), bm = M({ color: 0x4fd2ff, roughness: 0.4 });
+      mesh(G(new THREE.SphereGeometry(0.355, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.36)), cm, spin, [0, 0.13, 0]);
+      mesh(G(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 20, 1, false, -Math.PI / 2, Math.PI)), ym, spin, [0, 0.28, 0.2]);
+      mesh(G(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 6)), ym, spin, [0, 0.53, 0]);
+      const prop = new THREE.Group(); prop.position.y = 0.6; spin.add(prop); ex.prop = prop;
+      mesh(G(new THREE.BoxGeometry(0.4, 0.015, 0.07)), bm, prop, [0, 0, 0]);
+      mesh(G(new THREE.BoxGeometry(0.07, 0.015, 0.4)), ym, prop, [0, 0, 0]);
+      break;
+    }
+  }
+
+  return {
+    root, squash, spin, eyes, footL, footR, mouth, bodyMat, skin,
+    animate(t, dt) {
+      if (ex.sway) ex.sway.rotation.z = (skin.hat === 'bow' ? -0.35 : 0) + Math.sin(t * 3) * 0.12;
+      if (ex.glowMat) ex.glowMat.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.35;
+      if (ex.flames) ex.flames.forEach((f, i) => f.scale.set(1, 0.8 + Math.abs(Math.sin(t * 13 + i * 2)) * 0.5, 1));
+      if (ex.stars) ex.stars.forEach((s, i) => { s.rotation.y = t * 3 + i; s.scale.setScalar(0.035 + Math.sin(t * 5 + i) * 0.012); });
+      if (ex.tails) ex.tails.forEach((g, i) => { g.rotation.x = -0.35 + Math.sin(t * 14 + i * 1.5) * 0.22; g.rotation.y = g.userData.s * 0.3 + Math.sin(t * 9 + i) * 0.1; });
+      if (ex.crown) ex.crown.rotation.y = Math.sin(t * 1.5) * 0.1;
+      if (ex.halo) { ex.halo.position.y = 0.66 + Math.sin(t * 2.5) * 0.03; ex.halo.rotation.y = t; }
+      if (ex.prop) ex.prop.rotation.y += dt * 22;
+      if (skin.pulse) bodyMat.emissiveIntensity = 1.5 + Math.sin(t * 4) * 0.7;
+      else if (skin.veins) bodyMat.emissiveIntensity = 1.2 + Math.sin(t * 2) * 0.4;
+      if (skin.rainbow) { bodyMat.color.setHSL((t * 0.25) % 1, 0.85, 0.6); bodyMat.emissive.setHSL((t * 0.25) % 1, 0.9, 0.2); }
+      if (skin.galaxy) bodyMat.map.offset.x = (t * 0.03) % 1;
+    },
+    dispose() { mats.forEach(m => m.dispose()); geos.forEach(g => g.dispose()); }
+  };
+}
+
+const playerObj = new THREE.Group(); scene.add(playerObj);
+let char = null;
 const shieldMesh = new THREE.Mesh(sphereGeo, new THREE.MeshLambertMaterial({ color: 0x4fd2ff, emissive: 0x1a5a80, transparent: true, opacity: 0.32, depthWrite: false }));
 shieldMesh.scale.setScalar(0.78); shieldMesh.position.y = 0.47; playerObj.add(shieldMesh);
 const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 10), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -541,10 +835,10 @@ const pShadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), shadowMat); p
 const pGlow = new THREE.PointLight(0xffffff, 0, 4, 1.5); pGlow.position.y = 0.6; playerObj.add(pGlow);
 
 function applySkin() {
-  const sk = SKINS[save.skin];
-  if (sk.body !== 'rainbow') skinMat.color.set(sk.body);
-  darkMat.color.set(sk.dark);
-  skinMat.emissive.set(sk.glow || 0x000000);
+  if (char && char.skin.id === save.skinId) return;
+  if (char) { playerObj.remove(char.root); char.dispose(); }
+  char = buildCharacter(skinById(save.skinId));
+  playerObj.add(char.root);
 }
 
 // ---------- EINGABE ----------
@@ -553,6 +847,7 @@ const input = { jx: 0, jy: 0, tJ: false, jumpPressed: false };
 let camYaw = 0, camYawVel = 0;
 const JUMP_KEYS = ['Space', 'KeyJ'];
 window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return; // Tippen in Eingabefeldern nicht stören
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   A.init();
   if (e.repeat) return;
@@ -865,11 +1160,11 @@ function hurt() {
 }
 function die() {
   if (state !== 'play') return;
-  const p = g.p, sk = SKINS[save.skin], cy = p.y + 0.5;
+  const p = g.p, sk = skinById(save.skinId), cy = p.y + 0.5;
   state = 'dying'; g.dieT = 1.7; g.timeScale = 0.3; p.dead = true; playerObj.visible = false;
   addTrauma(1); flash('#ffffff', 0.85); g.hitstop = 0.15; g.zoom = 1.15;
   burst(GS, p.x, cy, p.z, 45, [0xffd23f, 0xff7a2f, 0xff3b1f, 0xfff3a0], 9, 1.2, 0.2, 8);
-  burst(PS, p.x, cy, p.z, 26, [sk.body === 'rainbow' ? 0xff8fd0 : sk.body, sk.dark], 8, 1.4, 0.2, 18, 0, 3);
+  burst(PS, p.x, cy, p.z, 26, [sk.rainbow ? 0xff8fd0 : sk.galaxy ? 0x6a4aff : sk.veins ? 0xff7a2f : sk.body, sk.dark], 8, 1.4, 0.2, 18, 0, 3);
   ringFx(p.x, cy, p.z, 0xffffff, 3); ringFx(p.x, cy, p.z, 0xff7a2f, 5, 0.7);
   A.play('death'); A.stopMusic(); vib([120, 60, 220]);
 }
@@ -883,6 +1178,20 @@ function applyPow(pw) {
   banner(info.n, info.css); A.play('power'); g.hitstop = 0.05; g.zoom = 1.08; flash(info.css, 0.25); vib(25);
   burst(GS, pw.x, pw.y, pw.z, 24, [info.c, 0xffffff], 6, 0.6, 0.1, 0, 2);
   ringFx(pw.x, pw.y, pw.z, info.c, 2.5); ringFx(pw.x, pw.y, pw.z, 0xffffff, 1.5);
+}
+
+// Partikel-Spur und Spezial-Effekte des aktuellen Skins
+function skinTrail(p) {
+  const sk = char.skin;
+  if (sk.trail && (Math.hypot(p.vx, p.vz) > 1.5 || !p.onGround) && Math.random() < 0.55) {
+    const col = sk.trail === 'rainbow' ? tmpC.setHSL((g.t * 0.8) % 1, 1, 0.6).getHex() : sk.trail;
+    (sk.glowTrail ? GS : PS).spawn(p.x + rand(-0.15, 0.15), p.y + rand(0.1, 0.7), p.z + rand(-0.15, 0.15), rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), rand(0.4, 0.7), rand(0.06, 0.12), col, sk.glowTrail ? -0.5 : 3, 1);
+  }
+  if (sk.id === 'magma' && Math.random() < 0.35) GS.spawn(p.x + rand(-0.12, 0.12), p.y + 1.05, p.z + rand(-0.12, 0.12), rand(-0.2, 0.2), rand(1, 2.2), rand(-0.2, 0.2), rand(0.3, 0.6), rand(0.04, 0.08), Math.random() < 0.5 ? 0xffd23f : 0xff6a10);
+  if ((sk.id === 'zauberer' || sk.id === 'gold' || sk.id === 'galaxie') && Math.random() < 0.18) {
+    const a = Math.random() * Math.PI * 2;
+    GS.spawn(p.x + Math.cos(a) * 0.5, p.y + rand(0.2, 1.1), p.z + Math.sin(a) * 0.5, 0, rand(0.1, 0.4), 0, rand(0.4, 0.8), rand(0.05, 0.09), sk.id === 'galaxie' ? 0xc0d0ff : 0xfff0a0);
+  }
 }
 
 // ---------- SPIELER-UPDATE ----------
@@ -958,6 +1267,7 @@ function updatePlayer(dt) {
   if (p.onGround) p.run += Math.hypot(p.vx, p.vz) * dt * 2.2;
   p.blink -= dt; if (p.blink < 0) { p.blinkT = 0.12; p.blink = rand(2, 4.5); }
   if (p.blinkT > 0) p.blinkT -= dt;
+  skinTrail(p);
 
   // Höhe & Meilensteine
   p.maxY = Math.max(p.maxY, p.y);
@@ -1262,23 +1572,24 @@ function updateHUD(dt) {
 }
 
 function render(dt) {
+  if (shopOpen) { renderPreview(dt); return; }
   const p = g.p;
   // Spielfigur
   if (!p.dead) {
     playerObj.position.set(p.x, p.y + (p.ground ? p.ground.offY : 0), p.z);
     playerObj.rotation.y = p.face;
-    squashG.scale.set(p.sx, p.sy, p.sx);
-    spinG.rotation.x = p.spin;
+    char.squash.scale.set(p.sx, p.sy, p.sx);
+    char.spin.rotation.x = p.spin;
     const ph = p.onGround ? Math.sin(p.run) * 0.12 : 0;
-    footL.position.z = 0.04 + ph; footR.position.z = 0.04 - ph;
-    eyes.scale.y = p.blinkT > 0 ? 0.15 : 1;
+    char.footL.position.z = 0.04 + ph; char.footR.position.z = 0.04 - ph;
+    char.eyes.scale.y = p.blinkT > 0 ? 0.15 : 1;
     const scared = g.danger > 0.6 || p.vy < -14;
-    mouth.scale.set(scared ? 0.05 : 0.06, scared ? 0.06 : 0.018, 0.03);
+    char.mouth.scale.set(scared ? 0.05 : 0.06, scared ? 0.06 : 0.018, 0.03);
     shieldMesh.visible = p.shield; if (p.shield) shieldMesh.scale.setScalar(0.78 + Math.sin(g.t * 6) * 0.03);
     flame.visible = p.rocket > 0; if (flame.visible) flame.scale.set(1, rand(0.8, 1.3), 1);
     pGlow.intensity = p.rocket > 0 ? 6 : 0; pGlow.color.set(0xffa030);
     if (state === 'play' || state === 'menu') playerObj.visible = !(p.invuln > 0 && p.rocket <= 0 && Math.floor(p.invuln * 16) % 2 === 0);
-    if (SKINS[save.skin].body === 'rainbow') skinMat.color.setHSL((g.t * 0.33) % 1, 0.9, 0.62);
+    char.animate(g.t, dt);
     const sh = shadowHeight(p.x, p.z, p.y + 0.05), hd = p.y - sh;
     pShadow.visible = true; pShadow.position.set(p.x, sh, p.z);
     pShadow.scale.setScalar(clamp(1 - hd * 0.08, 0.35, 1)); shadowMat.opacity = clamp(0.5 - hd * 0.03, 0.18, 0.5);
@@ -1353,11 +1664,15 @@ function frame(now) {
   g.heartPulse = Math.max(0, g.heartPulse - dt);
   if (state === 'dying') g.timeScale = Math.min(1, g.timeScale + dt * 0.3);
   if (state === 'play') A.updateMusic(g.danger);
+  // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
+  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings') && (++slowFrame % 6)) return;
   render(dt);
 }
+let slowFrame = 0;
 
 // ---------- MENÜS & ABLAUF ----------
-function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
+let uiScreen = 'menu';
+function show(id) { shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
 function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
   $('controls').style.display = on ? 'block' : 'none';
@@ -1394,30 +1709,326 @@ function gameOver() {
     if (k < 1 && state === 'over') { if (Math.random() < 0.3) A.play('click'); requestAnimationFrame(count); }
   })();
   if (rec) setTimeout(() => A.play('milestone'), 400);
+  showRank();
 }
 function refreshMenu() { $('mBest').textContent = save.best; $('mCoins').textContent = save.coins; }
 
-function hexCss(n) { return '#' + n.toString(16).padStart(6, '0'); }
+// ---------- SKIN-SHOP MIT 3D-VORSCHAU ----------
+const pv = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.1, 60), tcam: new THREE.PerspectiveCamera(30, 1, 0.1, 20), char: null, t: 0, jumpT: 0 };
+pv.scene.environment = envMap;
+pv.scene.background = new THREE.Color(0x26101e);
+pv.scene.add(new THREE.HemisphereLight(0xfff0f0, 0x6a3050, 2.1));
+{
+  const k = new THREE.DirectionalLight(0xfff2e0, 2.4); k.position.set(2, 3, 4); pv.scene.add(k);
+  const r = new THREE.DirectionalLight(0xff7a3a, 3); r.position.set(-3, 1.5, -3); pv.scene.add(r);
+  const b = new THREE.DirectionalLight(0x7a9aff, 1.2); b.position.set(3, 0.5, -2); pv.scene.add(b);
+}
+const pvBase = new THREE.Group(); pv.scene.add(pvBase);
+{
+  const rock = new THREE.Mesh(platGeo, MATS.normal); rock.scale.set(0.9, 1, 0.9); rock.position.y = -0.275; pvBase.add(rock);
+  const cap = new THREE.Mesh(capGeo, CAPS.normal); cap.scale.set(0.87, 1, 0.87); cap.position.y = -0.02; pvBase.add(cap);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a20, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+  glow.scale.set(3.4, 1.4, 1); glow.position.y = -0.55; pvBase.add(glow);
+}
+function pvSet(skin) {
+  if (pv.char && pv.char.skin.id === skin.id) return;
+  if (pv.char) { pv.scene.remove(pv.char.root); pv.char.dispose(); }
+  pv.char = buildCharacter(skin); pv.scene.add(pv.char.root);
+}
+let shopOpen = false, pvSkinId = 'kiesel';
+const thumbs = {};
+function renderPreview(dt) {
+  const c = pv.char; if (!c) return;
+  pv.t += dt;
+  const w = window.innerWidth, h = window.innerHeight, t = pv.t;
+  pv.cam.aspect = w / h;
+  pv.cam.position.set(0, 1.8, w / h > 1 ? 8 : 12.5); pv.cam.lookAt(0, 0.4, 0);
+  pv.cam.setViewOffset(w, h, 0, h * 0.27, w, h); pv.cam.updateProjectionMatrix();
+  pvBase.rotation.y = t * 0.2;
+  c.root.rotation.y = Math.sin(t * 0.7) * 0.8;
+  if (pv.jumpT > 0) {
+    pv.jumpT -= dt; const k = 1 - Math.max(0, pv.jumpT) / 0.7;
+    c.root.position.y = Math.sin(Math.min(1, k) * Math.PI) * 0.9; c.spin.rotation.x = Math.min(1, k) * Math.PI * 2;
+    c.squash.scale.set(1, 1, 1);
+  } else {
+    c.root.position.y = 0; c.spin.rotation.x = 0;
+    const b = Math.sin(t * 3); c.squash.scale.set(1 - b * 0.03, 1 + b * 0.04, 1 - b * 0.03);
+  }
+  c.eyes.scale.y = (t % 3.3) < 0.12 ? 0.15 : 1;
+  c.animate(t, dt);
+  renderer.render(pv.scene, pv.cam);
+}
+function makeThumbs() { // ein Bild pro Skin für die Shop-Karten
+  const S = 192, rt = new THREE.WebGLRenderTarget(S, S); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const buf = new Uint8Array(S * S * 4), cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const cx = cv.getContext('2d'), img = cx.createImageData(S, S);
+  pv.tcam.position.set(0, 0.8, 2.75); pv.tcam.lookAt(0, 0.55, 0);
+  const bg = pv.scene.background; pv.scene.background = null; pvBase.visible = false;
+  const oldC = new THREE.Color(); renderer.getClearColor(oldC); const oldA = renderer.getClearAlpha();
+  renderer.setClearColor(0x000000, 0);
+  for (const sk of SKINS) {
+    pvSet(sk); const c = pv.char;
+    c.root.rotation.y = -0.45; c.root.position.y = 0; c.spin.rotation.x = 0; c.squash.scale.set(1, 1, 1); c.eyes.scale.y = 1; c.animate(1.3, 0);
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(pv.scene, pv.tcam);
+    renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf);
+    for (let y = 0; y < S; y++) img.data.set(buf.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+    cx.putImageData(img, 0, 0); thumbs[sk.id] = cv.toDataURL();
+  }
+  renderer.setRenderTarget(null); renderer.setClearColor(oldC, oldA); pv.scene.background = bg; pvBase.visible = true; rt.dispose();
+}
+function openShop() {
+  A.init(); A.play('click');
+  if (!thumbs.kiesel) makeThumbs();
+  pvSkinId = save.skinId; pvSet(skinById(pvSkinId)); pv.jumpT = 0;
+  buildShop(); show('shop'); $('shop').scrollTop = 0;
+}
 function buildShop() {
   $('sCoins').textContent = save.coins;
   const grid = $('shopGrid'); grid.innerHTML = '';
-  SKINS.forEach((sk, i) => {
-    const owned = save.owned.includes(i);
-    const card = document.createElement('div'); card.className = 'card' + (save.skin === i ? ' sel' : '');
-    const sw = document.createElement('div'); sw.className = 'swatch';
-    sw.style.background = sk.body === 'rainbow' ? 'linear-gradient(135deg,#ff4d6d,#ffd23f,#7dff8a,#4fd2ff,#c58cff)' : `linear-gradient(${hexCss(sk.body)} 72%, ${hexCss(sk.dark)} 72%)`;
-    const nm = document.createElement('div'); nm.textContent = sk.name; nm.style.fontWeight = '800';
-    const b = document.createElement('button'); b.className = 'btn small' + (owned ? ' sec' : '');
-    b.textContent = save.skin === i ? '✔ Gewählt' : owned ? 'Wählen' : '🪙 ' + sk.price;
-    b.onclick = () => {
-      A.init();
-      if (owned) { save.skin = i; A.play('click'); }
-      else if (save.coins >= sk.price) { save.coins -= sk.price; save.owned.push(i); save.skin = i; A.play('buy'); vib(30); }
-      else { A.play('hurt'); card.animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 250 }); return; }
-      storeSave(); applySkin(); buildShop();
-    };
-    card.append(sw, nm, b); grid.append(card);
-  });
+  for (const sk of SKINS) {
+    const owned = save.ownedIds.includes(sk.id), eq = save.skinId === sk.id;
+    const card = document.createElement('div');
+    card.className = 'card' + (sk.rar === 'l' ? ' leg' : '') + (owned ? '' : ' locked') + (eq ? ' eq' : '') + (pvSkinId === sk.id ? ' pv' : '');
+    if (sk.rar !== 'l') card.style.borderColor = RARITY[sk.rar].css;
+    const im = new Image(); im.src = thumbs[sk.id] || ''; im.alt = sk.name;
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = sk.name;
+    const pr = document.createElement('div'); pr.className = 'pr';
+    pr.textContent = eq ? 'Aktiv' : owned ? 'Gekauft' : '🪙 ' + sk.price;
+    if (owned) pr.style.color = '#9fe8a8';
+    card.append(im, nm, pr);
+    card.onclick = () => { A.init(); A.play('click'); pvSkinId = sk.id; pvSet(sk); pv.jumpT = 0.6; buildShop(); $('shop').scrollTo({ top: 0, behavior: 'smooth' }); };
+    grid.append(card);
+  }
+  updatePvInfo();
+}
+function updatePvInfo() {
+  const sk = skinById(pvSkinId), owned = save.ownedIds.includes(sk.id), eq = save.skinId === sk.id, rc = RARITY[sk.rar].css;
+  const r = $('pvRar'); r.textContent = RARITY[sk.rar].n; r.style.color = rc; r.style.boxShadow = `0 0 0 2px ${rc} inset, 0 0 14px ${rc}66`;
+  $('pvName').textContent = sk.name;
+  const b = $('pvBtn');
+  b.className = 'btn' + (eq ? ' got' : (!owned && save.coins < sk.price ? ' lock' : ''));
+  b.textContent = eq ? '✔ Ausgewählt' : owned ? 'Auswählen' : (save.coins >= sk.price ? `Kaufen · 🪙 ${sk.price}` : `🔒 🪙 ${sk.price}`);
+  $('pvMsg').textContent = '';
+}
+$('pvBtn').onclick = () => {
+  A.init();
+  const sk = skinById(pvSkinId), owned = save.ownedIds.includes(sk.id);
+  if (save.skinId === sk.id) return;
+  if (owned) { save.skinId = sk.id; A.play('power'); pv.jumpT = 0.7; vib(20); }
+  else if (save.coins >= sk.price) {
+    save.coins -= sk.price; save.ownedIds.push(sk.id); save.skinId = sk.id;
+    A.play('buy'); if (sk.rar === 'l' || sk.rar === 'e') setTimeout(() => A.play('milestone'), 220);
+    pv.jumpT = 0.9; confettiCss(sk.rar === 'l' ? 130 : 70); vib([30, 40, 60]);
+  } else {
+    A.play('hurt'); $('pvMsg').textContent = `Dir fehlen noch ${sk.price - save.coins} Münzen – spiel weiter! 💪`;
+    $('pvBtn').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(0)' }], { duration: 300 });
+    return;
+  }
+  storeSave(); applySkin(); buildShop(); refreshMenu(); syncProfile();
+};
+function confettiCss(n) {
+  const box = $('confetti'), cols = ['#ff4d6d', '#ffd23f', '#4fd2ff', '#7dff8a', '#c58cff', '#ffffff', '#ff9440'];
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.className = 'cf';
+    d.style.left = '50%'; d.style.top = '24%'; d.style.background = cols[i % cols.length];
+    d.style.setProperty('--dx', rand(-55, 55) + 'vw'); d.style.setProperty('--dy', rand(-15, 75) + 'vh'); d.style.setProperty('--r', rand(-900, 900) + 'deg');
+    d.style.animationDelay = rand(0, 0.15) + 's';
+    box.append(d); d.addEventListener('animationend', () => d.remove());
+  }
+}
+function toastMsg(text) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  d.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 30px);transform:translateX(-50%);z-index:40;background:rgba(0,0,0,.85);padding:12px 20px;border-radius:14px;font-weight:800;pointer-events:none;transition:opacity .4s';
+  document.body.append(d); setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, 1800);
+}
+
+// ---------- ONLINE-BESTENLISTE ----------
+let onlineP = null;
+function loadOnline() { return onlineP || (onlineP = import('./online.js').catch(e => { onlineP = null; throw e; })); }
+const escapeText = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+function errMsg(e) {
+  const c = String((e && (e.code || e.message)) || e);
+  if (c.includes('permission-denied') || c.includes('PERMISSION')) return 'Die Bestenliste ist noch nicht eingerichtet:<br>Die Firestore-Regeln fehlen noch. 🔧';
+  if (!navigator.onLine || /unavailable|Failed to fetch|timeout|dynamically imported|network/i.test(c)) return 'Keine Internetverbindung 😕<br>Die Bestenliste braucht Internet – spielen geht trotzdem!';
+  if (c.includes('admin-restricted') || c.includes('operation-not-allowed')) return 'Anmeldung ist im Firebase-Projekt ausgeschaltet (anonyme Anmeldung). 🔧';
+  return 'Etwas ist schiefgelaufen 😕<br><small>' + escapeText(c).slice(0, 140) + '</small>';
+}
+const BAD = ['fick', 'fuck', 'hure', 'arsch', 'wichs', 'nazi', 'hitler', 'fotze', 'schlampe', 'bitch', 'penis', 'porn', 'nigg', 'spast', 'missgeburt', 'scheiss', 'scheiß', 'shit', 'cock', 'pussy', 'behindert', 'vagina', 'titten', 'kacke'];
+function cleanName(raw, max = 16) {
+  const n = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (n.length < 2) return { err: 'Mindestens 2 Zeichen, bitte.' };
+  if (n.length > max) return { err: `Höchstens ${max} Zeichen.` };
+  if (!/^[\p{L}\p{N} _.\-!]+$/u.test(n)) return { err: 'Nur Buchstaben, Zahlen, Leerzeichen und _ . - !' };
+  const low = n.toLowerCase().replace(/[013457@$]/g, ch => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's' }[ch])).replace(/[^a-zäöüß]/g, '');
+  if (BAD.some(w => low.includes(w))) return { err: 'Dieser Name ist leider nicht erlaubt.' };
+  return { name: n };
+}
+async function submitScore() {
+  if (!save.name) return null;
+  const O = await loadOnline();
+  return O.submit({ name: save.name, best: save.best, score: save.bestScore, skin: save.skinId, groups: save.groups.map(x => x.code) });
+}
+function syncProfile() { if (save.name) submitScore().catch(() => {}); }
+
+let boardTab = 'world', boardFrom = 'menu', nameDone = null, nameBackTo = 'menu', pendingJoin = null, loadId = 0;
+function openName(after, backTo) {
+  nameDone = after; nameBackTo = backTo || 'menu';
+  $('nameIn').value = save.name; $('nameErr').textContent = ''; show('nameScr');
+}
+$('nameOk').onclick = () => {
+  const r = cleanName($('nameIn').value);
+  if (r.err) { $('nameErr').textContent = r.err; A.play('hurt'); return; }
+  save.name = r.name; storeSave(); A.init(); A.play('buy'); syncProfile();
+  const f = nameDone; nameDone = null; $('nameIn').blur();
+  if (f) f(); else show(nameBackTo);
+};
+$('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('nameOk').click(); });
+$('nameBack').onclick = () => { A.play('click'); nameDone = null; show(nameBackTo); };
+
+function openBoard(from) {
+  if (from) boardFrom = from;
+  A.init();
+  if (!save.name) { openName(() => openBoard(), boardFrom); return; }
+  show('board'); renderTabs(); loadTab();
+  if (pendingJoin) joinGroup(pendingJoin);
+}
+function renderTabs() {
+  const box = $('bTabs'); box.innerHTML = '';
+  const tabs = [['world', '🌍 Weltweit'], ...save.groups.map(x => [x.code, '👥 ' + x.name]), ['add', '＋ Gruppe']];
+  if (!tabs.some(x => x[0] === boardTab)) boardTab = 'world';
+  for (const [id, label] of tabs) {
+    const b = document.createElement('button'); b.className = 'tab' + (id === boardTab ? ' on' : ''); b.textContent = label;
+    b.onclick = () => { A.play('click'); boardTab = id; renderTabs(); loadTab(); };
+    box.append(b);
+  }
+}
+function rowEl(rank, r, me) {
+  const d = document.createElement('div'); d.className = 'row' + (me ? ' me' : '');
+  const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = ['🥇', '🥈', '🥉'][rank - 1] || rank;
+  const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = skinById(r.skin).css;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (r.name || '???') + (me ? ' (du)' : '');
+  const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = (r.best | 0) + ' m';
+  d.append(rk, dot, nm, sc); return d;
+}
+async function loadTab() {
+  const body = $('bBody'), my = ++loadId;
+  if (boardTab === 'add') { renderAdd(); return; }
+  body.innerHTML = '<div class="spin"></div>';
+  try {
+    const O = await loadOnline();
+    await submitScore();
+    if (my !== loadId) return;
+    if (boardTab === 'world') {
+      const rows = await O.top(25);
+      if (my !== loadId) return;
+      body.innerHTML = '';
+      if (!rows.length) { body.innerHTML = '<div class="lbMsg">Noch niemand eingetragen – sei die oder der Erste! 🔥</div>'; return; }
+      rows.forEach((r, i) => body.append(rowEl(i + 1, r, r.id === O.uid())));
+      if (!rows.some(r => r.id === O.uid())) {
+        const rk = await O.worldRank(save.best);
+        if (my !== loadId) return;
+        body.insertAdjacentHTML('beforeend', '<div class="gap">• • •</div>');
+        body.append(rowEl(rk, { name: save.name, best: save.best, skin: save.skinId }, true));
+      }
+    } else {
+      const grp = save.groups.find(x => x.code === boardTab);
+      const rows = await O.groupMembers(boardTab);
+      if (my !== loadId) return;
+      body.innerHTML = '';
+      const head = document.createElement('div'); head.className = 'grpHead';
+      const gn = document.createElement('div'); gn.style.fontWeight = '900'; gn.style.fontSize = '18px'; gn.textContent = '👥 ' + grp.name;
+      const code = document.createElement('div'); code.className = 'code'; code.textContent = grp.code;
+      const btns = document.createElement('div'); btns.style.display = 'flex'; btns.style.gap = '8px';
+      const sh = document.createElement('button'); sh.className = 'btn small'; sh.textContent = '📤 Code teilen'; sh.onclick = () => shareCode(grp);
+      const lv = document.createElement('button'); lv.className = 'btn small sec'; lv.textContent = 'Verlassen';
+      lv.onclick = () => {
+        if (!confirm(`Gruppe „${grp.name}“ wirklich verlassen?`)) return;
+        save.groups = save.groups.filter(x => x.code !== grp.code); storeSave(); syncProfile(); boardTab = 'world'; renderTabs(); loadTab();
+      };
+      btns.append(sh, lv); head.append(gn, code, btns); body.append(head);
+      rows.forEach((r, i) => body.append(rowEl(i + 1, r, r.id === O.uid())));
+      if (rows.length <= 1) body.insertAdjacentHTML('beforeend', '<div class="lbMsg">Teile den Code mit deinen Freunden – dann tauchen sie hier auf! 👆</div>');
+    }
+  } catch (e) { if (my === loadId) body.innerHTML = `<div class="lbMsg">${errMsg(e)}</div>`; }
+}
+function renderAdd() {
+  const body = $('bBody');
+  body.innerHTML = `<div class="box"><h3>👥 Neue Gruppe erstellen</h3><input class="inp" id="gName" maxlength="20" autocomplete="off" placeholder="z. B. Klasse 7b"><button class="btn small" id="gCreate">Erstellen</button></div>
+    <div class="box"><h3>🔑 Mit Code beitreten</h3><input class="inp" id="gCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" style="letter-spacing:5px;text-transform:uppercase"><button class="btn small" id="gJoin">Beitreten</button></div>
+    <div class="errTxt" id="gErr"></div>`;
+  if (pendingJoin) $('gCode').value = pendingJoin;
+  $('gCreate').onclick = async () => {
+    const r = cleanName($('gName').value, 20);
+    if (r.err) return gErr(r.err);
+    if (save.groups.length >= 5) return gErr('Du kannst in höchstens 5 Gruppen sein.');
+    $('gCreate').disabled = true; $('gErr').textContent = 'Wird erstellt …';
+    try {
+      const O = await loadOnline();
+      const code = await O.createGroup(r.name);
+      save.groups.push({ code, name: r.name }); storeSave(); await submitScore();
+      A.play('milestone'); confettiCss(60); boardTab = code; renderTabs(); loadTab();
+    } catch (e) { gErr(errMsg(e)); const b = $('gCreate'); if (b) b.disabled = false; }
+  };
+  $('gJoin').onclick = () => joinGroup($('gCode').value);
+}
+function gErr(m) { const el = $('gErr'); if (el) el.innerHTML = m; A.play('hurt'); }
+async function joinGroup(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  pendingJoin = null;
+  if (save.groups.some(x => x.code === code)) { boardTab = code; renderTabs(); loadTab(); return; }
+  if (boardTab !== 'add') { boardTab = 'add'; renderTabs(); loadTab(); }
+  $('gCode').value = code;
+  if (code.length !== 6) return gErr('Der Code hat 6 Zeichen.');
+  if (save.groups.length >= 5) return gErr('Du kannst in höchstens 5 Gruppen sein.');
+  $('gErr').textContent = 'Suche Gruppe …';
+  try {
+    const O = await loadOnline();
+    const grp = await O.getGroup(code);
+    if (!grp) return gErr('Diesen Code gibt es nicht. Tippfehler? 🤔');
+    save.groups.push({ code, name: grp.name }); storeSave(); await submitScore();
+    A.play('milestone'); confettiCss(50); toastMsg('Willkommen in „' + grp.name + '“! 🎉');
+    boardTab = code; renderTabs(); loadTab();
+  } catch (e) { gErr(errMsg(e)); }
+}
+async function shareCode(grp) {
+  const url = location.origin + location.pathname + '?join=' + grp.code;
+  const text = `Spiel Lava Rush 3D mit mir! 🔥 Tritt meiner Gruppe „${grp.name}“ bei – Code: ${grp.code}`;
+  try { if (navigator.share) { await navigator.share({ title: 'Lava Rush 3D', text, url }); return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toastMsg('Link kopiert! 📋 Schick ihn deinen Freunden.'); }
+  catch (e) { prompt('Kopiere diesen Link für deine Freunde:', url); }
+}
+$('boardBack').onclick = () => { A.play('click'); loadId++; show(boardFrom); };
+$('boardBtn').onclick = () => { A.play('click'); openBoard('menu'); };
+$('oBoardBtn').onclick = () => { A.play('click'); openBoard('over'); };
+// Einladungs-Link: ...?join=CODE
+{
+  const jp = new URLSearchParams(location.search).get('join');
+  if (jp) {
+    pendingJoin = jp.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u.pathname + u.search);
+    boardTab = 'add'; setTimeout(() => openBoard('menu'), 400);
+  }
+}
+function showRank() {
+  const rb = $('oRank'); rb.classList.remove('hidden');
+  if (!save.name) { rb.innerHTML = 'Trag dich in die 🏆 Bestenliste ein!'; return; }
+  rb.innerHTML = '<div class="spin" style="margin:2px auto;width:22px;height:22px;border-width:3px"></div>';
+  (async () => {
+    try {
+      const O = await loadOnline();
+      await submitScore();
+      const wr = await O.worldRank(save.best);
+      let html = `🌍 Platz <b>${wr}</b> weltweit`;
+      for (const grp of save.groups.slice(0, 3)) {
+        const rows = await O.groupMembers(grp.code);
+        const i = rows.findIndex(r => r.id === O.uid());
+        if (i >= 0) html += `<br>👥 Platz <b>${i + 1}</b> von ${rows.length} in ${escapeText(grp.name)}`;
+      }
+      if (state === 'over') rb.innerHTML = html;
+    } catch (e) { if (state === 'over') rb.innerHTML = '<small>Bestenliste gerade nicht erreichbar</small>'; }
+  })();
 }
 let settingsFrom = 'menu';
 function buildSettings() {
@@ -1439,7 +2050,7 @@ function buildSettings() {
   const r = document.createElement('button'); r.className = 'btn small'; r.textContent = '🗑️ Spielstand löschen';
   r.onclick = () => {
     if (confirm('Wirklich alles löschen? Rekord, Münzen und Skins sind dann weg.')) {
-      Object.assign(save, { best: 0, bestScore: 0, coins: 0, skin: 0, owned: [0], tut: false, games: 0 }); storeSave(); applySkin(); refreshMenu(); buildSettings();
+      Object.assign(save, { best: 0, bestScore: 0, coins: 0, skinId: 'kiesel', ownedIds: ['kiesel'], tut: false, games: 0 }); storeSave(); applySkin(); refreshMenu(); buildSettings();
     }
   };
   list.append(r);
@@ -1447,7 +2058,7 @@ function buildSettings() {
 
 $('playBtn').onclick = startGame;
 $('againBtn').onclick = startGame;
-$('shopBtn').onclick = () => { A.init(); A.play('click'); buildShop(); show('shop'); };
+$('shopBtn').onclick = openShop;
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
 $('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'menu'; buildSettings(); show('settings'); };
 $('pSetBtn').onclick = () => { A.play('click'); settingsFrom = 'pause'; buildSettings(); show('settings'); };
