@@ -1905,7 +1905,7 @@ function gameOver() {
   save.best = Math.max(save.best, g.heightM);
   save.bestScore = Math.max(save.bestScore, g.score);
   // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
-  save.lastRun = g.heightM; save.lastScore = g.score;
+  save.lastRun = g.heightM; save.lastScore = g.score; save.lastRunT = Date.now(); save.kickHold = false;
   save.seasonBest = Math.max(save.seasonBest | 0, g.heightM); save.seasonScore = Math.max(save.seasonScore | 0, g.score);
   save.coins += g.coinsRun; save.games++; save.tut = true; storeSave();
   $('overTitle').textContent = g.deathBy === 'hit' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
@@ -2191,6 +2191,15 @@ async function submitScore() {
     else { save.seasonBest = save.lastRun | 0; save.seasonScore = save.lastScore | 0; } // neue Saison: nur der letzte Lauf zählt
     save.season = s; storeSave();
   }
+  // Vom Admin entfernt? Dann zählt der alte Rekord nicht mehr – erst ein neuer Lauf bringt einen zurück in die Liste.
+  const k = await O.kickedAt();
+  if (k && k !== save.kickSeen) {
+    save.kickSeen = k;
+    if ((save.lastRunT || 0) > k) { save.seasonBest = save.lastRun | 0; save.seasonScore = save.lastScore | 0; save.kickHold = false; }
+    else { save.seasonBest = 0; save.seasonScore = 0; save.kickHold = true; }
+    storeSave();
+  }
+  if (save.kickHold) return null;
   return O.submit({ name: save.name, best: save.seasonBest | 0, score: save.seasonScore | 0, skin: save.skinId, groups: save.groups.map(x => x.code), season: s });
 }
 function syncProfile() { if (save.name) submitScore().catch(() => {}); }
@@ -2264,7 +2273,7 @@ async function loadTab() {
       body.innerHTML = '';
       if (!rows.length) { body.innerHTML = '<div class="lbMsg">Noch niemand eingetragen – sei die oder der Erste! 🔥</div>'; return; }
       rows.forEach((r, i) => body.append(rowEl(i + 1, r, r.id === O.uid())));
-      if (!rows.some(r => r.id === O.uid())) {
+      if (!rows.some(r => r.id === O.uid()) && !save.kickHold) {
         const rk = await O.worldRank(save.seasonBest | 0);
         if (my !== loadId) return;
         body.insertAdjacentHTML('beforeend', '<div class="gap">• • •</div>');
