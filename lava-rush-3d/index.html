@@ -918,7 +918,7 @@ function updatePlayer(dt) {
     if (p.coyote > 0) { doJump(JUMP, false); p.buffer = 0; p.coyote = 0; }
     else if (!p.usedDouble) { doJump(DJUMP, true); p.buffer = 0; }
   }
-  if (!held && p.vy > 5 && !p.jumpCut && p.rocket <= 0) { p.vy *= 0.5; p.jumpCut = true; }
+  // Kein halber Sprung mehr bei kurzem Tippen: jeder Sprung ist ein voller Sprung (wichtig fürs Handy)
 
   if (p.rocket > 0) {
     p.rocket -= dt; p.vy = approach(p.vy, 14, 80 * dt); addTrauma(0.03);
@@ -939,8 +939,8 @@ function updatePlayer(dt) {
   if (p.vy <= 0) {
     for (const pl of g.plats) {
       if (pl.falling || pl.gone) continue;
-      const dx = p.x - pl.x, dz = p.z - pl.z, rr = pl.r * 0.95 + 0.15;
-      if (dx * dx + dz * dz < rr * rr && prevY >= pl.top - 0.06 && p.y <= pl.top) {
+      const dx = p.x - pl.x, dz = p.z - pl.z, rr = pl.r + 0.28; // großzügig: auch auf der Kante landen
+      if (dx * dx + dz * dz < rr * rr && prevY >= pl.top - 0.12 && p.y <= pl.top) {
         const vy = -p.vy;
         p.y = pl.top; p.vy = 0; p.onGround = true; p.ground = pl; p.usedDouble = false; p.jumpCut = false;
         if (!wasGround) onLand(pl, vy);
