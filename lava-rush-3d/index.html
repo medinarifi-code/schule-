@@ -49,7 +49,8 @@
     font-size: 40px; background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.3);
     transition: transform .06s, background .06s; }
   #bJ.on { transform: scale(.86); background: rgba(255,150,50,.5); border-color: #ffc46b; }
-  #camHint { position: absolute; right: 30px; bottom: calc(env(safe-area-inset-bottom) + 140px); font-size: 12px; opacity: .55; font-weight: 700; }
+  #camHint { position: absolute; right: 30px; bottom: calc(env(safe-area-inset-bottom) + 140px); font-size: 13px; opacity: 0; font-weight: 800; transition: opacity .6s; }
+  #camHint.show { opacity: .9; }
 
   #pauseBtn { position: fixed; top: calc(env(safe-area-inset-top) + 10px); right: 12px; z-index: 6;
     width: 46px; height: 46px; border-radius: 14px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.3);
@@ -98,7 +99,14 @@
   @keyframes cnt { 0% { transform: scale(.2); opacity: 1; } 30% { transform: scale(1.25); } 45% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
   #tut { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 170px); z-index: 5; text-align: center; pointer-events: none; font-weight: 800; font-size: 15px; line-height: 1.5; animation: blinkT 1.2s ease-in-out infinite alternate; }
   @keyframes blinkT { from { opacity: .6; } to { opacity: 1; } }
-  #lavaWarn { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 140px); z-index: 5; text-align: center; color: #ff9a3c; font-weight: 900; font-size: 15px; pointer-events: none; }
+  #hLvl { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 44px); font-size: 13px; font-weight: 800; white-space: nowrap; text-align: center; }
+  #hLvl .lb2 { width: 110px; height: 5px; margin: 3px auto 0; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; }
+  #hLvl .lb2 i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7dff8a, #ffd23f); border-radius: 3px; }
+  #lavaWarn { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 78px); z-index: 5; text-align: center; color: #ffd23f; font-weight: 900; font-size: 15px; pointer-events: none; }
+  #lavaWarn.mid { color: #ff9a3c; }
+  #lavaWarn.hot { color: #ff3b3b; animation: lavaHot .5s ease-in-out infinite alternate; }
+  #lavaWarn.ice { color: #9ee8ff; }
+  @keyframes lavaHot { to { transform: scale(1.15); } }
 
   /* Menü-Bildschirme */
   .screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
@@ -106,7 +114,115 @@
     background: radial-gradient(ellipse at center, rgba(30,6,12,.55), rgba(0,0,0,.85)); overflow-y: auto; touch-action: pan-y; }
   .screen > :first-child { margin-top: auto; }
   .screen > :last-child { margin-bottom: auto; }
-  #menu { background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.4)); }
+  #menu { background: linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 75%); gap: 12px; }
+  #menu > :first-child { margin-top: 0; }
+  /* ---- Tab-Leiste unten ---- */
+  #tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 15;
+    width: min(440px, calc(100vw - 20px)); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px;
+    border-radius: 24px; background: rgba(24, 10, 22, .82); border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 10px 30px rgba(0,0,0,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  #tabbar button { border: none; background: none; color: rgba(255,255,255,.6); font: 800 11px system-ui, sans-serif; letter-spacing: .3px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 18px; cursor: pointer; transition: color .2s, background .2s; }
+  #tabbar button i { font-style: normal; font-size: 23px; line-height: 1; transition: transform .25s cubic-bezier(.2,1.6,.4,1); }
+  #tabbar button.on { color: #ffd27a; background: linear-gradient(rgba(255,122,47,.32), rgba(255,61,0,.14)); box-shadow: inset 0 0 0 1px rgba(255,160,80,.35); }
+  #tabbar button.on i { transform: translateY(-2px) scale(1.18); filter: drop-shadow(0 0 8px rgba(255,120,40,.9)); }
+  body.tabs .screen { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+  body.tabs #boardBack, body.tabs #shopBack { display: none; }
+  /* ---- Start-Seite ---- */
+  .topbar { width: min(440px, 100%); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.45);
+    border: 1px solid rgba(255,255,255,.15); color: #fff; font: 800 15px system-ui, sans-serif; max-width: 62%; cursor: pointer; }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .sdot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 8px currentColor; }
+  #menu .title { font-size: 54px; }
+  #menu .title span { font-size: 32px; }
+  .charSpace { flex: 1 1 auto; min-height: 14vh; }
+  .tiles { width: min(440px, 100%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 8px 4px; display: flex; flex-direction: column; gap: 2px; }
+  .tile b { font-size: 22px; color: #ffe08a; font-variant-numeric: tabular-nums; }
+  .tile small { font-size: 12px; opacity: .75; font-weight: 700; }
+  .goal { width: min(440px, 100%); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 10px 14px; text-align: left; }
+  .goal .gh { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; gap: 8px; }
+  .gbar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); margin: 6px 0 4px; overflow: hidden; }
+  .gbar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd23f, #ff5a1f); box-shadow: 0 0 10px #ff7a2f; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .goal small { opacity: .75; font-weight: 700; font-size: 13px; }
+  #mRank { color: #7fe7ff; }
+  .tip { width: min(440px, 100%); font-size: 13px; font-weight: 700; opacity: .85; padding: 8px 14px; border-radius: 14px; background: rgba(255,210,122,.1);
+    border: 1px dashed rgba(255,210,122,.35); cursor: pointer; text-align: left; }
+  #menu .btn.big { min-width: min(320px, 86vw); }
+  /* ---- Level wählen & Extras ---- */
+  .lvGrid { width: min(440px, 100%); display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .lv { border: 2px solid rgba(255,255,255,.14); background: rgba(0,0,0,.45); color: #fff; border-radius: 16px; padding: 7px 2px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; font: 800 12px system-ui, sans-serif; cursor: pointer; transition: transform .12s, border-color .15s; }
+  .lv b { font-size: 22px; line-height: 1.1; color: #ffe08a; }
+  .lv small { font-size: 10px; opacity: .75; white-space: nowrap; }
+  .lv i { font-style: normal; font-size: 10px; letter-spacing: -1px; color: #ffd23f; min-height: 12px; }
+  .lv i .no { color: rgba(255,255,255,.22); }
+  .lv.sel { border-color: #ffb347; background: linear-gradient(rgba(255,122,47,.45), rgba(255,61,0,.2)); transform: scale(1.06); box-shadow: 0 0 16px rgba(255,120,40,.5); }
+  .lv.lock { opacity: .45; cursor: default; }
+  .lv.lock b { color: #fff; font-size: 18px; }
+  .extras { width: min(440px, 100%); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .exH { display: flex; justify-content: space-between; font-weight: 900; font-size: 15px; }
+  .exH span { color: #ffd23f; }
+  .exRow { display: flex; align-items: center; gap: 10px; }
+  .exI { font-size: 26px; width: 32px; text-align: center; }
+  .exT { flex: 1; display: flex; flex-direction: column; }
+  .exT b { font-size: 15px; } .exT small { font-size: 12px; opacity: .75; font-weight: 700; }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step b { min-width: 38px; text-align: center; font-size: 16px; }
+  .step button, .tog { border: none; border-radius: 12px; font: 900 18px system-ui, sans-serif; color: #fff; cursor: pointer;
+    background: linear-gradient(#ff8a3d, #e8501a); box-shadow: 0 3px 0 #8a2a08; min-width: 40px; height: 38px; }
+  .tog { font-size: 13px; min-width: 64px; background: rgba(255,255,255,.15); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+  .tog.on { background: linear-gradient(#7dff8a, #2fbf4a); color: #06310f; box-shadow: 0 3px 0 #146b25; }
+  .step button:disabled, .tog:disabled { opacity: .35; cursor: default; }
+  #lvCost { font-size: 13px; font-weight: 800; opacity: .85; min-height: 16px; }
+  .stars { font-size: 46px; letter-spacing: 4px; color: #ffd23f; text-shadow: 0 0 18px rgba(255,210,60,.7); }
+  .stars .no { color: rgba(255,255,255,.18); text-shadow: none; }
+  .stars span { display: inline-block; animation: starPop .5s cubic-bezier(.2,1.8,.4,1) both; }
+  @keyframes starPop { from { transform: scale(0) rotate(-40deg); } }
+  #oLvl { font-weight: 800; opacity: .85; }
+  #levels { gap: 12px; }
+  #lvStart { white-space: nowrap; }
+  #levels h2 { font-size: clamp(30px, 9.5vw, 44px); white-space: nowrap; }
+  @media (max-width: 380px) { .exT small { font-size: 11px; } .exI { font-size: 22px; width: 26px; } .exRow { gap: 7px; } }
+  @media (max-height: 620px) {
+    #levels { gap: 8px; }
+    #levels h2 { font-size: 28px; }
+    .lv { padding: 4px 2px; } .lv b { font-size: 18px; } .lv.lock b { font-size: 14px; }
+    .extras { padding: 8px 10px; gap: 5px; }
+    .exT b { font-size: 14px; }
+    .step button, .tog { height: 34px; }
+    #levels .btn.big { padding: 10px 20px; font-size: 21px; }
+  }
+  @media (max-height: 620px) {
+    #menu .title { font-size: 42px; }
+    #menu .title span { font-size: 26px; }
+    .charSpace { min-height: 10vh; }
+    .tile { padding: 5px 4px; }
+    .tile b { font-size: 18px; }
+    .tile small { font-size: 11px; white-space: nowrap; }
+    .goal { padding: 8px 12px; }
+    .goal .gh { font-size: 13px; }
+    .goal small { font-size: 12px; }
+    .tip { display: none; }
+  }
+  /* ---- Mehr-Seite & Hilfe ---- */
+  .mlist { width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  .mitem { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: 18px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; text-decoration: none; transition: transform .1s, background .2s; }
+  .mitem:active { transform: scale(.97); background: rgba(255,122,47,.2); }
+  .mitem .mi { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.08); flex-shrink: 0; }
+  .mitem b { display: block; font-size: 17px; }
+  .mitem small { display: block; opacity: .7; font-size: 13px; font-weight: 600; margin-top: 2px; }
+  .mitem .chev { margin-left: auto; font-size: 26px; opacity: .5; }
+  .help { width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .help section { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 12px 14px; }
+  .help h3 { margin: 0 0 6px; font-size: 17px; color: #ffd27a; }
+  .help p { margin: 4px 0; font-size: 14px; font-weight: 600; line-height: 1.4; opacity: .9; }
+  .help .row2 { display: flex; gap: 10px; align-items: flex-start; }
+  .help .row2 > span:first-child { font-size: 20px; width: 26px; flex-shrink: 0; text-align: center; }
+  .subHead { width: min(440px, 100%); display: flex; align-items: center; gap: 10px; }
+  .subHead h2 { font-size: 30px; flex: 1; text-align: left; }
   .screen > * { animation: pop .45s cubic-bezier(.2,1.6,.4,1) both; }
   .screen > *:nth-child(2) { animation-delay: .05s; } .screen > *:nth-child(3) { animation-delay: .1s; }
   .screen > *:nth-child(4) { animation-delay: .15s; } .screen > *:nth-child(5) { animation-delay: .2s; }
@@ -209,9 +325,16 @@
     <div id="hC" class="out"><span class="ci" id="coinIcon"></span><b id="hCn">0</b></div>
   </div>
   <div id="hearts"></div>
+  <div id="hLvl" class="out"><span id="hLvlT"></span><div class="lb2"><i id="hLvlBar"></i></div></div>
   <div id="pows"></div>
   <div id="combo" class="out"></div>
 </div>
+<nav id="tabbar" class="hidden" aria-label="Menü">
+  <button data-tab="menu" id="tabMenu"><i>🏠</i>Start</button>
+  <button data-tab="board" id="tabBoard"><i>🏆</i>Bestenliste</button>
+  <button data-tab="shop" id="tabShop"><i>🎨</i>Skins</button>
+  <button data-tab="more" id="tabMore"><i>☰</i>Mehr</button>
+</nav>
 <div id="banner" class="out"></div>
 <div id="count" class="out"></div>
 <div id="tut" class="out hidden"></div>
@@ -226,15 +349,88 @@
 <div id="pauseBtn">II</div>
 
 <div id="menu" class="screen">
+  <div class="topbar">
+    <button class="chip" id="mProfile" title="Name"><span class="sdot" id="mDot"></span><span id="mName">Name festlegen</span></button>
+    <div class="chip" style="cursor:default">🪙 <b id="mCoins">0</b></div>
+  </div>
   <div class="title">LAVA<br>RUSH <span>3D</span></div>
-  <div class="sub">Spring um dein Leben – die Lava kommt!</div>
-  <div class="pill"><span>🏆 <b id="mBest">0</b> m</span><span>🪙 <b id="mCoins">0</b></span></div>
+  <div class="charSpace"></div>
   <button class="btn big" id="playBtn">▶ SPIELEN</button>
-  <button class="btn sec" id="boardBtn">🏆 Bestenliste</button>
-  <button class="btn sec" id="shopBtn">🛒 Skins</button>
-  <button class="btn sec" id="codeBtn">🎁 Code einlösen</button>
-  <button class="btn sec" id="setBtn">⚙️ Einstellungen</button>
+  <div class="tiles">
+    <div class="tile"><b id="mBest">0</b><small>🏆 Rekord (m)</small></div>
+    <div class="tile"><b id="mScore">0</b><small>⭐ Beste Punkte</small></div>
+    <div class="tile"><b id="mGames">0</b><small>🎮 Spiele</small></div>
+  </div>
+  <div class="goal">
+    <div class="gh"><span>🎯 Nächstes Ziel: <span id="mGoal">50 m</span></span><span id="mRank"></span></div>
+    <div class="gbar"><i id="mGoalBar"></i></div>
+    <small id="mGoalTxt"></small>
+  </div>
+  <div class="tip" id="mTip"></div>
+</div>
+<div id="levels" class="screen hidden">
+  <h2>LEVEL WÄHLEN</h2>
+  <div class="lvGrid" id="lvGrid"></div>
+  <div class="extras">
+    <div class="exH">🛒 Extras für diese Runde <span>🪙 <b id="exCoins">0</b></span></div>
+    <div class="exRow"><span class="exI">❤️</span><span class="exT"><b>Mehr Leben</b><small>50 🪙 pro Herz · bis zu 7</small></span>
+      <span class="step"><button id="exLm" aria-label="weniger">−</button><b id="exL">3</b><button id="exLp" aria-label="mehr">＋</button></span></div>
+    <div class="exRow"><span class="exI">🐢</span><span class="exT"><b>Langsamere Lava</b><small>120 🪙 · Lava 35 % langsamer</small></span>
+      <button class="tog" id="exSlow">AUS</button></div>
+  </div>
+  <button class="btn big" id="lvStart">▶ LEVEL 1 STARTEN</button>
+  <div id="lvCost"></div>
+</div>
+<div id="more" class="screen hidden">
+  <h2>MEHR</h2>
+  <div class="mlist">
+    <button class="mitem" id="mCodeBtn"><span class="mi">🎁</span><span><b>Code einlösen</b><small>Geschenk-Codes für Münzen und Skins</small></span><span class="chev">›</span></button>
+    <button class="mitem" id="mNameBtn"><span class="mi">✏️</span><span><b id="mNameLbl">Name festlegen</b><small>So erscheinst du in der Bestenliste</small></span><span class="chev">›</span></button>
+    <button class="mitem" id="setBtn"><span class="mi">⚙️</span><span><b>Einstellungen</b><small>Ton, Musik, Vibration, Grafik, Kamera</small></span><span class="chev">›</span></button>
+    <button class="mitem" id="mHelpBtn"><span class="mi">❓</span><span><b>So spielt man</b><small>Steuerung, Plattformen, Power-ups, Leben</small></span><span class="chev">›</span></button>
+    <a class="mitem" href="../lava-rush/"><span class="mi">🕹️</span><span><b>2D-Version</b><small>Lava Rush als klassisches Jump &amp; Run</small></span><span class="chev">›</span></a>
+  </div>
   <div class="sub" style="font-size:13px;opacity:.6">Ton an für das volle Erlebnis 🔊</div>
+</div>
+<div id="help" class="screen hidden">
+  <div class="subHead"><button class="btn sec small" id="helpBack">◀ Zurück</button><h2>SO SPIELT MAN</h2></div>
+  <div class="help">
+    <section><h3>🕹️ Steuerung</h3>
+      <div class="row2"><span>👈</span><p><b>Links:</b> Joystick zum Laufen (vor, zurück, links, rechts).</p></div>
+      <div class="row2"><span>⤒</span><p><b>Rechts:</b> Springen-Knopf. In der Luft nochmal tippen = <b>Doppelsprung</b>. Gedrückt halten = länger schweben.</p></div>
+      <div class="row2"><span>↔</span><p><b>Rechts wischen:</b> Kamera drehen.</p></div>
+      <div class="row2"><span>⌨️</span><p>Am Computer: WASD/Pfeiltasten, Leertaste, Q/E für die Kamera.</p></div>
+    </section>
+    <section><h3>🏁 Level</h3>
+      <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung.</p>
+    </section>
+    <section><h3>❤️ Leben</h3>
+      <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
+    </section>
+    <section><h3>🛒 Extras</h3>
+      <p>Vor dem Start kannst du mit Münzen Extras für eine Runde kaufen: <b>❤️ mehr Leben</b> (bis zu 7) und <b>🐢 langsamere Lava</b>. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
+    </section>
+    <section><h3>🪨 Plattformen</h3>
+      <div class="row2"><span>🟪</span><p><b>Normal</b> – fest und sicher.</p></div>
+      <div class="row2"><span>🟥</span><p><b>Sprungfeder</b> – katapultiert dich hoch nach oben.</p></div>
+      <div class="row2"><span>🟫</span><p><b>Bröckelnd</b> – zerfällt kurz nachdem du landest.</p></div>
+      <div class="row2"><span>↔️</span><p><b>Beweglich</b> – fährt hin und her und nimmt dich mit.</p></div>
+      <div class="row2"><span>🧊</span><p><b>Eis</b> – rutschig, schwer zu bremsen.</p></div>
+      <div class="row2"><span>🔥</span><p><b>Heiß</b> – nicht zu lange draufstehen!</p></div>
+      <div class="row2"><span>☁️</span><p><b>Wolke</b> – löst sich nach kurzer Zeit auf.</p></div>
+    </section>
+    <section><h3>✨ Power-ups</h3>
+      <div class="row2"><span>🛡️</span><p><b>Schild</b> – schützt einmal vor Treffer oder Lava.</p></div>
+      <div class="row2"><span>🚀</span><p><b>Rakete</b> – fliegt dich ein Stück nach oben.</p></div>
+      <div class="row2"><span>❄️</span><p><b>Frost</b> – die Lava steht 5 Sekunden still.</p></div>
+      <div class="row2"><span>🧲</span><p><b>Magnet</b> – zieht Münzen an.</p></div>
+      <div class="row2"><span>❤️</span><p><b>Herz</b> – +1 Leben (höchstens 5).</p></div>
+    </section>
+    <section><h3>🦇 Gegner &amp; Punkte</h3>
+      <p>Fledermäuse besiegst du, indem du von oben auf sie springst (+50). Ab 40 m schießen Feuerbälle aus der Lava – achte auf das rote ⚠️. Landest du schnell hintereinander auf neuen Plattformen, gibt es Combo-Punkte!</p>
+    </section>
+  </div>
+  <button class="btn sec" id="helpBack2">Zurück</button>
 </div>
 <div id="shop" class="screen hidden">
   <div class="shopHead"><button class="btn sec small" id="shopBack">◀ Zurück</button><h2>SKINS</h2><div class="pill">🪙 <b id="sCoins">0</b></div></div>
@@ -295,6 +491,8 @@
 </div>
 <div id="over" class="screen hidden">
   <h2 id="overTitle">VERBRANNT!</h2>
+  <div id="oLvl"></div>
+  <div class="stars hidden" id="oStars"></div>
   <div class="badge hidden" id="recBadge">🏆 NEUER REKORD!</div>
   <div class="stats">
     <div>Höhe</div><div id="oH">0 m</div>
@@ -305,6 +503,7 @@
     <div>Rekord</div><div id="oB">0 m</div>
   </div>
   <div id="oRank" class="rankBox hidden"></div>
+  <button class="btn big hidden" id="nextBtn">▶ NÄCHSTES LEVEL</button>
   <button class="btn big" id="againBtn">↻ NOCHMAL</button>
   <button class="btn sec" id="oBoardBtn">🏆 Bestenliste</button>
   <button class="btn sec" id="overMenuBtn">Hauptmenü</button>
@@ -335,7 +534,14 @@ const LAVA_START = -3;    // Lava-Höhe am Anfang
 const LAVA_BASE = 0.55, LAVA_MAX_EXTRA = 1.5; // Lava-Geschwindigkeit
 const MILESTONE = 50;     // alle 50 m ein Meilenstein
 const STEP = 1 / 60;       // feste Physik-Schrittweite (60 Schritte pro Sekunde, unabhängig von der Bildrate)
-const START_LIVES = 3, MAX_LIVES = 5; // Leben (Respawn an der Todesstelle)
+const START_LIVES = 3, MAX_LIVES = 7; // Leben (Respawn an der Todesstelle); bis 7 mit gekauften Extras
+// Level 1–10: goal = Ziel-Höhe, lava = Tempo-Faktor der Lava, off = so viele Meter „schwieriger“ fängt das Level an
+const LEVELS = [
+  { goal: 30, lava: 0.70, off: 0 },   { goal: 45, lava: 0.76, off: 10 },  { goal: 60, lava: 0.82, off: 20 },
+  { goal: 80, lava: 0.88, off: 35 },  { goal: 100, lava: 0.94, off: 50 }, { goal: 125, lava: 1.00, off: 65 },
+  { goal: 150, lava: 1.06, off: 80 }, { goal: 180, lava: 1.12, off: 100 }, { goal: 215, lava: 1.18, off: 120 },
+  { goal: 250, lava: 1.24, off: 140 }];
+const LIFE_PRICE = 50, SLOW_PRICE = 120, SLOW_FACTOR = 0.65; // Extras für eine Runde
 const RESPAWN_INVULN = 2;  // Sekunden unverwundbar nach dem Respawn
 const SAFE_LAVA = 2.5;     // so viel Abstand zur Lava muss ein sicherer Platz haben
 
@@ -350,9 +556,12 @@ const lerpAngle = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.P
 // ---------- SPEICHERSTAND ----------
 const SAVE_KEY = 'lavaRush3d_v1';
 const save = (() => {
-  const def = { best: 0, bestScore: 0, coins: 0, skin: 0, owned: [0], sound: true, music: true, vib: true, shake: true, lowfx: false, tut: false, games: 0, camSens: 1 };
+  const def = { best: 0, bestScore: 0, coins: 0, skin: 0, owned: [0], sound: true, music: true, vib: true, shake: true, lowfx: false, tut: false, games: 0, camSens: 1, lvl: null };
   try { return Object.assign(def, JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) { return def; }
 })();
+// Level-Fortschritt; alte Spielstände: Level, deren Ziel der Rekord schon schafft, sind gleich frei
+if (!save.lvl || typeof save.lvl !== 'object') save.lvl = { unlocked: Math.min(10, 1 + LEVELS.filter(l => (save.best | 0) >= l.goal).length), stars: {} };
+let curLvl = 1, runExtras = { lives: 0, slow: false }; // gewähltes Level und gekaufte Extras der aktuellen Runde
 function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
 
 // ---------- SKINS ----------
@@ -1010,13 +1219,16 @@ function clearWorld() {
 
 function newGame() {
   clearWorld();
+  const lv = LEVELS[curLvl - 1], startLives = Math.min(MAX_LIVES, START_LIVES + runExtras.lives);
   g = {
+    level: curLvl, goal: lv.goal, off: lv.off, lavaMul: lv.lava * (runExtras.slow ? SLOW_FACTOR : 1), slow: runExtras.slow,
+    startLives, won: false, winT: 0,
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
          face: Math.PI, sx: 1, sy: 1, spin: 0, spinT: 0, invuln: 0, shield: false, rocket: 0, magnet: 0,
          blink: 2, blinkT: 0, maxY: 0, lastPlat: null, run: 0, dead: false, trailT: 0,
          _px: 0, _py: 0, _pz: 2, _x: 0, _y: 0, _z: 2 }, // _p* / _* = Positionen für die Interpolation
-    lives: START_LIVES, deathPos: null, respawns: 0,
+    lives: startLives, deathPos: null, respawns: 0,
     plats: [], coins: [], ens: [], pows: [], deco: [],
     lava: { y: LAVA_START, freeze: 0, sparkT: 0 },
     nextY: 0, lastX: 0, lastZ: -1, lastR: 3, lastTop: 0,
@@ -1112,7 +1324,7 @@ function pickType(m) {
   return 'normal';
 }
 function pickPow() {
-  const o = [['shield', 0.28], ['rocket', 0.2], ['freeze', 0.2], ['magnet', 0.22], ['heart', g.lives < START_LIVES ? 0.22 : 0.06]];
+  const o = [['shield', 0.28], ['rocket', 0.2], ['freeze', 0.2], ['magnet', 0.22], ['heart', g.lives < g.startLives ? 0.22 : 0.06]];
   let sum = 0; for (const e of o) sum += e[1];
   let r = Math.random() * sum;
   for (const e of o) { r -= e[1]; if (r <= 0) return e[0]; }
@@ -1209,7 +1421,7 @@ function compact(arr, keep) {
 // Erzeugt Plattformen nach oben. Abstände bleiben unter der Sprunghöhe (2,07 m).
 function gen(topY) {
   while (g.nextY < topY) {
-    const m = g.nextY, d = Math.min(1, m / 250);
+    const m = g.nextY + g.off, d = Math.min(1, m / 250); // m = Schwierigkeit (je Level höher)
     const dy = rand(0.9, 1.3) + d * rand(0, 0.45);
     g.nextY += dy;
     const r = Math.max(0.75, rand(1.0, 1.45) - d * 0.3);
@@ -1296,7 +1508,7 @@ function onLand(pl, vy) {
 }
 function hurt() {
   const p = g.p;
-  if (p.invuln > 0 || p.rocket > 0 || p.dead) return;
+  if (p.invuln > 0 || p.rocket > 0 || p.dead || g.won) return;
   const cy = p.y + 0.5;
   if (p.shield) {
     p.shield = false; p.invuln = 1;
@@ -1327,7 +1539,7 @@ function applyPow(pw) {
   else if (pw.type === 'rocket') { p.rocket = 2.2; p.onGround = false; p.ground = null; }
   else if (pw.type === 'freeze') g.lava.freeze = 5;
   else if (pw.type === 'magnet') p.magnet = 8;
-  else if (pw.type === 'heart') { if (g.lives < MAX_LIVES) g.lives++; else g.bonus += 200; g.heartPulse = 0.4; }
+  else if (pw.type === 'heart') { if (g.lives < Math.max(5, g.startLives)) g.lives++; else g.bonus += 200; g.heartPulse = 0.4; }
   banner(info.n, info.css); A.play('power'); g.hitstop = 0.05; g.zoom = 1.08; flash(info.css, 0.25); vib(25);
   burst(GS, pw.x, pw.y, pw.z, 24, [info.c, 0xffffff], 6, 0.6, 0.1, 0, 2);
   ringFx(pw.x, pw.y, pw.z, info.c, 2.5); ringFx(pw.x, pw.y, pw.z, 0xffffff, 1.5);
@@ -1430,13 +1642,18 @@ function updatePlayer(dt) {
     banner(g.nextMilestone + ' m!', '#7dff8a', 'Weiter so!'); confetti(p.x, p.y, p.z);
     A.play('milestone'); g.bonus += 100; g.nextMilestone += MILESTONE; vib(30);
   }
+  // Level-Ziel erreicht?
+  if (!g.won && g.heightM >= g.goal) {
+    g.won = true; g.winT = 1.6; // ab jetzt unverwundbar, Lava hält an
+    banner('GESCHAFFT!', '#7dff8a', 'Level ' + g.level + ' ✔'); confetti(p.x, p.y, p.z, 90); A.play('milestone'); flash('#7dff8a', 0.3); vib([30, 40, 60]);
+  }
   if (!g.recordShown && save.best >= 5 && g.heightM > save.best) {
     g.recordShown = true; banner('NEUER REKORD!', '#ff4dff', 'Unglaublich!'); confetti(p.x, p.y, p.z, 70); A.play('milestone'); flash('#ff4dff', 0.25);
   }
 
   // Lava berührt?
   if (p.y < L.y + 0.15) {
-    if (p.rocket > 0 || p.invuln > 0) { // Rakete oder Respawn-Schutz: zurück nach oben, ohne Schild zu verbrauchen
+    if (p.rocket > 0 || p.invuln > 0 || g.won) { // Rakete oder Respawn-Schutz: zurück nach oben, ohne Schild zu verbrauchen
       p.vy = SPRING * 1.05; p.usedDouble = false; p.trailT = 0.6; p.onGround = false; p.ground = null;
       burst(GS, p.x, L.y, p.z, 25, [0xffd23f, 0xff7a2f, 0xffffff], 7, 0.7, 0.13, 14, 0, 4);
       addTrauma(0.3); A.play('spring'); vib(30);
@@ -1518,8 +1735,8 @@ function update(dt) {
   if (g.start > -1) g.start -= dt;
   if (g.start > 0) { /* Countdown */ }
   else if (L.freeze > 0) { L.freeze -= dt; if (L.freeze <= 0) { A.play('crack'); addTrauma(0.2); } }
-  else if (state === 'play' || state === 'dying') {
-    let sp = LAVA_BASE + Math.min(LAVA_MAX_EXTRA, g.heightM * 0.006);
+  else if ((state === 'play' || state === 'dying') && !g.won) {
+    let sp = (LAVA_BASE + Math.min(LAVA_MAX_EXTRA, g.heightM * 0.006)) * g.lavaMul; // Level & 🐢-Extra
     const gap = p.maxY - L.y;
     if (gap > 12) sp += (gap - 12) * 0.6; // Gummiband
     L.y += sp * dt;
@@ -1537,7 +1754,7 @@ function update(dt) {
   if (g.danger > 0.55 && state === 'play') { g.beatT -= dt; if (g.beatT <= 0) { g.beatT = lerp(0.7, 0.35, g.danger); A.play('heart'); } }
 
   // Feuerbälle
-  if (state === 'play' && g.heightM > 40 && g.start <= 0 && L.freeze <= 0) {
+  if (state === 'play' && g.heightM > Math.max(8, 40 - g.off) && g.start <= 0 && L.freeze <= 0) {
     g.fireT -= dt;
     if (g.fireT <= 0) {
       g.fireT = rand(2.5, 5) - Math.min(1.5, g.heightM / 300);
@@ -1700,7 +1917,7 @@ function shadowHeight(x, z, y) {
 
 // PERFORMANCE: HUD-Elemente einmal suchen und nur bei Änderungen ins DOM schreiben
 let shownH = -1, shownS = -1, shownC = -1, shownHP = -1, shownPows = -1;
-const H = {}; for (const id of ['hH', 'hS', 'hCn', 'hC', 'hearts', 'pows', 'combo', 'lavaWarn', 'tut', 'flash', 'vig']) H[id] = $(id);
+const H = {}; for (const id of ['hH', 'hS', 'hCn', 'hC', 'hearts', 'pows', 'combo', 'lavaWarn', 'tut', 'flash', 'vig', 'hLvlBar']) H[id] = $(id);
 const shown = {};
 function resetShown() { for (const k in shown) delete shown[k]; }
 function chg(key, v) { if (shown[key] === v) return false; shown[key] = v; return true; } // true = Wert hat sich geändert
@@ -1737,9 +1954,16 @@ function updateHUD(dt) {
     }
     if (H.bar) H.bar.style.width = (60 * (1 - ct / 1.8)).toFixed(1) + 'px';
   } else if (cEl.dataset.c !== '') { cEl.dataset.c = ''; cEl.innerHTML = ''; H.bar = null; }
-  // Lava-Warnung
-  const dm = Math.round(p.y - g.lava.y);
-  const lw = state === 'play' && dm > 7 ? dm : 0; if (chg('lw', lw)) H.lavaWarn.textContent = lw ? '▼ LAVA ' + lw + ' m' : '';
+  // Lava-Anzeige oben: immer sichtbar, Farbe nach Gefahr
+  const dm = Math.max(0, Math.round(p.y - g.lava.y));
+  const lw = state !== 'play' ? '' : g.won ? '' : g.lava.freeze > 0 ? 'ice' : dm < 3 ? 'hot:' + dm : dm < 7 ? 'mid:' + dm : 'ok:' + dm;
+  if (chg('lw', lw)) {
+    const k = lw.split(':')[0];
+    H.lavaWarn.className = 'out ' + k;
+    H.lavaWarn.textContent = !lw ? '' : k === 'ice' ? '❄️ Lava gefroren' : `🔥 Lava ${dm} m unter dir`;
+  }
+  // Level-Fortschritt oben
+  if (chg('lvl', g.heightM)) { H.hLvlBar.style.width = Math.min(100, g.heightM / g.goal * 100).toFixed(1) + '%'; }
   // Tutorial
   const tut = H.tut;
   const showTut = g.tut && g.heightM < 8 && state === 'play';
@@ -1786,7 +2010,8 @@ function render(dt) {
   if (!p.dead) {
     const k = 1 - Math.exp(-dt * 7);
     look.x += (ix - look.x) * k; look.z += (iz - look.z) * k;
-    look.y += (iy + 1.4 - look.y) * (1 - Math.exp(-dt * (iy + 1.4 > look.y ? 6 : 3)));
+    const lookUp = state === 'menu' && uiScreen === 'menu' ? -0.75 : 1.4; // Startseite: Figur in die freie Bildmitte rücken
+    look.y += (iy + lookUp - look.y) * (1 - Math.exp(-dt * (iy + lookUp > look.y ? 6 : 3)));
   }
   const dist = 7.6, pitch = 0.42;
   camera.position.set(look.x + Math.sin(camYaw) * Math.cos(pitch) * dist, look.y + Math.sin(pitch) * dist, look.z + Math.cos(camYaw) * Math.cos(pitch) * dist);
@@ -1851,6 +2076,7 @@ function frame(now) {
     }
     alpha = clamp(acc / STEP, 0, 1);
     if (state === 'dying') { g.dieT -= dt; if (g.dieT <= 0) afterDeath(); }
+    else if (state === 'play' && g.won) { g.winT -= dt; if (g.winT <= 0) gameOver(true); } // Level geschafft
   } else if (state === 'ask') { // Respawn-Frage: Welt steht, Funken fliegen weiter
     g.t += dt; PS.update(dt); GS.update(dt); updateRings(dt);
   } else if (state === 'menu' || state === 'over') {
@@ -1874,14 +2100,22 @@ function frame(now) {
   if (state === 'play') A.updateMusic(g.danger);
   adaptQuality(dt);
   // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
-  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr') && (++slowFrame % 6)) return;
+  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr' || uiScreen === 'more' || uiScreen === 'help' || uiScreen === 'levels') && (++slowFrame % 6)) return;
   render(dt);
 }
 let slowFrame = 0;
 
 // ---------- MENÜS & ABLAUF ----------
 let uiScreen = 'menu';
-function show(id) { shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
+const TAB_SCREENS = ['menu', 'board', 'shop', 'more', 'levels'];
+function show(id) {
+  shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
+  // Tab-Leiste nur im Hauptmenü (nicht im Spiel, bei Pause, Game Over oder Respawn)
+  const tabs = state === 'menu' && TAB_SCREENS.includes(id);
+  document.body.classList.toggle('tabs', tabs);
+  $('tabbar').classList.toggle('hidden', !tabs);
+  if (tabs) for (const b of $('tabbar').children) b.classList.toggle('on', b.dataset.tab === (id === 'levels' ? 'menu' : id));
+}
 function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
   $('controls').style.display = on ? 'block' : 'none';
@@ -1894,21 +2128,43 @@ function startGame() {
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
   shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
+  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m` + (g.slow ? ' · 🐢' : '');
+  // Kamera-Hinweis nur kurz am Anfang zeigen
+  const ch = $('camHint'); clearTimeout(camHintT); ch.classList.add('show');
+  camHintT = setTimeout(() => ch.classList.remove('show'), 4500);
 }
+let camHintT = 0;
 function pauseGame() { if (state !== 'play') return; state = 'paused'; A.stopMusic(); show('pause'); setPlayUI(false); }
 function resumeGame() { state = 'play'; show(null); setPlayUI(true); A.startMusic(); last = performance.now(); }
-function toMenu() { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; refreshMenu(); show('menu'); }
+function toMenu() { A.stopMusic(); state = 'menu'; runExtras = { lives: 0, slow: false }; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; refreshMenu(); show('menu'); }
 
-function gameOver() {
-  state = 'over'; setPlayUI(false); $('hud').classList.add('hidden'); $('lavaWarn').textContent = '';
+function gameOver(won = false) {
+  state = 'over'; clearTimeout(camHintT); $('camHint').classList.remove('show'); setPlayUI(false); $('hud').classList.add('hidden'); $('lavaWarn').textContent = '';
   const rec = g.heightM > save.best && g.heightM > 0;
   save.best = Math.max(save.best, g.heightM);
   save.bestScore = Math.max(save.bestScore, g.score);
   // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
-  save.lastRun = g.heightM; save.lastScore = g.score;
+  save.lastRun = g.heightM; save.lastScore = g.score; save.lastRunT = Date.now(); save.kickHold = false;
   save.seasonBest = Math.max(save.seasonBest | 0, g.heightM); save.seasonScore = Math.max(save.seasonScore | 0, g.score);
-  save.coins += g.coinsRun; save.games++; save.tut = true; storeSave();
-  $('overTitle').textContent = g.deathBy === 'hit' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
+  save.coins += g.coinsRun; save.games++; save.tut = true;
+  // Level-Ergebnis
+  let lvTxt = `Level ${g.level} · Ziel ${g.goal} m`;
+  const st = won ? (g.respawns === 0 ? 3 : g.respawns === 1 ? 2 : 1) : 0;
+  if (won) {
+    const first = !save.lvl.stars[g.level];
+    save.lvl.stars[g.level] = Math.max(save.lvl.stars[g.level] | 0, st);
+    if (g.level < LEVELS.length) save.lvl.unlocked = Math.max(save.lvl.unlocked, g.level + 1);
+    if (first) { const rw = 20 * g.level; save.coins += rw; lvTxt += ` · Belohnung +${rw} 🪙`; }
+    else lvTxt += ' · geschafft ✔';
+  } else lvTxt += ` · noch ${Math.max(0, g.goal - g.heightM)} m`;
+  storeSave();
+  $('oLvl').textContent = lvTxt;
+  $('oStars').classList.toggle('hidden', !won);
+  if (won) $('oStars').innerHTML = [1, 2, 3].map(i => `<span class="${i <= st ? '' : 'no'}" style="animation-delay:${0.2 + i * 0.18}s">★</span>`).join('');
+  const hasNext = won && g.level < LEVELS.length;
+  $('nextBtn').classList.toggle('hidden', !hasNext);
+  $('againBtn').classList.toggle('sec', hasNext);
+  $('overTitle').textContent = won ? (g.level === LEVELS.length ? 'ALLE LEVEL!' : 'GESCHAFFT!') : g.deathBy === 'hit' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
   $('recBadge').classList.toggle('hidden', !rec);
   $('oB').textContent = save.best + ' m';
   $('oCombo').textContent = 'x' + g.bestCombo;
@@ -1923,11 +2179,110 @@ function gameOver() {
   if (rec) setTimeout(() => A.play('milestone'), 400);
   showRank();
 }
-function refreshMenu() { $('mBest').textContent = save.best; $('mCoins').textContent = save.coins; }
+// ---------- START-SEITE ----------
+const TIPS = [
+  '💡 In der Luft nochmal tippen = Doppelsprung!',
+  '💡 Spring von oben auf Fledermäuse: +50 Punkte.',
+  '💡 Halte Springen gedrückt, um oben kurz zu schweben.',
+  '💡 Schnell nacheinander landen gibt Combo-Punkte.',
+  '💡 Das rote ⚠️ auf der Lava heißt: gleich kommt ein Feuerball!',
+  '💡 Auf heißen Plattformen nicht zu lange stehen bleiben.',
+  '💡 Rechts wischen dreht die Kamera – so siehst du die nächste Plattform besser.',
+  '💡 Mit ❄️ Frost steht die Lava 5 Sekunden still.',
+  '💡 Münzen sammeln und im 🎨 Skin-Shop neue Figuren kaufen.',
+  '💡 Freunde einladen: Bestenliste → ＋ Gruppe → Code teilen.',
+  '💡 Zu schwer? Kauf dir vor dem Start ❤️ Extra-Leben oder 🐢 langsamere Lava.',
+  '💡 Ohne ein Leben zu verlieren gibt es ⭐⭐⭐ für das Level.',
+];
+let tipI = Math.floor(Date.now() / 864e5) % TIPS.length; // „Tipp des Tages“
+function refreshMenu() {
+  $('mBest').textContent = save.best; $('mCoins').textContent = save.coins;
+  $('mScore').textContent = save.bestScore | 0; $('mGames').textContent = save.games | 0;
+  const sk = skinById(save.skinId);
+  $('mDot').style.background = sk.css; $('mDot').style.color = sk.css;
+  $('mName').textContent = save.name || 'Name festlegen';
+  $('mNameLbl').textContent = save.name ? 'Name ändern' : 'Name festlegen';
+  // Nächstes Ziel: das erste Level, das noch nicht geschafft ist
+  const done = LEVELS.filter((l, i) => save.lvl.stars[i + 1]).length;
+  const nextLv = Math.min(save.lvl.unlocked, LEVELS.length);
+  $('mGoal').textContent = done >= LEVELS.length ? 'alle Level ✔' : 'Level ' + nextLv;
+  $('mGoalBar').style.width = Math.round(done / LEVELS.length * 100) + '%';
+  $('mGoalTxt').textContent = done >= LEVELS.length ? `Alle 10 Level geschafft! 🏆 Rekord: ${save.best} m`
+    : `🏁 Erreiche ${LEVELS[nextLv - 1].goal} m · ${done}/10 Level geschafft`;
+  $('mRank').textContent = save.lastRank && save.lastRankSeason === save.season ? `🌍 Platz ${save.lastRank}` : '';
+  $('mTip').textContent = TIPS[tipI];
+}
+document.querySelector('#menu .goal').onclick = openLevels;
+$('mTip').onclick = () => { A.init(); A.play('click'); tipI = (tipI + 1) % TIPS.length; $('mTip').textContent = TIPS[tipI]; };
+$('mProfile').onclick = () => { A.init(); A.play('click'); openName(() => { refreshMenu(); show('menu'); }, 'menu'); };
+
+// ---------- TAB-LEISTE ----------
+function goTab(t) {
+  A.init();
+  if (t === uiScreen) return;
+  if (t === 'shop') { openShop(); return; } // spielt selbst einen Klick
+  A.play('click'); vib(8);
+  if (t === 'menu') { refreshMenu(); show('menu'); }
+  else if (t === 'board') openBoard('menu');
+  else { refreshMenu(); show('more'); $('more').scrollTop = 0; }
+}
+for (const b of $('tabbar').children) b.addEventListener('click', () => goTab(b.dataset.tab));
+$('mNameBtn').onclick = () => { A.init(); A.play('click'); openName(() => { refreshMenu(); show('more'); }, 'more'); };
+$('mHelpBtn').onclick = () => { A.init(); A.play('click'); show('help'); $('help').scrollTop = 0; };
+$('helpBack').onclick = $('helpBack2').onclick = () => { A.play('click'); show('more'); };
+
+// ---------- LEVEL WÄHLEN & EXTRAS ----------
+let exLives = 0, exSlow = false;
+const exCost = () => exLives * LIFE_PRICE + (exSlow ? SLOW_PRICE : 0);
+function openLevels() {
+  A.init(); A.play('click');
+  if (state !== 'menu') { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; }
+  if (curLvl > save.lvl.unlocked) curLvl = save.lvl.unlocked;
+  if (!curLvl || curLvl < 1) curLvl = 1;
+  exLives = 0; exSlow = false;
+  buildLevels(); show('levels'); $('levels').scrollTop = 0;
+}
+function buildLevels() {
+  const grid = $('lvGrid'); grid.innerHTML = '';
+  LEVELS.forEach((l, i) => {
+    const n = i + 1, lock = n > save.lvl.unlocked, st = save.lvl.stars[n] | 0;
+    const b = document.createElement('button');
+    b.className = 'lv' + (lock ? ' lock' : '') + (n === curLvl ? ' sel' : '');
+    b.innerHTML = lock ? `<b>🔒</b><small>🏁 ${l.goal} m</small><i></i>`
+      : `<b>${n}</b><small>🏁 ${l.goal} m</small><i>${[1, 2, 3].map(k => k <= st ? '★' : '<span class="no">★</span>').join('')}</i>`;
+    b.onclick = () => {
+      if (lock) { A.play('hurt'); toastMsg(`Schaffe erst Level ${save.lvl.unlocked}! 🔒`); return; }
+      A.play('click'); vib(8); curLvl = n; buildLevels();
+    };
+    grid.append(b);
+  });
+  refreshExtras();
+}
+function refreshExtras() {
+  const c = save.coins, cost = exCost();
+  $('exCoins').textContent = c;
+  $('exL').textContent = '❤️ ' + (START_LIVES + exLives);
+  $('exLm').disabled = exLives <= 0;
+  $('exLp').disabled = START_LIVES + exLives >= MAX_LIVES || cost + LIFE_PRICE > c;
+  $('exSlow').textContent = exSlow ? '✔ AN' : 'AUS'; $('exSlow').classList.toggle('on', exSlow);
+  $('exSlow').disabled = !exSlow && cost + SLOW_PRICE > c;
+  $('lvStart').textContent = `▶ LEVEL ${curLvl} STARTEN`;
+  $('lvCost').textContent = cost ? `Extras kosten ${cost} 🪙 – du hast danach ${c - cost} 🪙` : 'Ohne Extras: 3 ❤️, normale Lava';
+}
+$('exLp').onclick = () => { if ($('exLp').disabled) return; exLives++; A.play('coin'); vib(8); refreshExtras(); };
+$('exLm').onclick = () => { if (exLives <= 0) return; exLives--; A.play('click'); refreshExtras(); };
+$('exSlow').onclick = () => { if ($('exSlow').disabled) return; exSlow = !exSlow; A.play(exSlow ? 'coin' : 'click'); vib(8); refreshExtras(); };
+$('lvStart').onclick = () => {
+  const cost = exCost();
+  if (cost > save.coins) { refreshExtras(); return; }
+  if (cost) { save.coins -= cost; storeSave(); A.play('buy'); }
+  runExtras = { lives: exLives, slow: exSlow };
+  startGame();
+};
 
 // ---------- RESPAWN MIT LEBEN ----------
 function livesHtml(n, using = false) {
-  const total = Math.max(START_LIVES, n);
+  const total = Math.max(g.startLives, n);
   let h = '';
   for (let i = 0; i < total; i++) h += `<span class="${i < n ? (using && i === n - 1 ? 'use' : '') : 'lost'}">❤</span>`;
   return h;
@@ -2191,6 +2546,15 @@ async function submitScore() {
     else { save.seasonBest = save.lastRun | 0; save.seasonScore = save.lastScore | 0; } // neue Saison: nur der letzte Lauf zählt
     save.season = s; storeSave();
   }
+  // Vom Admin entfernt? Dann zählt der alte Rekord nicht mehr – erst ein neuer Lauf bringt einen zurück in die Liste.
+  const k = await O.kickedAt();
+  if (k && k !== save.kickSeen) {
+    save.kickSeen = k;
+    if ((save.lastRunT || 0) > k) { save.seasonBest = save.lastRun | 0; save.seasonScore = save.lastScore | 0; save.kickHold = false; }
+    else { save.seasonBest = 0; save.seasonScore = 0; save.kickHold = true; }
+    storeSave();
+  }
+  if (save.kickHold) return null;
   return O.submit({ name: save.name, best: save.seasonBest | 0, score: save.seasonScore | 0, skin: save.skinId, groups: save.groups.map(x => x.code), season: s });
 }
 function syncProfile() { if (save.name) submitScore().catch(() => {}); }
@@ -2264,7 +2628,7 @@ async function loadTab() {
       body.innerHTML = '';
       if (!rows.length) { body.innerHTML = '<div class="lbMsg">Noch niemand eingetragen – sei die oder der Erste! 🔥</div>'; return; }
       rows.forEach((r, i) => body.append(rowEl(i + 1, r, r.id === O.uid())));
-      if (!rows.some(r => r.id === O.uid())) {
+      if (!rows.some(r => r.id === O.uid()) && !save.kickHold) {
         const rk = await O.worldRank(save.seasonBest | 0);
         if (my !== loadId) return;
         body.insertAdjacentHTML('beforeend', '<div class="gap">• • •</div>');
@@ -2343,7 +2707,6 @@ async function shareCode(grp) {
   catch (e) { prompt('Kopiere diesen Link für deine Freunde:', url); }
 }
 $('boardBack').onclick = () => { A.play('click'); loadId++; show(boardFrom); };
-$('boardBtn').onclick = () => { A.play('click'); openBoard('menu'); };
 $('oBoardBtn').onclick = () => { A.play('click'); openBoard('over'); };
 // Einladungs-Link: ...?join=CODE
 {
@@ -2363,6 +2726,7 @@ function showRank() {
       const O = await loadOnline();
       await submitScore();
       const wr = await O.worldRank(save.seasonBest | 0);
+      save.lastRank = wr; save.lastRankSeason = save.season; storeSave(); // für die Start-Seite
       let html = `🌍 Platz <b>${wr}</b> weltweit`;
       for (const grp of save.groups.slice(0, 3)) {
         const rows = await O.groupMembers(grp.code);
@@ -2388,8 +2752,8 @@ const CODE_ERR = {
   'code-redeemed': 'Den hast du schon eingelöst! 😉',
 };
 let codeBusy = false;
-$('codeBtn').onclick = () => { A.init(); A.play('click'); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeMsg').style.color = ''; show('codeScr'); };
-$('codeBack').onclick = () => { A.play('click'); $('codeIn').blur(); refreshMenu(); show('menu'); };
+$('mCodeBtn').onclick = () => { A.init(); A.play('click'); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeMsg').style.color = ''; show('codeScr'); };
+$('codeBack').onclick = () => { A.play('click'); $('codeIn').blur(); refreshMenu(); show('more'); };
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeOk').click(); });
 $('codeOk').onclick = async () => {
   if (codeBusy) return;
@@ -2439,15 +2803,15 @@ function buildSettings() {
   list.append(r);
 }
 
-$('playBtn').onclick = startGame;
-$('againBtn').onclick = startGame;
-$('shopBtn').onclick = openShop;
+$('playBtn').onclick = openLevels;
+$('againBtn').onclick = () => { runExtras = { lives: 0, slow: false }; startGame(); }; // Extras gelten nur für eine Runde
+$('nextBtn').onclick = () => { curLvl = Math.min(LEVELS.length, curLvl + 1); openLevels(); };
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
-$('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'menu'; buildSettings(); show('settings'); };
+$('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'more'; buildSettings(); show('settings'); };
 $('pSetBtn').onclick = () => { A.play('click'); settingsFrom = 'pause'; buildSettings(); show('settings'); };
 $('setBack').onclick = () => { A.play('click'); show(settingsFrom); };
 $('resumeBtn').onclick = resumeGame;
-$('restartBtn').onclick = startGame;
+$('restartBtn').onclick = () => startGame(); // Neustart aus der Pause behält die bezahlten Extras
 $('quitBtn').onclick = toMenu;
 $('overMenuBtn').onclick = toMenu;
 $('pauseBtn').addEventListener('touchstart', e => { e.preventDefault(); pauseGame(); }, { passive: false });
@@ -2460,7 +2824,7 @@ document.addEventListener('visibilitychange', () => {
 // Zum Testen in der Konsole
 window.LR = { get g() { return g; }, get state() { return state; }, startGame, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
 
-newGame(); refreshMenu(); joyHome();
+newGame(); refreshMenu(); joyHome(); show('menu');
 requestAnimationFrame(t => { last = t; frame(t); });
 </script>
 </body>

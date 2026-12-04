@@ -244,6 +244,8 @@ async function banClicked(r) {
 }
 
 async function removePlayer(p, freeName) {
+  // Merken, dass der Spieler entfernt wurde -> sein alter Rekord wird nicht wieder hochgeladen
+  await setDoc(doc(db, "lavaKicks", p.id), { name: String(p.name || "").slice(0, 16), at: serverTimestamp() });
   await deleteDoc(doc(db, "lavaPlayers", p.id));
   if (freeName && p.name) {
     const ref = doc(db, "lavaNames", nameKey(p.name));

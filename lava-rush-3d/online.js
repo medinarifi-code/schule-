@@ -49,6 +49,14 @@ export async function season() {
   return snap.exists() ? (snap.data().season | 0) : 0;
 }
 
+// Wann hat mich der Admin zuletzt aus der Bestenliste entfernt? (0 = nie)
+export async function kickedAt() {
+  const id = await ready();
+  const snap = await withTimeout(getDoc(doc(db, "lavaKicks", id)));
+  const at = snap.exists() && snap.data().at;
+  return at && at.toMillis ? at.toMillis() : 0;
+}
+
 // Wurde ich vom Admin gesperrt?
 export async function isBanned() {
   const id = await ready();
