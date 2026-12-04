@@ -10,11 +10,12 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  doc, getDoc, setDoc, serverTimestamp, collection, query, where, orderBy, limit, getDocs, getCountFromServer,
+  doc, getDoc, setDoc, deleteDoc, runTransaction, serverTimestamp, collection, query, where, orderBy, limit, getDocs, getCountFromServer,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const PLAYERS = "lavaPlayers"; // ein Dokument pro Spieler (Dokument-ID = anonyme Nutzer-ID)
 const GROUPS = "lavaGroups";   // Freundes-Gruppen (Dokument-ID = 6-stelliger Code)
+const NAMES = "lavaNames";     // reservierte Namen (Dokument-ID = Name klein, ohne Leerzeichen) -> jeder Name nur einmal
 
 let uidPromise = null;
 let myUid = null;
@@ -39,9 +40,36 @@ function ready() {
 
 export const uid = () => myUid;
 
+// „Lava Lena“, „lavalena“ und „LAVA LENA“ sind derselbe Name (gleiche Regel wie in firestore.rules)
+export const nameKey = (name) => String(name).toLowerCase().replace(/ /g, "");
+
+// Namen für mich reservieren. Gehört er schon jemand anderem -> Fehler mit code "name-taken".
+// oldName: mein bisheriger Name, der danach wieder freigegeben wird.
+export async function claimName(name, oldName) {
+  const id = await ready();
+  const key = nameKey(name);
+  const ref = doc(db, NAMES, key);
+  await withTimeout(runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists()) {
+      if (snap.data().owner !== id) { const e = new Error("Name schon vergeben"); e.code = "name-taken"; throw e; }
+      return; // gehört schon mir
+    }
+    tx.set(ref, { owner: id, name: String(name).slice(0, 16), createdAt: serverTimestamp() });
+  }));
+  if (oldName && nameKey(oldName) !== key) {
+    try {
+      const oref = doc(db, NAMES, nameKey(oldName));
+      const old = await withTimeout(getDoc(oref));
+      if (old.exists() && old.data().owner === id) await withTimeout(deleteDoc(oref));
+    } catch (e) { /* alter Name bleibt reserviert – nicht schlimm */ }
+  }
+}
+
 // Eigenen Eintrag speichern. Der Rekord wird nie kleiner.
 export async function submit({ name, best, score, skin, groups }) {
   const id = await ready();
+  await claimName(name); // ohne eigenen Namen kein Eintrag (Fehler "name-taken", wenn ihn jemand anderes hat)
   const ref = doc(db, PLAYERS, id);
   const old = await withTimeout(getDoc(ref));
   const o = old.exists() ? old.data() : {};
