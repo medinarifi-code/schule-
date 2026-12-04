@@ -106,7 +106,71 @@
     background: radial-gradient(ellipse at center, rgba(30,6,12,.55), rgba(0,0,0,.85)); overflow-y: auto; touch-action: pan-y; }
   .screen > :first-child { margin-top: auto; }
   .screen > :last-child { margin-bottom: auto; }
-  #menu { background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.4)); }
+  #menu { background: linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 75%); gap: 12px; }
+  #menu > :first-child { margin-top: 0; }
+  /* ---- Tab-Leiste unten ---- */
+  #tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 15;
+    width: min(440px, calc(100vw - 20px)); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px;
+    border-radius: 24px; background: rgba(24, 10, 22, .82); border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 10px 30px rgba(0,0,0,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  #tabbar button { border: none; background: none; color: rgba(255,255,255,.6); font: 800 11px system-ui, sans-serif; letter-spacing: .3px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 18px; cursor: pointer; transition: color .2s, background .2s; }
+  #tabbar button i { font-style: normal; font-size: 23px; line-height: 1; transition: transform .25s cubic-bezier(.2,1.6,.4,1); }
+  #tabbar button.on { color: #ffd27a; background: linear-gradient(rgba(255,122,47,.32), rgba(255,61,0,.14)); box-shadow: inset 0 0 0 1px rgba(255,160,80,.35); }
+  #tabbar button.on i { transform: translateY(-2px) scale(1.18); filter: drop-shadow(0 0 8px rgba(255,120,40,.9)); }
+  body.tabs .screen { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+  body.tabs #boardBack, body.tabs #shopBack { display: none; }
+  /* ---- Start-Seite ---- */
+  .topbar { width: min(440px, 100%); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.45);
+    border: 1px solid rgba(255,255,255,.15); color: #fff; font: 800 15px system-ui, sans-serif; max-width: 62%; cursor: pointer; }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .sdot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 8px currentColor; }
+  #menu .title { font-size: 54px; }
+  #menu .title span { font-size: 32px; }
+  .charSpace { flex: 1 1 auto; min-height: 14vh; }
+  .tiles { width: min(440px, 100%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 8px 4px; display: flex; flex-direction: column; gap: 2px; }
+  .tile b { font-size: 22px; color: #ffe08a; font-variant-numeric: tabular-nums; }
+  .tile small { font-size: 12px; opacity: .75; font-weight: 700; }
+  .goal { width: min(440px, 100%); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 10px 14px; text-align: left; }
+  .goal .gh { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; gap: 8px; }
+  .gbar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); margin: 6px 0 4px; overflow: hidden; }
+  .gbar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd23f, #ff5a1f); box-shadow: 0 0 10px #ff7a2f; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .goal small { opacity: .75; font-weight: 700; font-size: 13px; }
+  #mRank { color: #7fe7ff; }
+  .tip { width: min(440px, 100%); font-size: 13px; font-weight: 700; opacity: .85; padding: 8px 14px; border-radius: 14px; background: rgba(255,210,122,.1);
+    border: 1px dashed rgba(255,210,122,.35); cursor: pointer; text-align: left; }
+  #menu .btn.big { min-width: min(320px, 86vw); }
+  @media (max-height: 620px) {
+    #menu .title { font-size: 42px; }
+    #menu .title span { font-size: 26px; }
+    .charSpace { min-height: 10vh; }
+    .tile { padding: 5px 4px; }
+    .tile b { font-size: 18px; }
+    .tile small { font-size: 11px; white-space: nowrap; }
+    .goal { padding: 8px 12px; }
+    .goal .gh { font-size: 13px; }
+    .goal small { font-size: 12px; }
+    .tip { display: none; }
+  }
+  /* ---- Mehr-Seite & Hilfe ---- */
+  .mlist { width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  .mitem { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: 18px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; text-decoration: none; transition: transform .1s, background .2s; }
+  .mitem:active { transform: scale(.97); background: rgba(255,122,47,.2); }
+  .mitem .mi { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.08); flex-shrink: 0; }
+  .mitem b { display: block; font-size: 17px; }
+  .mitem small { display: block; opacity: .7; font-size: 13px; font-weight: 600; margin-top: 2px; }
+  .mitem .chev { margin-left: auto; font-size: 26px; opacity: .5; }
+  .help { width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .help section { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 12px 14px; }
+  .help h3 { margin: 0 0 6px; font-size: 17px; color: #ffd27a; }
+  .help p { margin: 4px 0; font-size: 14px; font-weight: 600; line-height: 1.4; opacity: .9; }
+  .help .row2 { display: flex; gap: 10px; align-items: flex-start; }
+  .help .row2 > span:first-child { font-size: 20px; width: 26px; flex-shrink: 0; text-align: center; }
+  .subHead { width: min(440px, 100%); display: flex; align-items: center; gap: 10px; }
+  .subHead h2 { font-size: 30px; flex: 1; text-align: left; }
   .screen > * { animation: pop .45s cubic-bezier(.2,1.6,.4,1) both; }
   .screen > *:nth-child(2) { animation-delay: .05s; } .screen > *:nth-child(3) { animation-delay: .1s; }
   .screen > *:nth-child(4) { animation-delay: .15s; } .screen > *:nth-child(5) { animation-delay: .2s; }
@@ -212,6 +276,12 @@
   <div id="pows"></div>
   <div id="combo" class="out"></div>
 </div>
+<nav id="tabbar" class="hidden" aria-label="Menü">
+  <button data-tab="menu" id="tabMenu"><i>🏠</i>Start</button>
+  <button data-tab="board" id="tabBoard"><i>🏆</i>Bestenliste</button>
+  <button data-tab="shop" id="tabShop"><i>🎨</i>Skins</button>
+  <button data-tab="more" id="tabMore"><i>☰</i>Mehr</button>
+</nav>
 <div id="banner" class="out"></div>
 <div id="count" class="out"></div>
 <div id="tut" class="out hidden"></div>
@@ -226,15 +296,69 @@
 <div id="pauseBtn">II</div>
 
 <div id="menu" class="screen">
+  <div class="topbar">
+    <button class="chip" id="mProfile" title="Name"><span class="sdot" id="mDot"></span><span id="mName">Name festlegen</span></button>
+    <div class="chip" style="cursor:default">🪙 <b id="mCoins">0</b></div>
+  </div>
   <div class="title">LAVA<br>RUSH <span>3D</span></div>
-  <div class="sub">Spring um dein Leben – die Lava kommt!</div>
-  <div class="pill"><span>🏆 <b id="mBest">0</b> m</span><span>🪙 <b id="mCoins">0</b></span></div>
+  <div class="charSpace"></div>
   <button class="btn big" id="playBtn">▶ SPIELEN</button>
-  <button class="btn sec" id="boardBtn">🏆 Bestenliste</button>
-  <button class="btn sec" id="shopBtn">🛒 Skins</button>
-  <button class="btn sec" id="codeBtn">🎁 Code einlösen</button>
-  <button class="btn sec" id="setBtn">⚙️ Einstellungen</button>
+  <div class="tiles">
+    <div class="tile"><b id="mBest">0</b><small>🏆 Rekord (m)</small></div>
+    <div class="tile"><b id="mScore">0</b><small>⭐ Beste Punkte</small></div>
+    <div class="tile"><b id="mGames">0</b><small>🎮 Spiele</small></div>
+  </div>
+  <div class="goal">
+    <div class="gh"><span>🎯 Nächstes Ziel: <span id="mGoal">50 m</span></span><span id="mRank"></span></div>
+    <div class="gbar"><i id="mGoalBar"></i></div>
+    <small id="mGoalTxt"></small>
+  </div>
+  <div class="tip" id="mTip"></div>
+</div>
+<div id="more" class="screen hidden">
+  <h2>MEHR</h2>
+  <div class="mlist">
+    <button class="mitem" id="mCodeBtn"><span class="mi">🎁</span><span><b>Code einlösen</b><small>Geschenk-Codes für Münzen und Skins</small></span><span class="chev">›</span></button>
+    <button class="mitem" id="mNameBtn"><span class="mi">✏️</span><span><b id="mNameLbl">Name festlegen</b><small>So erscheinst du in der Bestenliste</small></span><span class="chev">›</span></button>
+    <button class="mitem" id="setBtn"><span class="mi">⚙️</span><span><b>Einstellungen</b><small>Ton, Musik, Vibration, Grafik, Kamera</small></span><span class="chev">›</span></button>
+    <button class="mitem" id="mHelpBtn"><span class="mi">❓</span><span><b>So spielt man</b><small>Steuerung, Plattformen, Power-ups, Leben</small></span><span class="chev">›</span></button>
+    <a class="mitem" href="../lava-rush/"><span class="mi">🕹️</span><span><b>2D-Version</b><small>Lava Rush als klassisches Jump &amp; Run</small></span><span class="chev">›</span></a>
+  </div>
   <div class="sub" style="font-size:13px;opacity:.6">Ton an für das volle Erlebnis 🔊</div>
+</div>
+<div id="help" class="screen hidden">
+  <div class="subHead"><button class="btn sec small" id="helpBack">◀ Zurück</button><h2>SO SPIELT MAN</h2></div>
+  <div class="help">
+    <section><h3>🕹️ Steuerung</h3>
+      <div class="row2"><span>👈</span><p><b>Links:</b> Joystick zum Laufen (vor, zurück, links, rechts).</p></div>
+      <div class="row2"><span>⤒</span><p><b>Rechts:</b> Springen-Knopf. In der Luft nochmal tippen = <b>Doppelsprung</b>. Gedrückt halten = länger schweben.</p></div>
+      <div class="row2"><span>↔</span><p><b>Rechts wischen:</b> Kamera drehen.</p></div>
+      <div class="row2"><span>⌨️</span><p>Am Computer: WASD/Pfeiltasten, Leertaste, Q/E für die Kamera.</p></div>
+    </section>
+    <section><h3>❤️ Leben</h3>
+      <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
+    </section>
+    <section><h3>🪨 Plattformen</h3>
+      <div class="row2"><span>🟪</span><p><b>Normal</b> – fest und sicher.</p></div>
+      <div class="row2"><span>🟥</span><p><b>Sprungfeder</b> – katapultiert dich hoch nach oben.</p></div>
+      <div class="row2"><span>🟫</span><p><b>Bröckelnd</b> – zerfällt kurz nachdem du landest.</p></div>
+      <div class="row2"><span>↔️</span><p><b>Beweglich</b> – fährt hin und her und nimmt dich mit.</p></div>
+      <div class="row2"><span>🧊</span><p><b>Eis</b> – rutschig, schwer zu bremsen.</p></div>
+      <div class="row2"><span>🔥</span><p><b>Heiß</b> – nicht zu lange draufstehen!</p></div>
+      <div class="row2"><span>☁️</span><p><b>Wolke</b> – löst sich nach kurzer Zeit auf.</p></div>
+    </section>
+    <section><h3>✨ Power-ups</h3>
+      <div class="row2"><span>🛡️</span><p><b>Schild</b> – schützt einmal vor Treffer oder Lava.</p></div>
+      <div class="row2"><span>🚀</span><p><b>Rakete</b> – fliegt dich ein Stück nach oben.</p></div>
+      <div class="row2"><span>❄️</span><p><b>Frost</b> – die Lava steht 5 Sekunden still.</p></div>
+      <div class="row2"><span>🧲</span><p><b>Magnet</b> – zieht Münzen an.</p></div>
+      <div class="row2"><span>❤️</span><p><b>Herz</b> – +1 Leben (höchstens 5).</p></div>
+    </section>
+    <section><h3>🦇 Gegner &amp; Punkte</h3>
+      <p>Fledermäuse besiegst du, indem du von oben auf sie springst (+50). Ab 40 m schießen Feuerbälle aus der Lava – achte auf das rote ⚠️. Landest du schnell hintereinander auf neuen Plattformen, gibt es Combo-Punkte!</p>
+    </section>
+  </div>
+  <button class="btn sec" id="helpBack2">Zurück</button>
 </div>
 <div id="shop" class="screen hidden">
   <div class="shopHead"><button class="btn sec small" id="shopBack">◀ Zurück</button><h2>SKINS</h2><div class="pill">🪙 <b id="sCoins">0</b></div></div>
@@ -1786,7 +1910,8 @@ function render(dt) {
   if (!p.dead) {
     const k = 1 - Math.exp(-dt * 7);
     look.x += (ix - look.x) * k; look.z += (iz - look.z) * k;
-    look.y += (iy + 1.4 - look.y) * (1 - Math.exp(-dt * (iy + 1.4 > look.y ? 6 : 3)));
+    const lookUp = state === 'menu' && uiScreen === 'menu' ? -0.75 : 1.4; // Startseite: Figur in die freie Bildmitte rücken
+    look.y += (iy + lookUp - look.y) * (1 - Math.exp(-dt * (iy + lookUp > look.y ? 6 : 3)));
   }
   const dist = 7.6, pitch = 0.42;
   camera.position.set(look.x + Math.sin(camYaw) * Math.cos(pitch) * dist, look.y + Math.sin(pitch) * dist, look.z + Math.cos(camYaw) * Math.cos(pitch) * dist);
@@ -1874,14 +1999,22 @@ function frame(now) {
   if (state === 'play') A.updateMusic(g.danger);
   adaptQuality(dt);
   // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
-  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr') && (++slowFrame % 6)) return;
+  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr' || uiScreen === 'more' || uiScreen === 'help') && (++slowFrame % 6)) return;
   render(dt);
 }
 let slowFrame = 0;
 
 // ---------- MENÜS & ABLAUF ----------
 let uiScreen = 'menu';
-function show(id) { shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
+const TAB_SCREENS = ['menu', 'board', 'shop', 'more'];
+function show(id) {
+  shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
+  // Tab-Leiste nur im Hauptmenü (nicht im Spiel, bei Pause, Game Over oder Respawn)
+  const tabs = state === 'menu' && TAB_SCREENS.includes(id);
+  document.body.classList.toggle('tabs', tabs);
+  $('tabbar').classList.toggle('hidden', !tabs);
+  if (tabs) for (const b of $('tabbar').children) b.classList.toggle('on', b.dataset.tab === id);
+}
 function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
   $('controls').style.display = on ? 'block' : 'none';
@@ -1923,7 +2056,52 @@ function gameOver() {
   if (rec) setTimeout(() => A.play('milestone'), 400);
   showRank();
 }
-function refreshMenu() { $('mBest').textContent = save.best; $('mCoins').textContent = save.coins; }
+// ---------- START-SEITE ----------
+const TIPS = [
+  '💡 In der Luft nochmal tippen = Doppelsprung!',
+  '💡 Spring von oben auf Fledermäuse: +50 Punkte.',
+  '💡 Halte Springen gedrückt, um oben kurz zu schweben.',
+  '💡 Schnell nacheinander landen gibt Combo-Punkte.',
+  '💡 Das rote ⚠️ auf der Lava heißt: gleich kommt ein Feuerball!',
+  '💡 Auf heißen Plattformen nicht zu lange stehen bleiben.',
+  '💡 Rechts wischen dreht die Kamera – so siehst du die nächste Plattform besser.',
+  '💡 Mit ❄️ Frost steht die Lava 5 Sekunden still.',
+  '💡 Münzen sammeln und im 🎨 Skin-Shop neue Figuren kaufen.',
+  '💡 Freunde einladen: Bestenliste → ＋ Gruppe → Code teilen.',
+];
+let tipI = Math.floor(Date.now() / 864e5) % TIPS.length; // „Tipp des Tages“
+function refreshMenu() {
+  $('mBest').textContent = save.best; $('mCoins').textContent = save.coins;
+  $('mScore').textContent = save.bestScore | 0; $('mGames').textContent = save.games | 0;
+  const sk = skinById(save.skinId);
+  $('mDot').style.background = sk.css; $('mDot').style.color = sk.css;
+  $('mName').textContent = save.name || 'Name festlegen';
+  $('mNameLbl').textContent = save.name ? 'Name ändern' : 'Name festlegen';
+  // Nächstes Ziel: nächster 50-m-Meilenstein über dem Rekord
+  const next = (Math.floor(save.best / MILESTONE) + 1) * MILESTONE, prev = next - MILESTONE;
+  $('mGoal').textContent = next + ' m';
+  $('mGoalBar').style.width = Math.round((save.best - prev) / MILESTONE * 100) + '%';
+  $('mGoalTxt').textContent = save.best > 0 ? `Dein Rekord: ${save.best} m – noch ${next - save.best} m!` : 'Schaffst du die ersten 50 m? 🔥';
+  $('mRank').textContent = save.lastRank && save.lastRankSeason === save.season ? `🌍 Platz ${save.lastRank}` : '';
+  $('mTip').textContent = TIPS[tipI];
+}
+$('mTip').onclick = () => { A.init(); A.play('click'); tipI = (tipI + 1) % TIPS.length; $('mTip').textContent = TIPS[tipI]; };
+$('mProfile').onclick = () => { A.init(); A.play('click'); openName(() => { refreshMenu(); show('menu'); }, 'menu'); };
+
+// ---------- TAB-LEISTE ----------
+function goTab(t) {
+  A.init();
+  if (t === uiScreen) return;
+  if (t === 'shop') { openShop(); return; } // spielt selbst einen Klick
+  A.play('click'); vib(8);
+  if (t === 'menu') { refreshMenu(); show('menu'); }
+  else if (t === 'board') openBoard('menu');
+  else { refreshMenu(); show('more'); $('more').scrollTop = 0; }
+}
+for (const b of $('tabbar').children) b.addEventListener('click', () => goTab(b.dataset.tab));
+$('mNameBtn').onclick = () => { A.init(); A.play('click'); openName(() => { refreshMenu(); show('more'); }, 'more'); };
+$('mHelpBtn').onclick = () => { A.init(); A.play('click'); show('help'); $('help').scrollTop = 0; };
+$('helpBack').onclick = $('helpBack2').onclick = () => { A.play('click'); show('more'); };
 
 // ---------- RESPAWN MIT LEBEN ----------
 function livesHtml(n, using = false) {
@@ -2352,7 +2530,6 @@ async function shareCode(grp) {
   catch (e) { prompt('Kopiere diesen Link für deine Freunde:', url); }
 }
 $('boardBack').onclick = () => { A.play('click'); loadId++; show(boardFrom); };
-$('boardBtn').onclick = () => { A.play('click'); openBoard('menu'); };
 $('oBoardBtn').onclick = () => { A.play('click'); openBoard('over'); };
 // Einladungs-Link: ...?join=CODE
 {
@@ -2372,6 +2549,7 @@ function showRank() {
       const O = await loadOnline();
       await submitScore();
       const wr = await O.worldRank(save.seasonBest | 0);
+      save.lastRank = wr; save.lastRankSeason = save.season; storeSave(); // für die Start-Seite
       let html = `🌍 Platz <b>${wr}</b> weltweit`;
       for (const grp of save.groups.slice(0, 3)) {
         const rows = await O.groupMembers(grp.code);
@@ -2397,8 +2575,8 @@ const CODE_ERR = {
   'code-redeemed': 'Den hast du schon eingelöst! 😉',
 };
 let codeBusy = false;
-$('codeBtn').onclick = () => { A.init(); A.play('click'); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeMsg').style.color = ''; show('codeScr'); };
-$('codeBack').onclick = () => { A.play('click'); $('codeIn').blur(); refreshMenu(); show('menu'); };
+$('mCodeBtn').onclick = () => { A.init(); A.play('click'); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeMsg').style.color = ''; show('codeScr'); };
+$('codeBack').onclick = () => { A.play('click'); $('codeIn').blur(); refreshMenu(); show('more'); };
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeOk').click(); });
 $('codeOk').onclick = async () => {
   if (codeBusy) return;
@@ -2450,9 +2628,8 @@ function buildSettings() {
 
 $('playBtn').onclick = startGame;
 $('againBtn').onclick = startGame;
-$('shopBtn').onclick = openShop;
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
-$('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'menu'; buildSettings(); show('settings'); };
+$('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'more'; buildSettings(); show('settings'); };
 $('pSetBtn').onclick = () => { A.play('click'); settingsFrom = 'pause'; buildSettings(); show('settings'); };
 $('setBack').onclick = () => { A.play('click'); show(settingsFrom); };
 $('resumeBtn').onclick = resumeGame;
@@ -2469,7 +2646,7 @@ document.addEventListener('visibilitychange', () => {
 // Zum Testen in der Konsole
 window.LR = { get g() { return g; }, get state() { return state; }, startGame, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
 
-newGame(); refreshMenu(); joyHome();
+newGame(); refreshMenu(); joyHome(); show('menu');
 requestAnimationFrame(t => { last = t; frame(t); });
 </script>
 </body>
