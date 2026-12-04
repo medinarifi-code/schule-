@@ -28,6 +28,22 @@
     .rank-no { display: inline-block; min-width: 2.2ch; font-weight: 800; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
     .note { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
+    /* Spieler-Zeilen mit beschrifteten Knöpfen */
+    .player-li { flex-wrap: wrap; }
+    .player-li .li-text { min-width: 150px; }
+    .player-acts { display: flex; gap: 8px; flex-shrink: 0; }
+    .act-btn { min-height: 40px; padding: 8px 12px; font-size: .85rem; position: relative; }
+    .act-btn.ban { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+    .act-btn.rm { background: var(--line); color: var(--text); box-shadow: none; }
+    @media (max-width: 480px) { .player-acts { width: 100%; } .player-acts .act-btn { flex: 1; } }
+    /* eigenes Bestätigungsfenster (funktioniert in jedem Browser) */
+    .cbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
+      background: rgba(15, 10, 30, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    .cbox[hidden] { display: none; }
+    .cbox-card { background: var(--card); color: var(--text); border-radius: 20px; padding: 22px; width: min(380px, 100%);
+      box-shadow: 0 20px 60px rgba(0,0,0,.35); animation: rise .25s var(--ease) both; }
+    .cbox-card p { margin: 0 0 18px; font-weight: 600; line-height: 1.45; }
+    .cbox-actions { display: flex; gap: 10px; justify-content: flex-end; }
     .back-link { display: inline-block; margin: 14px auto 0; color: var(--muted); font-weight: 700; }
   </style>
 </head>
@@ -100,8 +116,9 @@
           <h2>🏆 Bestenliste</h2>
           <span id="season-label" class="badge"></span>
         </div>
-        <p class="note">🗑️ Entfernen: Eintrag und Name werden gelöscht (spielt die Person weiter, taucht sie wieder auf).<br>
-          ⛔ Sperren: Eintrag weg und die Person kann nie wieder in die Bestenliste.</p>
+        <p class="note">Bei jedem Spieler stehen zwei Knöpfe:<br>
+          <b>Entfernen</b> löscht Eintrag und Name (spielt die Person weiter, taucht sie wieder auf).<br>
+          <b>Sperren</b> löscht den Eintrag und die Person kann nie wieder in die Bestenliste.</p>
         <ul id="player-list" class="admin-list"></ul>
         <button id="reset-board" class="btn btn-danger btn-block"><span>🔄 Bestenliste zurücksetzen</span></button>
       </section>
@@ -115,15 +132,15 @@
     <div style="text-align:center"><a class="back-link" href="./">🌋 Zum Spiel</a> · <a class="back-link" href="../admin.html">🔧 Schul-Admin</a></div>
   </main>
 
-  <dialog id="confirm-dialog" class="dialog">
-    <form method="dialog">
+  <div id="confirm-box" class="cbox" hidden role="dialog" aria-modal="true">
+    <div class="cbox-card">
       <p id="confirm-text"></p>
-      <div class="dialog-actions">
-        <button value="cancel" class="btn btn-soft">Abbrechen</button>
-        <button value="ok" class="btn btn-danger" id="confirm-ok">Ja, sicher</button>
+      <div class="cbox-actions">
+        <button type="button" class="btn btn-soft" id="confirm-cancel">Abbrechen</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Ja, sicher</button>
       </div>
-    </form>
-  </dialog>
+    </div>
+  </div>
 
   <script type="module" src="admin.js"></script>
 </body>

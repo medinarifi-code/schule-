@@ -22,19 +22,39 @@ const nameKey = (name) => String(name).toLowerCase().replace(/ /g, ""); // wie i
 let unsubs = [];
 let season = 0;
 let players = [];
+let bannedIds = new Set();
+let freeze = 0;            // > 0: Bestätigungsfenster offen oder Aktion läuft -> Liste nicht umbauen
+let pendingRender = false;
 
 // ---------- Helfer ----------
+// Eigenes Bestätigungsfenster (statt <dialog>, das auf manchen Handys nicht zuverlässig geht)
 function confirmBox(text, okLabel = "Ja, sicher") {
-  const dlg = $("confirm-dialog");
+  const box = $("confirm-box"), ok = $("confirm-ok"), cancel = $("confirm-cancel");
   $("confirm-text").textContent = text;
-  $("confirm-ok").textContent = okLabel;
-  if (typeof dlg.showModal !== "function") return Promise.resolve(confirm(text));
-  dlg.returnValue = "";
-  dlg.showModal();
-  return new Promise((resolve) => dlg.addEventListener("close", () => resolve(dlg.returnValue === "ok"), { once: true }));
+  ok.textContent = okLabel;
+  box.hidden = false; freeze++;
+  setTimeout(() => ok.focus(), 50);
+  return new Promise((resolve) => {
+    const done = (v) => {
+      box.hidden = true; ok.onclick = cancel.onclick = box.onclick = document.onkeydown = null;
+      unfreeze(); resolve(v);
+    };
+    ok.onclick = () => done(true);
+    cancel.onclick = () => done(false);
+    box.onclick = (e) => { if (e.target === box) done(false); };
+    document.onkeydown = (e) => { if (e.key === "Escape") done(false); };
+  });
 }
+function unfreeze() { freeze = Math.max(0, freeze - 1); if (!freeze && pendingRender) { pendingRender = false; renderPlayers(); } }
 function setBusy(btn, busy) { btn.disabled = busy; btn.classList.toggle("loading", busy); }
-function fail(err, text) { console.error(err); toast(text, "error"); }
+// Verständliche Fehlermeldung mit Grund
+function reason(err) {
+  const c = String((err && (err.code || err.message)) || err);
+  if (c.includes("permission-denied")) return "Kein Zugriff – sind die neuen Firestore-Regeln veröffentlicht und bist du mit der Admin-E-Mail angemeldet?";
+  if (c.includes("unavailable") || !navigator.onLine) return "Keine Internetverbindung.";
+  return c.slice(0, 120);
+}
+function fail(err, text) { console.error(err); toast(`${text} ${reason(err)}`, "error"); }
 function emptyLi(text) { const li = document.createElement("li"); li.className = "empty-li muted"; li.textContent = text; return li; }
 function iconBtn(icon, title, onClick, cls = "") {
   const b = document.createElement("button");
@@ -90,7 +110,10 @@ function start() {
       players = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderPlayers();
     }, denied),
-    onSnapshot(collection(db, "lavaBans"), (snap) => renderBans(snap.docs), denied),
+    onSnapshot(collection(db, "lavaBans"), (snap) => {
+      bannedIds = new Set(snap.docs.map((d) => d.id));
+      renderBans(snap.docs); renderPlayers();
+    }, denied),
   );
 }
 
@@ -159,36 +182,65 @@ function renderCodes(docs) {
 }
 
 // ---------- Bestenliste ----------
+// Zeilen werden pro Spieler wiederverwendet (nicht bei jeder Live-Änderung neu gebaut),
+// damit ein Knopf nicht genau beim Antippen ausgetauscht wird.
+const rowCache = new Map();
+function playerRow(id) {
+  let r = rowCache.get(id);
+  if (r) return r;
+  const li = document.createElement("li"); li.className = "player-li";
+  const text = document.createElement("span"); text.className = "li-text";
+  const rk = document.createElement("span"); rk.className = "rank-no";
+  const dot = document.createElement("span"); dot.className = "dot";
+  const nm = document.createElement("span");
+  const info = document.createElement("small"); info.className = "muted";
+  text.append(rk, dot, nm, info);
+  const acts = document.createElement("span"); acts.className = "player-acts";
+  const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn act-btn rm"; rm.innerHTML = "<span>🗑️ Entfernen</span>";
+  const ban = document.createElement("button"); ban.type = "button"; ban.className = "btn act-btn ban"; ban.innerHTML = "<span>⛔ Sperren</span>";
+  acts.append(rm, ban); li.append(text, acts);
+  r = { li, rk, dot, nm, info, rm, ban, p: null };
+  rm.addEventListener("click", () => removeClicked(r));
+  ban.addEventListener("click", () => banClicked(r));
+  rowCache.set(id, r);
+  return r;
+}
 function renderPlayers() {
-  animateNumber($("stat-players"), players.length);
-  const list = $("player-list"); list.innerHTML = "";
-  if (!players.length) { list.append(emptyLi("Die Bestenliste ist leer.")); return; }
-  players.forEach((p, i) => {
-    const li = document.createElement("li");
-    const text = document.createElement("span"); text.className = "li-text";
-    const rk = document.createElement("span"); rk.className = "rank-no"; rk.textContent = ["🥇", "🥈", "🥉"][i] || i + 1 + ".";
-    const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = skinCss(p.skin);
-    const nm = document.createElement("span"); nm.textContent = " " + (p.name || "???");
-    const info = document.createElement("small"); info.className = "muted";
-    info.textContent = ` · ${p.best | 0} m · ${p.score | 0} Punkte${p.groups && p.groups.length ? " · Gruppen: " + p.groups.join(", ") : ""}`;
-    text.append(rk, dot, nm, info);
-    const acts = document.createElement("span"); acts.className = "row-actions";
-    acts.append(
-      iconBtn("🗑️", "Entfernen", async () => {
-        if (!(await confirmBox(`„${p.name}“ aus der Bestenliste entfernen? Der Name wird wieder frei.`, "Entfernen"))) return;
-        try { await removePlayer(p, true); toast(`„${p.name}“ entfernt.`); } catch (err) { fail(err, "Entfernen fehlgeschlagen."); }
-      }),
-      iconBtn("⛔", "Sperren", async () => {
-        if (!(await confirmBox(`„${p.name}“ sperren? Die Person kann nie wieder in die Bestenliste (bis du sie entsperrst).`, "Sperren"))) return;
-        try {
-          await setDoc(doc(db, "lavaBans", p.id), { name: String(p.name || "").slice(0, 16), at: serverTimestamp() });
-          await removePlayer(p, false); // Name bleibt reserviert -> kann nicht von jemand anderem benutzt werden
-          toast(`„${p.name}“ gesperrt. ⛔`);
-        } catch (err) { fail(err, "Sperren fehlgeschlagen."); }
-      }),
-    );
-    li.append(text, acts); list.append(li);
+  if (freeze) { pendingRender = true; return; }
+  const visible = players.filter((p) => !bannedIds.has(p.id));
+  animateNumber($("stat-players"), visible.length);
+  const list = $("player-list");
+  list.querySelector(".empty-li")?.remove();
+  const keep = new Set(visible.map((p) => p.id));
+  for (const [id, r] of rowCache) if (!keep.has(id)) { r.li.remove(); rowCache.delete(id); }
+  if (!visible.length) { list.append(emptyLi("Die Bestenliste ist leer.")); return; }
+  visible.forEach((p, i) => {
+    const r = playerRow(p.id); r.p = p;
+    r.rk.textContent = ["🥇", "🥈", "🥉"][i] || i + 1 + ".";
+    r.dot.style.background = skinCss(p.skin);
+    r.nm.textContent = " " + (p.name || "???");
+    r.info.textContent = ` · ${p.best | 0} m · ${p.score | 0} Punkte${p.groups && p.groups.length ? " · Gruppen: " + p.groups.join(", ") : ""}`;
+    if (list.children[i] !== r.li) list.insertBefore(r.li, list.children[i] || null);
   });
+}
+async function removeClicked(r) {
+  const p = r.p; if (!p) return;
+  if (!(await confirmBox(`„${p.name}“ aus der Bestenliste entfernen? Der Name wird wieder frei.`, "Entfernen"))) return;
+  freeze++; setBusy(r.rm, true);
+  try { await removePlayer(p, true); toast(`„${p.name}“ entfernt. ✅`); }
+  catch (err) { fail(err, "Entfernen fehlgeschlagen."); }
+  finally { setBusy(r.rm, false); unfreeze(); }
+}
+async function banClicked(r) {
+  const p = r.p; if (!p) return;
+  if (!(await confirmBox(`„${p.name}“ sperren? Die Person kann nie wieder in die Bestenliste (bis du sie entsperrst).`, "Sperren"))) return;
+  freeze++; setBusy(r.ban, true);
+  try {
+    await setDoc(doc(db, "lavaBans", p.id), { name: String(p.name || "").slice(0, 16), at: serverTimestamp() });
+    await removePlayer(p, false); // Name bleibt reserviert -> kann nicht von jemand anderem benutzt werden
+    toast(`„${p.name}“ gesperrt. ⛔✅`);
+  } catch (err) { fail(err, "Sperren fehlgeschlagen."); }
+  finally { setBusy(r.ban, false); unfreeze(); }
 }
 
 async function removePlayer(p, freeName) {
