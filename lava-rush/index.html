@@ -646,7 +646,7 @@ function updatePlayer(dt) {
     if (p.coyote > 0) { doJump(JUMP_V, false); p.buffer = 0; p.coyote = 0; }
     else if (!p.usedDouble) { doJump(DJUMP_V, true); p.buffer = 0; }
   }
-  if (!held && p.vy < -250 && !p.jumpCut && p.rocket <= 0) { p.vy *= 0.45; p.jumpCut = true; } // kurzer Sprung
+  // Kein halber Sprung mehr bei kurzem Tippen: jeder Sprung ist ein voller Sprung (wichtig fürs Handy)
 
   // Schwerkraft (am Scheitelpunkt etwas schwebiger)
   if (p.rocket > 0) {
@@ -667,7 +667,7 @@ function updatePlayer(dt) {
   if (p.vy >= 0) {
     for (const pl of g.plats) {
       if (pl.falling || pl.gone) continue;
-      if (p.x + PW - 4 > pl.x && p.x + 4 < pl.x + pl.w && prevBottom <= pl.y + 2 && p.y + PH >= pl.y) {
+      if (p.x + PW > pl.x - 3 && p.x < pl.x + pl.w + 3 && prevBottom <= pl.y + 4 && p.y + PH >= pl.y) {
         const vy = p.vy;
         p.y = pl.y - PH; p.vy = 0; p.onGround = true; p.ground = pl; p.usedDouble = false; p.jumpCut = false;
         if (!wasGround) onLand(pl, vy);
@@ -1214,7 +1214,6 @@ function drawHUD(dt) {
     } else {
       outlined('◀ ▶  links tippen = laufen', W / 2, H - 200, '#fff', 16, 'center', 800);
       outlined('rechts tippen = springen · 2× = Doppelsprung', W / 2, H - 178, '#fff', 13, 'center', 700);
-      outlined('lange halten = höher springen', W / 2, H - 160, 'rgba(255,255,255,0.8)', 12, 'center', 700);
     }
     ctx.globalAlpha = 1;
   }
