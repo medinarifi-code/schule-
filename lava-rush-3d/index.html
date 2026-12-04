@@ -232,6 +232,7 @@
   <button class="btn big" id="playBtn">▶ SPIELEN</button>
   <button class="btn sec" id="boardBtn">🏆 Bestenliste</button>
   <button class="btn sec" id="shopBtn">🛒 Skins</button>
+  <button class="btn sec" id="codeBtn">🎁 Code einlösen</button>
   <button class="btn sec" id="setBtn">⚙️ Einstellungen</button>
   <div class="sub" style="font-size:13px;opacity:.6">Ton an für das volle Erlebnis 🔊</div>
 </div>
@@ -262,6 +263,14 @@
   <div id="nameErr" class="errTxt"></div>
   <button class="btn big" id="nameOk">✔ Fertig</button>
   <button class="btn sec" id="nameBack">Zurück</button>
+</div>
+<div id="codeScr" class="screen hidden">
+  <h2>🎁 CODE EINLÖSEN</h2>
+  <div class="sub">Hast du einen Geschenk-Code bekommen? Gib ihn hier ein!</div>
+  <input id="codeIn" class="inp" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. SOMMER24" style="text-transform:uppercase;letter-spacing:2px">
+  <div id="codeMsg" class="errTxt"></div>
+  <button class="btn big" id="codeOk">Einlösen</button>
+  <button class="btn sec" id="codeBack">Zurück</button>
 </div>
 <div id="confetti"></div>
 <div id="settings" class="screen hidden">
@@ -1865,7 +1874,7 @@ function frame(now) {
   if (state === 'play') A.updateMusic(g.danger);
   adaptQuality(dt);
   // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
-  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings') && (++slowFrame % 6)) return;
+  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr') && (++slowFrame % 6)) return;
   render(dt);
 }
 let slowFrame = 0;
@@ -1895,6 +1904,9 @@ function gameOver() {
   const rec = g.heightM > save.best && g.heightM > 0;
   save.best = Math.max(save.best, g.heightM);
   save.bestScore = Math.max(save.bestScore, g.score);
+  // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
+  save.lastRun = g.heightM; save.lastScore = g.score;
+  save.seasonBest = Math.max(save.seasonBest | 0, g.heightM); save.seasonScore = Math.max(save.seasonScore | 0, g.score);
   save.coins += g.coinsRun; save.games++; save.tut = true; storeSave();
   $('overTitle').textContent = g.deathBy === 'hit' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
   $('recBadge').classList.toggle('hidden', !rec);
@@ -2153,6 +2165,7 @@ function loadOnline() { return onlineP || (onlineP = import('./online.js').catch
 const escapeText = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
 function errMsg(e) {
   const c = String((e && (e.code || e.message)) || e);
+  if (c === 'banned') return 'Du wurdest von der Bestenliste ausgeschlossen. ⛔<br>Spielen kannst du trotzdem!';
   if (c.includes('permission-denied') || c.includes('PERMISSION')) return 'Die Bestenliste ist noch nicht eingerichtet:<br>Die Firestore-Regeln fehlen noch. 🔧';
   if (!navigator.onLine || /unavailable|Failed to fetch|timeout|dynamically imported|network/i.test(c)) return 'Keine Internetverbindung 😕<br>Die Bestenliste braucht Internet – spielen geht trotzdem!';
   if (c.includes('admin-restricted') || c.includes('operation-not-allowed')) return 'Anmeldung ist im Firebase-Projekt ausgeschaltet (anonyme Anmeldung). 🔧';
@@ -2172,7 +2185,13 @@ function cleanName(raw, max = 16) {
 async function submitScore() {
   if (!save.name) return null;
   const O = await loadOnline();
-  return O.submit({ name: save.name, best: save.best, score: save.bestScore, skin: save.skinId, groups: save.groups.map(x => x.code) });
+  const s = await O.season();
+  if (save.season !== s) {
+    if (save.season === undefined && s === 0) { save.seasonBest = save.best; save.seasonScore = save.bestScore; } // alter Spielstand
+    else { save.seasonBest = save.lastRun | 0; save.seasonScore = save.lastScore | 0; } // neue Saison: nur der letzte Lauf zählt
+    save.season = s; storeSave();
+  }
+  return O.submit({ name: save.name, best: save.seasonBest | 0, score: save.seasonScore | 0, skin: save.skinId, groups: save.groups.map(x => x.code), season: s });
 }
 function syncProfile() { if (save.name) submitScore().catch(() => {}); }
 
@@ -2246,10 +2265,10 @@ async function loadTab() {
       if (!rows.length) { body.innerHTML = '<div class="lbMsg">Noch niemand eingetragen – sei die oder der Erste! 🔥</div>'; return; }
       rows.forEach((r, i) => body.append(rowEl(i + 1, r, r.id === O.uid())));
       if (!rows.some(r => r.id === O.uid())) {
-        const rk = await O.worldRank(save.best);
+        const rk = await O.worldRank(save.seasonBest | 0);
         if (my !== loadId) return;
         body.insertAdjacentHTML('beforeend', '<div class="gap">• • •</div>');
-        body.append(rowEl(rk, { name: save.name, best: save.best, skin: save.skinId }, true));
+        body.append(rowEl(rk, { name: save.name, best: save.seasonBest | 0, skin: save.skinId }, true));
       }
     } else {
       const grp = save.groups.find(x => x.code === boardTab);
@@ -2343,7 +2362,7 @@ function showRank() {
     try {
       const O = await loadOnline();
       await submitScore();
-      const wr = await O.worldRank(save.best);
+      const wr = await O.worldRank(save.seasonBest | 0);
       let html = `🌍 Platz <b>${wr}</b> weltweit`;
       for (const grp of save.groups.slice(0, 3)) {
         const rows = await O.groupMembers(grp.code);
@@ -2357,10 +2376,43 @@ function showRank() {
         rb.innerHTML = `<small>${escapeText(TAKEN_MSG(save.name))}</small><br>`;
         const b = document.createElement('button'); b.className = 'btn small'; b.textContent = '✏️ Neuer Name';
         b.onclick = () => openName(() => { show('over'); showRank(); }, 'over'); rb.append(b);
-      } else rb.innerHTML = '<small>Bestenliste gerade nicht erreichbar</small>';
+      } else rb.innerHTML = e && e.code === 'banned' ? '<small>Du bist von der Bestenliste ausgeschlossen.</small>' : '<small>Bestenliste gerade nicht erreichbar</small>';
     }
   })();
 }
+// ---------- GESCHENK-CODES ----------
+const CODE_ERR = {
+  'code-unknown': 'Diesen Code gibt es nicht. Tippfehler? 🤔',
+  'code-inactive': 'Dieser Code ist gerade nicht aktiv.',
+  'code-used-up': 'Dieser Code ist leider schon aufgebraucht. 😕',
+  'code-redeemed': 'Den hast du schon eingelöst! 😉',
+};
+let codeBusy = false;
+$('codeBtn').onclick = () => { A.init(); A.play('click'); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeMsg').style.color = ''; show('codeScr'); };
+$('codeBack').onclick = () => { A.play('click'); $('codeIn').blur(); refreshMenu(); show('menu'); };
+$('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeOk').click(); });
+$('codeOk').onclick = async () => {
+  if (codeBusy) return;
+  const raw = $('codeIn').value.trim(), msg = $('codeMsg'), btn = $('codeOk');
+  msg.style.color = '';
+  if (raw.replace(/[^a-z0-9]/gi, '').length < 4) { msg.textContent = 'Bitte gib den Code ein.'; A.play('hurt'); return; }
+  codeBusy = true; btn.disabled = true; btn.textContent = '⏳ Prüfe…'; msg.textContent = '';
+  try {
+    const O = await loadOnline();
+    const r = await O.redeemCode(raw);
+    save.coins += r.coins;
+    const sk = r.skin && SKINS.find(x => x.id === r.skin);
+    if (sk && !save.ownedIds.includes(sk.id)) save.ownedIds.push(sk.id);
+    storeSave(); refreshMenu();
+    msg.style.color = '#7dff8a';
+    msg.textContent = '🎉 ' + [r.coins ? `+${r.coins} Münzen` : '', sk ? `Skin „${sk.name}“` : ''].filter(Boolean).join(' und ') + ' bekommen!';
+    $('codeIn').value = ''; A.play('buy'); setTimeout(() => A.play('milestone'), 250); vib([30, 40, 60]); confettiCss(60);
+  } catch (e) {
+    msg.innerHTML = CODE_ERR[e && e.code] ? escapeText(CODE_ERR[e.code]) : errMsg(e);
+    A.play('hurt'); vib(60);
+  } finally { codeBusy = false; btn.disabled = false; btn.textContent = 'Einlösen'; }
+};
+
 let settingsFrom = 'menu';
 function buildSettings() {
   const list = $('setList'); list.innerHTML = '';

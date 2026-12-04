@@ -15,6 +15,7 @@ import {
 
 const PLAYERS = "lavaPlayers"; // ein Dokument pro Spieler (Dokument-ID = anonyme Nutzer-ID)
 const GROUPS = "lavaGroups";   // Freundes-Gruppen (Dokument-ID = 6-stelliger Code)
+const CODES = "lavaCodes";     // Geschenk-Codes vom Admin
 const NAMES = "lavaNames";     // reservierte Namen (Dokument-ID = Name klein, ohne Leerzeichen) -> jeder Name nur einmal
 
 let uidPromise = null;
@@ -39,6 +40,41 @@ function ready() {
 }
 
 export const uid = () => myUid;
+const fail = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
+
+// Aktuelle Saison der Bestenliste (der Admin erhöht sie beim Zurücksetzen)
+export async function season() {
+  await ready();
+  const snap = await withTimeout(getDoc(doc(db, "lavaConfig", "main")));
+  return snap.exists() ? (snap.data().season | 0) : 0;
+}
+
+// Wurde ich vom Admin gesperrt?
+export async function isBanned() {
+  const id = await ready();
+  const snap = await withTimeout(getDoc(doc(db, "lavaBans", id)));
+  return snap.exists();
+}
+
+// Geschenk-Code einlösen. Liefert { coins, skin } oder wirft einen Fehler mit code:
+// code-unknown, code-inactive, code-used-up, code-redeemed
+export async function redeemCode(raw) {
+  const id = await ready();
+  const code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length < 4 || code.length > 16) throw fail("code-unknown");
+  const ref = doc(db, CODES, code), mine = doc(db, CODES, code, "redeemed", id);
+  return withTimeout(runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw fail("code-unknown");
+    const c = snap.data();
+    if ((await tx.get(mine)).exists()) throw fail("code-redeemed");
+    if (!c.active) throw fail("code-inactive");
+    if (c.maxUses > 0 && c.uses >= c.maxUses) throw fail("code-used-up");
+    tx.update(ref, { uses: c.uses + 1 });
+    tx.set(mine, { at: serverTimestamp() });
+    return { code, coins: c.coins | 0, skin: c.skin || "" };
+  }));
+}
 
 // „Lava Lena“, „lavalena“ und „LAVA LENA“ sind derselbe Name (gleiche Regel wie in firestore.rules)
 export const nameKey = (name) => String(name).toLowerCase().replace(/ /g, "");
@@ -52,7 +88,7 @@ export async function claimName(name, oldName) {
   await withTimeout(runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     if (snap.exists()) {
-      if (snap.data().owner !== id) { const e = new Error("Name schon vergeben"); e.code = "name-taken"; throw e; }
+      if (snap.data().owner !== id) throw fail("name-taken", "Name schon vergeben");
       return; // gehört schon mir
     }
     tx.set(ref, { owner: id, name: String(name).slice(0, 16), createdAt: serverTimestamp() });
@@ -67,18 +103,21 @@ export async function claimName(name, oldName) {
 }
 
 // Eigenen Eintrag speichern. Der Rekord wird nie kleiner.
-export async function submit({ name, best, score, skin, groups }) {
+export async function submit({ name, best, score, skin, groups, season = 0 }) {
   const id = await ready();
+  if (await isBanned()) throw fail("banned");
   await claimName(name); // ohne eigenen Namen kein Eintrag (Fehler "name-taken", wenn ihn jemand anderes hat)
   const ref = doc(db, PLAYERS, id);
   const old = await withTimeout(getDoc(ref));
-  const o = old.exists() ? old.data() : {};
+  // nur Werte aus derselben Saison zählen (nach dem Zurücksetzen fängt jeder bei 0 an)
+  const o = old.exists() && (old.data().season | 0) === season ? old.data() : {};
   const data = {
     name: String(name).slice(0, 16),
     best: Math.min(5000, Math.max(best | 0, o.best | 0)),
     score: Math.min(10000000, Math.max(score | 0, o.score | 0)),
     skin: String(skin).slice(0, 16),
     groups: groups.slice(0, 5),
+    season,
     updatedAt: serverTimestamp(),
   };
   await withTimeout(setDoc(ref, data));
