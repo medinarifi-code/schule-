@@ -24,7 +24,7 @@ Kostenlos: Die Seite läuft auf **GitHub Pages**, die Daten liegen in **Google F
 1. Links **Build → Authentication** → **Jetzt starten**.
 2. Unter **Anmeldemethode** zwei Anbieter aktivieren:
    - **Anonym** (damit Schüler ohne Anmeldung abstimmen können – sie merken davon nichts)
-   - **E-Mail-Adresse/Passwort** (für dich als Admin)
+   - **E-Mail-Adresse/Passwort** (für dich als Admin und für die Lava-Rush-Accounts mit Benutzername + Passwort)
 3. Reiter **Nutzer** → **Nutzer hinzufügen** → deine E-Mail + ein sicheres Passwort. Das ist dein Admin-Login.
 
 ### 4. Web-App registrieren & Konfiguration einfügen
