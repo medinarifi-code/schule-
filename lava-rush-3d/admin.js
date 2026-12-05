@@ -14,6 +14,9 @@ const SKINS = [
   ["kiesel", "Kiesel", "#9a96a8"], ["moos", "Moos", "#6fcf6a"], ["bonbon", "Bonbon", "#ff8fd0"], ["kristall", "Kristall", "#9ee8ff"],
   ["obsidian", "Obsidian", "#2a1f3a"], ["ritter", "Ritter", "#c9cfd8"], ["magma", "Magma", "#ff6a10"], ["zauberer", "Zauberer", "#6a4aff"],
   ["ninja", "Ninja", "#2a2a35"], ["gold", "Goldstein", "#ffd23f"], ["galaxie", "Galaxie", "#3a2a8a"], ["regenbogen", "Regenbogen", "#ff8fd0"],
+  ["sand", "Sandstein", "#e2c48a"], ["wolke", "Wolke", "#f4f6ff"], ["eiszapfen", "Eiszapfen", "#d8f6ff"], ["pirat", "Pirat", "#b07a4a"],
+  ["gift", "Giftschleim", "#5ad02a"], ["roboter", "Roboter", "#9aa2b4"], ["phoenix", "Phönix", "#ff6a1f"],
+  ["drache", "Drache (mythisch)", "#c0202a"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
 ];
 const skinName = (id) => (SKINS.find((s) => s[0] === id) || [id, id])[1];
 const skinCss = (id) => (SKINS.find((s) => s[0] === id) || [0, 0, "#999"])[2];
