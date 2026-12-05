@@ -149,7 +149,8 @@
   #mRank { color: #7fe7ff; }
   .tip { width: min(440px, 100%); font-size: 13px; font-weight: 700; opacity: .85; padding: 8px 14px; border-radius: 14px; background: rgba(255,210,122,.1);
     border: 1px dashed rgba(255,210,122,.35); cursor: pointer; text-align: left; }
-  #menu .btn.big { min-width: min(320px, 86vw); }
+  #menu .btn.big, #menu #playBtn { min-width: min(320px, 86vw); }
+  #menu #playBtn { margin-top: -4px; }
   /* ---- Level wählen & Extras ---- */
   .lvGrid { width: min(440px, 100%); display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .lv { border: 2px solid rgba(255,255,255,.14); background: rgba(0,0,0,.45); color: #fff; border-radius: 16px; padding: 7px 2px 6px;
@@ -194,6 +195,8 @@
     #menu .title { font-size: 42px; }
     #menu .title span { font-size: 26px; }
     .charSpace { min-height: 10vh; }
+    #menu .btn.big { padding: 12px 24px; font-size: 24px; }
+    #menu #playBtn { padding: 9px 20px; font-size: 17px; }
     .tile { padding: 5px 4px; }
     .tile b { font-size: 18px; }
     .tile small { font-size: 11px; white-space: nowrap; }
@@ -357,9 +360,10 @@
   </div>
   <div class="title">LAVA<br>RUSH <span>3D</span></div>
   <div class="charSpace"></div>
-  <button class="btn big" id="playBtn">▶ SPIELEN</button>
+  <button class="btn big" id="endBtn">🗼 LAVA TOWER</button>
+  <button class="btn" id="playBtn">▶ LEVEL &amp; KAPITEL</button>
   <div class="tiles">
-    <div class="tile"><b id="mBest">0</b><small>🏆 Rekord (m)</small></div>
+    <div class="tile"><b id="mBest">0</b><small>🏆 Tower-Rekord</small></div>
     <div class="tile"><b id="mScore">0</b><small>⭐ Beste Punkte</small></div>
     <div class="tile"><b id="mGames">0</b><small>🎮 Spiele</small></div>
   </div>
@@ -403,6 +407,9 @@
     <section><h3>🗺️ Kapitel</h3>
       <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei. Die Kapitel gehen immer höher: Kapitel 2 startet bei 250 m, Kapitel 3 bei 500 m und Kapitel 4 bei 750 m – bis 1000 m!</p>
     </section>
+    <section><h3>🗼 Lava Tower</h3>
+      <p>Im Lava Tower startest du bei 0 m und kletterst so hoch du kannst – es gibt kein Ziel. Je höher du kommst, desto schneller steigt die Lava und desto schwerer werden Plattformen und Gegner. <b>Nur der Lava Tower zählt für die Bestenliste</b> und deinen Rekord.</p>
+    </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
     </section>
@@ -442,6 +449,7 @@
 </div>
 <div id="board" class="screen hidden">
   <h2>BESTENLISTE</h2>
+  <div class="sub" style="margin-top:-6px;font-size:13px;opacity:.75">🗼 Es zählt nur der Lava Tower</div>
   <div class="tabs" id="bTabs"></div>
   <div class="lb" id="bBody"></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
@@ -516,7 +524,7 @@
     <div>Gegner besiegt</div><div id="oE">0</div>
     <div>Beste Combo</div><div id="oCombo">0</div>
     <div>Punkte</div><div id="oS">0</div>
-    <div>Rekord</div><div id="oB">0 m</div>
+    <div>🗼 Tower-Rekord</div><div id="oB">0 m</div>
   </div>
   <div id="oRank" class="rankBox hidden"></div>
   <button class="btn big hidden" id="nextBtn">▶ NÄCHSTES KAPITEL</button>
@@ -596,6 +604,8 @@ const WORLDS = [
     rock: [0x3a2a4a, 0x5a3a7a], floor: [0x30223e, 0x4a3266], fire: [0xc0ff9a, 0x8aff3a], bat: [0x4a1a6a, 0x2a0a40, 0x7dff3a] },
 ];
 if (!save.ch || typeof save.ch !== 'object') save.ch = {};
+// Neu: Rekord und Bestenliste zählen nur noch im Endlos-Modus -> alte Rekorde (aus Level-Runden) einmal zurücksetzen
+if (!save.endlessV) Object.assign(save, { endlessV: 1, best: 0, bestScore: 0, seasonBest: 0, seasonScore: 0, lastRun: 0, lastScore: 0 });
 for (let w = 2; w <= WORLDS.length; w++) if (!save.ch[w]) save.ch[w] = { unlocked: 1, stars: {} };
 const prog = w => w === 1 ? save.lvl : save.ch[w];
 const chBase = w => (w - 1) * LEVELS[LEVELS.length - 1].goal;   // Kapitel schließen aneinander an: 0 / 250 / 500 / 750 m
@@ -1324,14 +1334,18 @@ function clearWorld() {
   for (const d of [...fxEl.children]) { if (d.classList.contains('ftxt')) { if (d.style.display !== 'none') { d.style.display = 'none'; textPool.push(d); } } else d.remove(); }
 }
 
+let mode = 'level'; // 'level' = Level & Kapitel, 'endless' = Endlos (zählt für die Bestenliste)
+const ENDLESS_LAVA = h => Math.min(2.0, 0.72 + h * 0.002); // Endlos: Lava wird mit der Höhe immer schneller
 function newGame() {
   clearWorld();
-  const lv = LEVELS[curLvl - 1], startLives = START_LIVES, wd = WORLDS[curWorld - 1];
-  const base = curLvl > 1 ? lvGoal(curWorld, curLvl - 1) : chBase(curWorld); // dort starten, wo das Level (bzw. Kapitel) davor endet
+  const endless = mode === 'endless', wn = endless ? 1 : curWorld;
+  const lv = LEVELS[curLvl - 1], startLives = START_LIVES, wd = WORLDS[wn - 1];
+  const base = endless ? 0 : curLvl > 1 ? lvGoal(wn, curLvl - 1) : chBase(wn); // dort starten, wo das Level (bzw. Kapitel) davor endet
   const nextMs = (Math.floor(base / MILESTONE) + 1) * MILESTONE;
-  applyWorld(curWorld);
+  applyWorld(wn);
   g = {
-    world: curWorld, level: curLvl, goal: lvGoal(curWorld, curLvl), base, barFrom: base, baseShown: !base, off: lv.off + wd.diff, lavaMul: lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
+    endless, world: wn, level: curLvl, goal: endless ? Infinity : lvGoal(wn, curLvl), base, barFrom: base, baseShown: !base,
+    off: endless ? 0 : lv.off + wd.diff, lavaMul: endless ? ENDLESS_LAVA(0) : lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
     startLives, won: false, winT: 0, lvlResp: 0, cleared: [], // cleared = in dieser Runde geschaffte Level
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
@@ -1781,7 +1795,8 @@ function updatePlayer(dt) {
   }
   // Level-Ziel erreicht?
   if (!g.won && g.heightM >= g.goal) levelClear();
-  if (!g.recordShown && save.best >= 5 && g.heightM > save.best) {
+  if (g.endless) g.lavaMul = ENDLESS_LAVA(g.heightM);
+  if (g.endless && !g.recordShown && save.best >= 5 && g.heightM > save.best) {
     g.recordShown = true; banner('NEUER REKORD!', '#ff4dff', 'Unglaublich!'); confetti(p.x, p.y, p.z, 70); A.play('milestone'); flash('#ff4dff', 0.25);
   }
 
@@ -2138,7 +2153,10 @@ function updateHUD(dt) {
     H.lavaWarn.textContent = !lw ? '' : k === 'ice' ? `❄️ ${W.haz} gefroren` : `${W.hazE} ${W.haz} ${dm} m unter dir`;
   }
   // Level-Fortschritt oben
-  if (chg('lvl', g.heightM)) { H.hLvlBar.style.width = Math.min(100, (g.heightM - g.barFrom) / (g.goal - g.barFrom) * 100).toFixed(1) + '%'; }
+  if (chg('lvl', g.heightM)) { // Level: Weg zum Ziel · Endlos: Weg zum eigenen Rekord
+    const to = g.endless ? Math.max(50, save.best) : g.goal;
+    H.hLvlBar.style.width = Math.min(100, (g.heightM - g.barFrom) / (to - g.barFrom) * 100).toFixed(1) + '%';
+  }
   // Tutorial
   const tut = H.tut;
   const showTut = g.tut && g.heightM - g.base < 8 && state === 'play';
@@ -2305,7 +2323,7 @@ function startGame() {
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
   shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
-  $('hLvlT').textContent = `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
+  $('hLvlT').textContent = g.endless ? `🗼 Lava Tower · 🏆 Rekord ${save.best} m` : `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   // Kamera-Hinweis nur kurz am Anfang zeigen
   const ch = $('camHint'); clearTimeout(camHintT); ch.classList.add('show');
   camHintT = setTimeout(() => ch.classList.remove('show'), 4500);
@@ -2317,31 +2335,34 @@ function toMenu() { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); 
 
 function gameOver(won = false) {
   state = 'over'; clearTimeout(camHintT); $('camHint').classList.remove('show'); setPlayUI(false); $('hud').classList.add('hidden'); $('lavaWarn').textContent = '';
-  const rec = g.heightM > save.best && g.heightM > 0;
-  save.best = Math.max(save.best, g.heightM);
-  save.bestScore = Math.max(save.bestScore, g.score);
-  // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
-  save.lastRun = g.heightM; save.lastScore = g.score; save.lastRunT = Date.now(); save.kickHold = false;
-  save.seasonBest = Math.max(save.seasonBest | 0, g.heightM); save.seasonScore = Math.max(save.seasonScore | 0, g.score);
+  const rec = g.endless && g.heightM > save.best && g.heightM > 0;
+  if (g.endless) { // nur der Endlos-Modus zählt für Rekord und Bestenliste
+    save.best = Math.max(save.best, g.heightM);
+    save.bestScore = Math.max(save.bestScore, g.score);
+    // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
+    save.lastRun = g.heightM; save.lastScore = g.score; save.lastRunT = Date.now(); save.kickHold = false;
+    save.seasonBest = Math.max(save.seasonBest | 0, g.heightM); save.seasonScore = Math.max(save.seasonScore | 0, g.score);
+  }
   save.coins += g.coinsRun; save.games++; save.tut = true;
   storeSave();
   // Level-Ergebnis: alle in dieser Runde geschafften Level mit Sternen
   const cl = g.cleared, rw = cl.reduce((a, c) => a + c.reward, 0);
   let lvHtml = cl.length ? `<b>${cl.length === 1 ? 'Level ' + cl[0].level : cl.length + ' Level'} geschafft!</b>` + (rw ? ` · Belohnung +${rw} 🪙` : '') + '<br>' : '';
   const nw = WORLDS[g.world];
-  lvHtml += won ? (nw ? `${W.e} Kapitel ${g.world} geschafft! ${nw.e} <b>Kapitel ${g.world + 1}: ${nw.n}</b> ist jetzt frei!` : 'Alle 4 Kapitel geschafft – du bist eine Legende! 👑')
+  if (g.endless) lvHtml = `🗼 <b>Lava Tower</b> · ${rec ? 'Neuer Rekord! 🎉' : `Dein Rekord: ${save.best} m`}`;
+  else lvHtml += won ? (nw ? `${W.e} Kapitel ${g.world} geschafft! ${nw.e} <b>Kapitel ${g.world + 1}: ${nw.n}</b> ist jetzt frei!` : 'Alle 4 Kapitel geschafft – du bist eine Legende! 👑')
     : `${W.e} Kapitel ${g.world} · Level ${g.level} · Ziel ${g.goal} m · noch ${Math.max(0, g.goal - g.heightM)} m`;
   $('oLvl').innerHTML = lvHtml;
   const os = $('oStars'); os.classList.toggle('hidden', !cl.length); os.classList.toggle('many', cl.length > 1);
   let d = 0;
   os.innerHTML = cl.map(c => `<span class="sg">${cl.length > 1 ? '<small>L' + c.level + '</small>' : ''}` +
     [1, 2, 3].map(i => `<span class="${i <= c.stars ? '' : 'no'}" style="animation-delay:${0.2 + (d++) * 0.12}s">★</span>`).join('') + '</span>').join('');
-  curLvl = won ? LEVELS.length : g.level; // „Nochmal“ startet beim Level, in dem man gestorben ist
+  if (!g.endless) curLvl = won ? LEVELS.length : g.level; // „Nochmal“ startet beim Level, in dem man gestorben ist
   const nextCh = won && !!nw;
   $('nextBtn').classList.toggle('hidden', !nextCh);
   if (nextCh) $('nextBtn').textContent = `▶ KAPITEL ${g.world + 1}: ${nw.n.toUpperCase()}`;
   $('againBtn').classList.toggle('sec', nextCh);
-  $('againBtn').textContent = won ? '↻ LEVEL 10 NOCHMAL' : `↻ LEVEL ${curLvl} NOCHMAL`;
+  $('againBtn').textContent = g.endless ? '↻ NOCHMAL' : won ? '↻ LEVEL 10 NOCHMAL' : `↻ LEVEL ${curLvl} NOCHMAL`;
   $('overTitle').textContent = won ? (nw ? `KAPITEL ${g.world} ✔` : 'ALLE KAPITEL!') : g.deathBy === 'hit' ? 'K.O.!' : W.titles[Math.random() * W.titles.length | 0];
   $('recBadge').classList.toggle('hidden', !rec);
   $('oB').textContent = save.best + ' m';
@@ -2355,7 +2376,7 @@ function gameOver(won = false) {
     if (k < 1 && state === 'over') { if (Math.random() < 0.3) A.play('click'); requestAnimationFrame(count); }
   })();
   if (rec) setTimeout(() => A.play('milestone'), 400);
-  showRank();
+  if (g.endless) showRank(); else $('oRank').classList.add('hidden');
 }
 // ---------- START-SEITE ----------
 const TIPS = [
@@ -2453,7 +2474,7 @@ function unlockSkins() {
 
 // ---------- LEVEL WÄHLEN ----------
 function openLevels() {
-  A.init(); A.play('click');
+  A.init(); A.play('click'); mode = 'level';
   if (!worldOpen(curWorld)) curWorld = currentWorld();
   if (state !== 'menu') { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; }
   else if (g.world !== curWorld) newGame(); // Hintergrund zeigt die gewählte Welt
@@ -3027,6 +3048,7 @@ function buildSettings() {
 }
 
 $('playBtn').onclick = openLevels;
+$('endBtn').onclick = () => { mode = 'endless'; startGame(); };
 $('againBtn').onclick = () => startGame();
 $('nextBtn').onclick = () => { curWorld = Math.min(WORLDS.length, curWorld + 1); curLvl = 1; openLevels(); };
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
@@ -3168,7 +3190,7 @@ $('acctLogout').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.4'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.6'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
