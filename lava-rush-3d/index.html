@@ -149,8 +149,23 @@
   #mRank { color: #7fe7ff; }
   .tip { width: min(440px, 100%); font-size: 13px; font-weight: 700; opacity: .85; padding: 8px 14px; border-radius: 14px; background: rgba(255,210,122,.1);
     border: 1px dashed rgba(255,210,122,.35); cursor: pointer; text-align: left; }
-  #menu .btn.big, #menu #playBtn { min-width: min(320px, 86vw); }
-  #menu #playBtn { margin-top: -4px; }
+  #menu .btn.big { min-width: min(320px, 86vw); }
+  .mrow { display: flex; gap: 10px; width: min(320px, 86vw); margin-top: -4px; }
+  .mrow .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  .mpCode { font: 900 44px system-ui, sans-serif; letter-spacing: 8px; color: #ffd23f; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
+  .mpList { width: min(340px, 88vw); display: flex; flex-direction: column; gap: 6px; }
+  .mpList div, .mpRes div { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.4); font-weight: 800; }
+  .mpList .me, .mpRes .me { outline: 2px solid #ffb347; }
+  .mpList i, .mpRes i { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+  .mpList span, .mpRes span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mpRes { width: min(340px, 88vw); display: flex; flex-direction: column; gap: 5px; }
+  .mpRes div.out { opacity: .55; }
+  #mpHud { position: absolute; left: 10px; top: calc(env(safe-area-inset-top) + 112px); display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 800; }
+  #mpHud div { background: rgba(0,0,0,.45); padding: 3px 9px; border-radius: 9px; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+  #mpHud div.me { background: rgba(255,140,40,.55); }
+  #mpHud div.out { opacity: .5; }
+  #gLabels { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  #gLabels div { position: absolute; transform: translate(-50%, -100%); font: 800 12px system-ui, sans-serif; background: rgba(0,0,0,.5); padding: 2px 7px; border-radius: 8px; white-space: nowrap; }
   /* ---- Level wählen & Extras ---- */
   .lvGrid { width: min(440px, 100%); display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .lv { border: 2px solid rgba(255,255,255,.14); background: rgba(0,0,0,.45); color: #fff; border-radius: 16px; padding: 7px 2px 6px;
@@ -196,7 +211,7 @@
     #menu .title span { font-size: 26px; }
     .charSpace { min-height: 10vh; }
     #menu .btn.big { padding: 12px 24px; font-size: 24px; }
-    #menu #playBtn { padding: 9px 20px; font-size: 17px; }
+    .mrow .btn { padding-top: 9px; padding-bottom: 9px; font-size: 17px; }
     .tile { padding: 5px 4px; }
     .tile b { font-size: 18px; }
     .tile small { font-size: 11px; white-space: nowrap; }
@@ -333,7 +348,9 @@
   <div id="hLvl" class="out"><span id="hLvlT"></span><div class="lb2"><i id="hLvlBar"></i></div></div>
   <div id="pows"></div>
   <div id="combo" class="out"></div>
+  <div id="mpHud" class="hidden"></div>
 </div>
+<div id="gLabels"></div>
 <nav id="tabbar" class="hidden" aria-label="Menü">
   <button data-tab="menu" id="tabMenu"><i>🏠</i>Start</button>
   <button data-tab="board" id="tabBoard"><i>🏆</i>Bestenliste</button>
@@ -361,7 +378,7 @@
   <div class="title">LAVA<br>RUSH <span>3D</span></div>
   <div class="charSpace"></div>
   <button class="btn big" id="endBtn">🗼 LAVA TOWER</button>
-  <button class="btn" id="playBtn">▶ LEVEL &amp; KAPITEL</button>
+  <div class="mrow"><button class="btn" id="playBtn">▶ LEVEL</button><button class="btn" id="mpBtn">👥 ONLINE</button></div>
   <div class="tiles">
     <div class="tile"><b id="mBest">0</b><small>🏆 Tower-Rekord</small></div>
     <div class="tile"><b id="mScore">0</b><small>⭐ Beste Punkte</small></div>
@@ -409,6 +426,9 @@
     </section>
     <section><h3>🗼 Lava Tower</h3>
       <p>Im Lava Tower startest du bei 0 m und kletterst so hoch du kannst – es gibt kein Ziel. Je höher du kommst, desto schneller steigt die Lava und desto schwerer werden Plattformen und Gegner. <b>Nur der Lava Tower zählt für die Bestenliste</b> und deinen Rekord.</p>
+    </section>
+    <section><h3>👥 Online</h3>
+      <p>Tippe auf „Online“ und erstelle einen Raum. Schick deinen Freunden den Code – sie treten damit bei. Wer den Raum erstellt hat (👑), startet die Runde: Bei allen läuft gleichzeitig 3‑2‑1‑LOS! Alle klettern denselben Turm, die anderen siehst du als Figuren mit Namen. Wer am höchsten kommt, gewinnt und bekommt 100 🪙. Online-Runden zählen nicht für die Bestenliste.</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
@@ -484,6 +504,26 @@
   </div>
   <button class="btn sec" id="acctBack">Zurück</button>
 </div>
+<div id="mpScr" class="screen hidden">
+  <h2>👥 ONLINE</h2>
+  <div id="mpStart" class="acctBox">
+    <div class="sub">Spiel mit deinen Freunden gleichzeitig – alle klettern denselben Turm. Wer am höchsten kommt, gewinnt!</div>
+    <button class="btn big" id="mpCreate">＋ Raum erstellen</button>
+    <div class="sub" style="font-size:14px;opacity:.7">– oder mit Code beitreten –</div>
+    <input id="mpCode" class="inp" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="z. B. K7M2QX" style="text-transform:uppercase;letter-spacing:3px">
+    <button class="btn" id="mpJoin">Beitreten</button>
+  </div>
+  <div id="mpLobby" class="acctBox hidden">
+    <div class="sub" style="margin-bottom:-8px">Raum-Code</div>
+    <div id="mpCodeBig" class="mpCode">------</div>
+    <button class="btn sec small" id="mpShare">📤 Code an Freunde schicken</button>
+    <div id="mpList" class="mpList"></div>
+    <button class="btn big" id="mpGo">▶ START</button>
+    <div id="mpWait" class="sub hidden">⏳ Warte, bis der Host startet …</div>
+  </div>
+  <div id="mpErr" class="errTxt"></div>
+  <button class="btn sec" id="mpBack">Zurück</button>
+</div>
 <div id="codeScr" class="screen hidden">
   <h2>🎁 CODE EINLÖSEN</h2>
   <div class="sub">Hast du einen Geschenk-Code bekommen? Gib ihn hier ein!</div>
@@ -524,9 +564,10 @@
     <div>Gegner besiegt</div><div id="oE">0</div>
     <div>Beste Combo</div><div id="oCombo">0</div>
     <div>Punkte</div><div id="oS">0</div>
-    <div>🗼 Tower-Rekord</div><div id="oB">0 m</div>
+    <div id="oBL">🗼 Tower-Rekord</div><div id="oB">0 m</div>
   </div>
   <div id="oRank" class="rankBox hidden"></div>
+  <div id="oMulti" class="mpRes hidden"></div>
   <button class="btn big hidden" id="nextBtn">▶ NÄCHSTES KAPITEL</button>
   <button class="btn big" id="againBtn">↻ NOCHMAL</button>
   <button class="btn sec" id="oBoardBtn">🏆 Bestenliste</button>
@@ -570,7 +611,8 @@ const SAFE_LAVA = 2.5;     // so viel Abstand zur Lava muss ein sicherer Platz h
 
 // ---------- HILFSFUNKTIONEN ----------
 const $ = id => document.getElementById(id);
-const rand = (a, b) => a + Math.random() * (b - a);
+let rnd = Math.random; // Zufallsquelle für den Turmbau (Online: gemeinsamer Startwert)
+const rand = (a, b) => a + rnd() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
@@ -1334,17 +1376,21 @@ function clearWorld() {
   for (const d of [...fxEl.children]) { if (d.classList.contains('ftxt')) { if (d.style.display !== 'none') { d.style.display = 'none'; textPool.push(d); } } else d.remove(); }
 }
 
-let mode = 'level'; // 'level' = Level & Kapitel, 'endless' = Endlos (zählt für die Bestenliste)
+let mode = 'level'; // 'level' = Level & Kapitel, 'endless' = Lava Tower (zählt für die Bestenliste), 'multi' = Online
+let mpSeed = 0;     // Online: gleicher Startwert -> gleicher Turm bei allen
+let multiP = null, MP = null, room = null, myRound = 0, startTimer = 0, rewardRound = 0, mpBusy = false, mpLead = 0;
+const ghosts = new Map(); // Online: andere Spieler als Figuren (uid -> { char, label, x, y, z, f })
 const ENDLESS_LAVA = h => Math.min(2.0, 0.72 + h * 0.002); // Endlos: Lava wird mit der Höhe immer schneller
 function newGame() {
   clearWorld();
-  const endless = mode === 'endless', wn = endless ? 1 : curWorld;
+  const multi = mode === 'multi', endless = mode === 'endless' || multi, wn = endless ? 1 : curWorld;
+  clearGhosts();
   const lv = LEVELS[curLvl - 1], startLives = START_LIVES, wd = WORLDS[wn - 1];
   const base = endless ? 0 : curLvl > 1 ? lvGoal(wn, curLvl - 1) : chBase(wn); // dort starten, wo das Level (bzw. Kapitel) davor endet
   const nextMs = (Math.floor(base / MILESTONE) + 1) * MILESTONE;
   applyWorld(wn);
   g = {
-    endless, world: wn, level: curLvl, goal: endless ? Infinity : lvGoal(wn, curLvl), base, barFrom: base, baseShown: !base,
+    endless, multi, rng: multi ? seededRng(mpSeed) : null, mpT: 0, mpLast: '', world: wn, level: curLvl, goal: endless ? Infinity : lvGoal(wn, curLvl), base, barFrom: base, baseShown: !base,
     off: endless ? 0 : lv.off + wd.diff, lavaMul: endless ? ENDLESS_LAVA(0) : lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
     startLives, won: false, winT: 0, lvlResp: 0, cleared: [], // cleared = in dieser Runde geschaffte Level
     t: 0,
@@ -1408,7 +1454,7 @@ function buildPlatObj(type) { // einmalig pro Pool-Objekt: Meshes anlegen
 function mkPlat(x, top, z, r, type) {
   const pl = (platPool[type] && platPool[type].pop()) || buildPlatObj(type);
   Object.assign(pl, { x, z, x0: x, z0: z, top, r, dx: 0, dz: 0, offY: 0, vOff: 0, heat: 0, spr: 0, trig: false, timer: 0,
-               falling: false, gone: false, vy: 0, topOff: 0, axis: 'x', amp: 0, ph: 0, sp: 0, off: false, pt: Math.random() * 4 });
+               falling: false, gone: false, vy: 0, topOff: 0, axis: 'x', amp: 0, ph: 0, sp: 0, off: false, pt: rnd() * 4 });
   const obj = pl.obj; obj.visible = true; obj.rotation.set(0, 0, 0); obj.position.set(x, top, z); scene.add(obj);
   if (type === 'cloud') {
     pl.mats[0].opacity = 0.92;
@@ -1426,7 +1472,7 @@ function mkPlat(x, top, z, r, type) {
       pl.coil.position.y = 0.12; pl.coil.scale.y = 1; pl.pad.position.y = 0.26;
       pl.topOff = 0.3; pl.top = top + 0.3;
     }
-    if (type === 'move') { pl.axis = Math.random() < 0.5 ? 'x' : 'z'; pl.amp = rand(1.4, 2.4); pl.ph = Math.random() * 6; pl.sp = rand(0.9, 1.5); }
+    if (type === 'move') { pl.axis = rnd() < 0.5 ? 'x' : 'z'; pl.amp = rand(1.4, 2.4); pl.ph = rnd() * 6; pl.sp = rand(0.9, 1.5); }
   }
   snapI(pl, x, top - pl.topOff, z);
   return pl;
@@ -1446,14 +1492,14 @@ function pickType(m) {
   if (g.world === 3 && m > 2) o.push(['ice', 0.45]);      // Eiswelt: viel mehr Eis
   if (g.world === 4 && m > 5) o.push(['phantom', 0.32]);  // Hexenwelt: Plattformen tauchen auf und verschwinden
   let sum = 0; for (const e of o) sum += e[1];
-  let r = Math.random() * sum;
+  let r = rnd() * sum;
   for (const e of o) { r -= e[1]; if (r <= 0) return e[0]; }
   return 'normal';
 }
 function pickPow() {
   const o = [['shield', 0.28], ['rocket', 0.2], ['freeze', 0.2], ['magnet', 0.22], ['heart', g.lives < g.startLives ? 0.22 : 0.06]];
   let sum = 0; for (const e of o) sum += e[1];
-  let r = Math.random() * sum;
+  let r = rnd() * sum;
   for (const e of o) { r -= e[1]; if (r <= 0) return e[0]; }
   return 'shield';
 }
@@ -1462,7 +1508,7 @@ function mkCoin(x, y, z) {
   let mesh = coinPool.pop();
   if (!mesh) mesh = new THREE.Mesh(coinGeo, coinMat);
   mesh.position.set(x, y, z); scene.add(mesh);
-  const c = { mesh, x, y, z, t: Math.random() * 6, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 }; snapI(c, x, y, z);
+  const c = { mesh, x, y, z, t: rnd() * 6, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 }; snapI(c, x, y, z);
   return c;
 }
 function releaseCoin(c) { if (c.mesh) { scene.remove(c.mesh); coinPool.push(c.mesh); c.mesh = null; } c.a = false; }
@@ -1485,7 +1531,7 @@ function mkPow(x, y, z, type) {
     const gl = new THREE.Sprite(M.glow); gl.scale.setScalar(1.6); obj.add(gl);
   }
   obj.position.set(x, y, z); scene.add(obj);
-  const pw = { obj, x, y, z, type, t: Math.random() * 6, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 }; snapI(pw, x, y, z);
+  const pw = { obj, x, y, z, type, t: rnd() * 6, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 }; snapI(pw, x, y, z);
   return pw;
 }
 function releasePow(pw) { if (pw.obj) { scene.remove(pw.obj); (powPool[pw.type] || (powPool[pw.type] = [])).push(pw.obj); pw.obj = null; } pw.a = false; }
@@ -1504,8 +1550,8 @@ function buildBat() {
 function mkBat(cx, cy, cz) {
   const b = batPool.pop() || buildBat();
   b.obj.rotation.set(0, 0, 0); b.obj.position.set(cx, cy, cz); scene.add(b.obj);
-  const e = { type: 'bat', obj: b.obj, wl: b.wl, wr: b.wr, cx, cy, cz, rad: rand(1.6, 2.8), ang: Math.random() * 6, sp: rand(0.8, 1.4) * (g.world === 4 ? 1.4 : 1) * (Math.random() < 0.5 ? -1 : 1),
-    t: Math.random() * 6, x: cx, y: cy, z: cz, a: true, kbx: 0, kbz: 0, kbT: 0, warnObj: null, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 };
+  const e = { type: 'bat', obj: b.obj, wl: b.wl, wr: b.wr, cx, cy, cz, rad: rand(1.6, 2.8), ang: rnd() * 6, sp: rand(0.8, 1.4) * (g.world === 4 ? 1.4 : 1) * (rnd() < 0.5 ? -1 : 1),
+    t: rnd() * 6, x: cx, y: cy, z: cz, a: true, kbx: 0, kbz: 0, kbT: 0, warnObj: null, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 };
   snapI(e, cx, cy, cz);
   return e;
 }
@@ -1564,14 +1610,21 @@ function compact(arr, keep) {
 }
 
 // Erzeugt Plattformen nach oben. Abstände bleiben unter der Sprunghöhe (2,07 m).
+// Online: Während der Turm gebaut wird, kommt der Zufall aus dem gemeinsamen Startwert -> alle bekommen denselben Turm
+function seededRng(s) { s = s | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function gen(topY) {
+  if (!g.rng) return genCore(topY);
+  rnd = g.rng; // eigene Zufallsquelle -> Three.js (das selbst Math.random benutzt) stört den gemeinsamen Turm nicht
+  try { genCore(topY); } finally { rnd = Math.random; }
+}
+function genCore(topY) {
   while (g.nextY < topY) {
     const m = g.nextY + g.off, d = Math.min(1, m / 250); // m = Schwierigkeit (je Level höher)
     const dy = rand(0.9, 1.3) + d * rand(0, 0.45);
     g.nextY += dy;
     const r = Math.max(0.75, rand(1.0, 1.45) - d * 0.3);
     const dist = g.lastR + r + rand(0.6, 1.5) + d * 0.5; // Kante zu Kante max. ca. 2 m
-    let ang = Math.random() * Math.PI * 2, x = g.lastX + Math.cos(ang) * dist, z = g.lastZ + Math.sin(ang) * dist;
+    let ang = rnd() * Math.PI * 2, x = g.lastX + Math.cos(ang) * dist, z = g.lastZ + Math.sin(ang) * dist;
     if (Math.hypot(x, z) > PLAT_R) { // zurück zur Mitte lenken
       ang = Math.atan2(-g.lastZ, -g.lastX) + rand(-0.9, 0.9);
       x = g.lastX + Math.cos(ang) * dist; z = g.lastZ + Math.sin(ang) * dist;
@@ -1580,21 +1633,21 @@ function gen(topY) {
     const top = g.nextY, type = pickType(m);
     g.plats.push(mkPlat(x, top, z, r, type));
     // Münzen im Sprungbogen
-    const rc = Math.random();
+    const rc = rnd();
     if (rc < 0.4) {
       for (let k = 1; k <= 3; k++) { const t = k / 4; g.coins.push(mkCoin(lerp(g.lastX, x, t), lerp(g.lastTop, top, t) + 1.1 * Math.sin(Math.PI * t) + 0.6, lerp(g.lastZ, z, t))); }
     } else if (rc < 0.5) {
       for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.coins.push(mkCoin(x + Math.cos(a) * r * 0.6, top + 0.6, z + Math.sin(a) * r * 0.6)); }
     }
     // Zweite Plattform irgendwo daneben
-    if (m > 4 && Math.random() < 0.25) {
+    if (m > 4 && rnd() < 0.25) {
       const a2 = ang + Math.PI + rand(-1, 1), d2 = rand(2.6, 3.6);
       let x2 = x + Math.cos(a2) * d2, z2 = z + Math.sin(a2) * d2; const l2 = Math.hypot(x2, z2);
       if (l2 > PLAT_R) { x2 *= PLAT_R / l2; z2 *= PLAT_R / l2; }
-      if (Math.hypot(x2 - x, z2 - z) > r + 1.6) g.plats.push(mkPlat(x2, top + rand(-0.3, 0.3), z2, rand(0.8, 1.2), Math.random() < 0.5 ? 'normal' : pickType(m)));
+      if (Math.hypot(x2 - x, z2 - z) > r + 1.6) g.plats.push(mkPlat(x2, top + rand(-0.3, 0.3), z2, rand(0.8, 1.2), rnd() < 0.5 ? 'normal' : pickType(m)));
     }
-    if (m > 15 && Math.random() < 0.06) g.pows.push(mkPow(x, top + 1.0, z, pickPow()));
-    if (m > 25 && Math.random() < 0.07 + d * 0.15 + (g.world === 4 ? 0.08 : 0)) g.ens.push(mkBat(x, top + 1.2, z)); // Hexenwelt: mehr Fledermäuse
+    if (m > 15 && rnd() < 0.06) g.pows.push(mkPow(x, top + 1.0, z, pickPow()));
+    if (m > 25 && rnd() < 0.07 + d * 0.15 + (g.world === 4 ? 0.08 : 0)) g.ens.push(mkBat(x, top + 1.2, z)); // Hexenwelt: mehr Fledermäuse
     // Meilenstein-Ring & Münzregen
     if (top >= g.nextDeco) {
       const mm = new THREE.Mesh(decoRingGeo, decoRingMat); // geteilte Geometrie + Material
@@ -1796,7 +1849,8 @@ function updatePlayer(dt) {
   // Level-Ziel erreicht?
   if (!g.won && g.heightM >= g.goal) levelClear();
   if (g.endless) g.lavaMul = ENDLESS_LAVA(g.heightM);
-  if (g.endless && !g.recordShown && save.best >= 5 && g.heightM > save.best) {
+  if (g.multi) mpTick(dt);
+  if (g.endless && !g.multi && !g.recordShown && save.best >= 5 && g.heightM > save.best) {
     g.recordShown = true; banner('NEUER REKORD!', '#ff4dff', 'Unglaublich!'); confetti(p.x, p.y, p.z, 70); A.play('milestone'); flash('#ff4dff', 0.25);
   }
 
@@ -2154,7 +2208,7 @@ function updateHUD(dt) {
   }
   // Level-Fortschritt oben
   if (chg('lvl', g.heightM)) { // Level: Weg zum Ziel · Endlos: Weg zum eigenen Rekord
-    const to = g.endless ? Math.max(50, save.best) : g.goal;
+    const to = g.multi ? Math.max(50, mpLead) : g.endless ? Math.max(50, save.best) : g.goal;
     H.hLvlBar.style.width = Math.min(100, (g.heightM - g.barFrom) / (to - g.barFrom) * 100).toFixed(1) + '%';
   }
   // Tutorial
@@ -2170,6 +2224,7 @@ function updateHUD(dt) {
 
 function render(dt) {
   if (shopOpen) { renderPreview(dt); return; }
+  if (g.multi || ghosts.size) updateGhosts(dt);
   const p = g.p, a = alpha;
   // Interpolierte Positionen für alles, was sich in der Physik bewegt
   for (const pl of g.plats) placeI(pl.obj, pl, a);
@@ -2293,7 +2348,7 @@ function frame(now) {
   if (state === 'play') A.updateMusic(g.danger);
   adaptQuality(dt);
   // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
-  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr' || uiScreen === 'acctScr' || uiScreen === 'more' || uiScreen === 'help' || uiScreen === 'levels') && (++slowFrame % 6)) return;
+  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr' || uiScreen === 'acctScr' || uiScreen === 'mpScr' || uiScreen === 'more' || uiScreen === 'help' || uiScreen === 'levels') && (++slowFrame % 6)) return;
   render(dt);
 }
 let slowFrame = 0;
@@ -2323,7 +2378,8 @@ function startGame() {
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
   shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
-  $('hLvlT').textContent = g.endless ? `🗼 Lava Tower · 🏆 Rekord ${save.best} m` : `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
+  $('mpHud').classList.toggle('hidden', !g.multi); if (g.multi) refreshMpHud();
+  $('hLvlT').textContent = g.multi ? `👥 Online · Raum ${mpCode()}` : g.endless ? `🗼 Lava Tower · 🏆 Rekord ${save.best} m` : `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   // Kamera-Hinweis nur kurz am Anfang zeigen
   const ch = $('camHint'); clearTimeout(camHintT); ch.classList.add('show');
   camHintT = setTimeout(() => ch.classList.remove('show'), 4500);
@@ -2331,12 +2387,13 @@ function startGame() {
 let camHintT = 0;
 function pauseGame() { if (state !== 'play') return; state = 'paused'; A.stopMusic(); show('pause'); setPlayUI(false); }
 function resumeGame() { state = 'play'; show(null); setPlayUI(true); A.startMusic(); last = performance.now(); }
-function toMenu() { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; refreshMenu(); show('menu'); }
+function toMenu() { if (g && g.multi) mpLeave(); A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; refreshMenu(); show('menu'); }
 
 function gameOver(won = false) {
   state = 'over'; clearTimeout(camHintT); $('camHint').classList.remove('show'); setPlayUI(false); $('hud').classList.add('hidden'); $('lavaWarn').textContent = '';
-  const rec = g.endless && g.heightM > save.best && g.heightM > 0;
-  if (g.endless) { // nur der Endlos-Modus zählt für Rekord und Bestenliste
+  const tower = g.endless && !g.multi;
+  const rec = tower && g.heightM > save.best && g.heightM > 0;
+  if (tower) { // nur der Endlos-Modus zählt für Rekord und Bestenliste
     save.best = Math.max(save.best, g.heightM);
     save.bestScore = Math.max(save.bestScore, g.score);
     // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
@@ -2349,7 +2406,8 @@ function gameOver(won = false) {
   const cl = g.cleared, rw = cl.reduce((a, c) => a + c.reward, 0);
   let lvHtml = cl.length ? `<b>${cl.length === 1 ? 'Level ' + cl[0].level : cl.length + ' Level'} geschafft!</b>` + (rw ? ` · Belohnung +${rw} 🪙` : '') + '<br>' : '';
   const nw = WORLDS[g.world];
-  if (g.endless) lvHtml = `🗼 <b>Lava Tower</b> · ${rec ? 'Neuer Rekord! 🎉' : `Dein Rekord: ${save.best} m`}`;
+  if (g.multi) lvHtml = `👥 <b>Online</b> · Raum ${mpCode()}`;
+  else if (g.endless) lvHtml = `🗼 <b>Lava Tower</b> · ${rec ? 'Neuer Rekord! 🎉' : `Dein Rekord: ${save.best} m`}`;
   else lvHtml += won ? (nw ? `${W.e} Kapitel ${g.world} geschafft! ${nw.e} <b>Kapitel ${g.world + 1}: ${nw.n}</b> ist jetzt frei!` : 'Alle 4 Kapitel geschafft – du bist eine Legende! 👑')
     : `${W.e} Kapitel ${g.world} · Level ${g.level} · Ziel ${g.goal} m · noch ${Math.max(0, g.goal - g.heightM)} m`;
   $('oLvl').innerHTML = lvHtml;
@@ -2362,7 +2420,7 @@ function gameOver(won = false) {
   $('nextBtn').classList.toggle('hidden', !nextCh);
   if (nextCh) $('nextBtn').textContent = `▶ KAPITEL ${g.world + 1}: ${nw.n.toUpperCase()}`;
   $('againBtn').classList.toggle('sec', nextCh);
-  $('againBtn').textContent = g.endless ? '↻ NOCHMAL' : won ? '↻ LEVEL 10 NOCHMAL' : `↻ LEVEL ${curLvl} NOCHMAL`;
+  $('againBtn').textContent = g.multi ? '👥 ZUM RAUM' : g.endless ? '↻ NOCHMAL' : won ? '↻ LEVEL 10 NOCHMAL' : `↻ LEVEL ${curLvl} NOCHMAL`;
   $('overTitle').textContent = won ? (nw ? `KAPITEL ${g.world} ✔` : 'ALLE KAPITEL!') : g.deathBy === 'hit' ? 'K.O.!' : W.titles[Math.random() * W.titles.length | 0];
   $('recBadge').classList.toggle('hidden', !rec);
   $('oB').textContent = save.best + ' m';
@@ -2376,7 +2434,10 @@ function gameOver(won = false) {
     if (k < 1 && state === 'over') { if (Math.random() < 0.3) A.play('click'); requestAnimationFrame(count); }
   })();
   if (rec) setTimeout(() => A.play('milestone'), 400);
-  if (g.endless) showRank(); else $('oRank').classList.add('hidden');
+  if (tower) showRank(); else $('oRank').classList.add('hidden');
+  $('oBoardBtn').classList.toggle('hidden', g.multi); $('oBL').classList.toggle('hidden', g.multi); $('oB').classList.toggle('hidden', g.multi);
+  $('oMulti').classList.toggle('hidden', !g.multi);
+  if (g.multi) { mpSend({ dead: true, h: g.heightM }); refreshMpResult(); }
 }
 // ---------- START-SEITE ----------
 const TIPS = [
@@ -3048,8 +3109,9 @@ function buildSettings() {
 }
 
 $('playBtn').onclick = openLevels;
+$('mpBtn').onclick = () => { A.init(); A.play('click'); openMp(); };
 $('endBtn').onclick = () => { mode = 'endless'; startGame(); };
-$('againBtn').onclick = () => startGame();
+$('againBtn').onclick = () => { if (g.multi) openMp(); else startGame(); };
 $('nextBtn').onclick = () => { curWorld = Math.min(WORLDS.length, curWorld + 1); curLvl = 1; openLevels(); };
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
 $('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'more'; buildSettings(); show('settings'); };
@@ -3186,11 +3248,160 @@ $('acctLogout').onclick = async () => {
   info.textContent = 'Abgemeldet ✔'; applyCloud({}, { acct: '', cloudT: 0, dirty: false }); // nur Geräte-Einstellungen bleiben
 };
 
+// ---------- ONLINE-MODUS (Räume mit Code) ----------
+function loadMulti() { return multiP || (multiP = import('./multi.js').then(m => (MP = m)).catch(e => { multiP = null; throw e; })); }
+const mpCode = () => (MP && MP.roomCode()) || '';
+const mpIn = () => !!mpCode();
+const mpMe = () => ({ name: save.name, skin: save.skinId });
+const mpPlayers = () => Object.entries((room && room.players) || {}).map(([id, p]) => Object.assign({ id }, p));
+const mpRoundPlayers = () => mpPlayers().filter(p => p.r === myRound && myRound > 0);
+const mpColor = id => skinById(id).css || '#fff';
+function mpSend(o) { if (MP && mpIn()) MP.sendMe(o); }
+function mpErrMsg(e) {
+  const c = String((e && (e.code || e.message)) || e);
+  if (c === 'room-unknown') return 'Diesen Raum gibt es nicht. Stimmt der Code?';
+  if (c === 'room-full') return 'Der Raum ist voll (höchstens 8 Spieler).';
+  if (c === 'room-playing') return 'Dort läuft gerade eine Runde – warte kurz und versuch es nochmal.';
+  if (/permission|PERMISSION/.test(c)) return 'Der Online-Modus ist noch nicht eingerichtet (Realtime Database / Regeln fehlen). 🔧';
+  if (/timeout/.test(c)) return 'Keine Verbindung zum Online-Server 😕<br><small>Internet an? Ist die Realtime Database eingeschaltet?</small>';
+  return errMsg(e);
+}
+function openMp() {
+  if (!save.name) { openName(openMp, 'menu', 'Für Online brauchst du einen Namen.'); return; }
+  if (state !== 'menu') { A.stopMusic(); state = 'menu'; mode = 'level'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; }
+  $('mpErr').innerHTML = ''; show('mpScr'); refreshLobby();
+}
+function refreshLobby() {
+  if (uiScreen !== 'mpScr') return;
+  const inn = mpIn() && !!room;
+  $('mpStart').classList.toggle('hidden', inn); $('mpLobby').classList.toggle('hidden', !inn);
+  $('mpBack').textContent = inn ? 'Raum verlassen' : 'Zurück';
+  if (!inn) return;
+  const me = MP.uid(), host = room.host === me, ps = mpPlayers().sort((a, b) => (a.j || 0) - (b.j || 0));
+  $('mpCodeBig').textContent = mpCode();
+  $('mpList').innerHTML = ps.map(p => `<div class="${p.id === me ? 'me' : ''}"><i style="background:${mpColor(p.skin)}"></i><span>${escapeText(p.name || '?')}${p.id === me ? ' (du)' : ''}</span>${p.id === room.host ? '👑' : ''}${room.state === 'play' && p.r === room.round && !p.dead ? ' 🧗' : ''}</div>`).join('');
+  const busy = room.state === 'play' && ps.some(p => p.r === room.round && !p.dead);
+  const go = $('mpGo'); go.classList.toggle('hidden', !host); $('mpWait').classList.toggle('hidden', host);
+  go.disabled = ps.length < 2 || busy;
+  go.textContent = busy ? '⏳ Runde läuft noch …' : ps.length < 2 ? '⏳ Warte auf Freunde …' : `▶ START (${ps.length} Spieler)`;
+}
+function onRoom(r) {
+  if (!r || !r.players || !r.players[MP.uid()]) { // Raum geschlossen oder rausgefallen
+    const was = !!room; room = null;
+    if (was) { MP.leaveRoom(); if (uiScreen === 'mpScr') { refreshLobby(); $('mpErr').textContent = 'Der Raum wurde geschlossen.'; } else if (g.multi && state !== 'play') toastMsg('Der Raum wurde geschlossen.'); }
+    return;
+  }
+  room = r;
+  if (r.state === 'play' && (r.round | 0) > myRound) scheduleStart(r);
+  // Host: Runde vorbei (alle raus) -> Raum wieder offen für neue Spieler
+  if (r.host === MP.uid() && r.state === 'play' && myRound === r.round) {
+    const rp = mpRoundPlayers(); if (rp.length && rp.every(p => p.dead)) MP.backToLobby().catch(() => {});
+  }
+  refreshLobby(); if (g.multi && state !== 'menu') refreshMpHud(); refreshMpResult();
+}
+function scheduleStart(r) {
+  myRound = r.round | 0; mpSeed = r.seed | 0; clearTimeout(startTimer);
+  mpSend({ r: myRound, h: 0, dead: false });
+  const delay = (r.startAt || 0) - MP.serverNow() - 3600; // dann beginnt „3“
+  const go = () => {
+    mode = 'multi'; startGame();
+    if (delay < 0) g.start = Math.max(0.6, 3.6 + delay / 1000); // zu spät dran -> kürzerer Countdown
+    refreshMpHud();
+  };
+  if (delay > 0) startTimer = setTimeout(go, delay); else go();
+}
+function mpTick(dt) {
+  g.mpT -= dt; if (g.mpT > 0) return; g.mpT = 0.12; // etwa 8x pro Sekunde
+  const p = g.p, r2 = v => Math.round(v * 100) / 100;
+  const o = { x: r2(p.x), y: r2(p.y), z: r2(p.z), f: r2(p.face), h: g.heightM };
+  const k = o.x + ',' + o.y + ',' + o.z + ',' + o.f + ',' + o.h;
+  if (k !== g.mpLast) { g.mpLast = k; mpSend(o); }
+  if (g.heightM !== g.mpShownH) { g.mpShownH = g.heightM; refreshMpHud(); }
+}
+function refreshMpHud() {
+  const el = $('mpHud'); if (!g || !g.multi) return;
+  const me = MP && MP.uid(), list = mpRoundPlayers().map(p => p.id === me ? Object.assign({}, p, { h: g.heightM, dead: p.dead && state !== 'play' }) : p).sort((a, b) => b.h - a.h);
+  mpLead = list.reduce((m, p) => p.id === me ? m : Math.max(m, p.h | 0), 0);
+  el.innerHTML = list.slice(0, 5).map((p, i) => `<div class="${p.id === me ? 'me' : ''} ${p.dead ? 'out' : ''}">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${escapeText(p.name || '?')} · ${p.h | 0} m${p.dead ? ' 💀' : ''}</div>`).join('');
+}
+function refreshMpResult() {
+  if (state !== 'over' || !g || !g.multi) return;
+  const me = MP && MP.uid(), list = mpRoundPlayers().sort((a, b) => (b.h | 0) - (a.h | 0)), done = list.length > 0 && list.every(p => p.dead);
+  const myPlace = list.findIndex(p => p.id === me) + 1;
+  $('oMulti').innerHTML = list.map((p, i) => `<div class="${p.id === me ? 'me' : ''} ${p.dead ? '' : 'out'}"><b>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}</b><i style="background:${mpColor(p.skin)}"></i><span>${escapeText(p.name || '?')}</span>${p.h | 0} m${p.dead ? '' : ' 🧗'}</div>`).join('')
+    + (done ? '' : '<small style="opacity:.75">Die anderen klettern noch …</small>');
+  if (done && list[0]) {
+    $('overTitle').textContent = list[0].id === me ? '🏆 DU GEWINNST!' : `🏆 ${list[0].name} gewinnt!`;
+    if (list[0].id === me && list.length > 1 && rewardRound !== myRound) {
+      rewardRound = myRound; save.coins += 100; storeSave(); toastMsg('🏆 Sieg! +100 🪙'); A.play('milestone'); confetti(g.p.x, g.p.y, g.p.z, 60);
+    }
+  } else if (myPlace) $('overTitle').textContent = `PLATZ ${myPlace}`;
+}
+// Andere Spieler als Figuren (Geister) mit Namensschild
+function clearGhosts() { for (const [, gh] of ghosts) { scene.remove(gh.char.root); gh.char.dispose(); gh.label.remove(); } ghosts.clear(); }
+function updateGhosts(dt) {
+  if (!g.multi || !room) { if (ghosts.size) clearGhosts(); return; }
+  const me = MP.uid(), seen = new Set(), playing = state === 'play' || state === 'ask' || state === 'dying' || state === 'paused';
+  for (const p of mpRoundPlayers()) {
+    if (p.id === me || p.dead || !playing) continue;
+    seen.add(p.id);
+    let gh = ghosts.get(p.id);
+    if (!gh) {
+      const ch = buildCharacter(skinById(p.skin));
+      ch.root.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 0.7; } });
+      scene.add(ch.root);
+      const label = document.createElement('div'); label.textContent = p.name || '?'; $('gLabels').appendChild(label);
+      gh = { char: ch, label, x: p.x || 0, y: p.y || 0, z: p.z || 0, f: p.f || 0 }; ghosts.set(p.id, gh);
+    }
+    const k = Math.min(1, dt * 10);
+    gh.x += ((p.x || 0) - gh.x) * k; gh.y += ((p.y || 0) - gh.y) * k; gh.z += ((p.z || 0) - gh.z) * k; gh.f = lerpAngle(gh.f, p.f || 0, k);
+    gh.char.root.position.set(gh.x, gh.y, gh.z); gh.char.root.rotation.y = gh.f; gh.char.animate(g.t, dt);
+    const [sx, sy, ok] = toScreen(gh.x, gh.y + 1.35, gh.z);
+    gh.label.style.display = ok ? '' : 'none'; if (ok) { gh.label.style.left = sx + 'px'; gh.label.style.top = sy + 'px'; }
+  }
+  for (const [id, gh] of ghosts) if (!seen.has(id)) { scene.remove(gh.char.root); gh.char.dispose(); gh.label.remove(); ghosts.delete(id); }
+}
+function mpLeave() {
+  clearTimeout(startTimer); clearGhosts(); room = null; myRound = 0;
+  if (MP) MP.leaveRoom();
+}
+async function mpEnter(kind) {
+  if (mpBusy) return;
+  const err = $('mpErr'), btn = $(kind === 'create' ? 'mpCreate' : 'mpJoin'), label = btn.textContent;
+  let codeIn = '';
+  if (kind === 'join') { codeIn = $('mpCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (codeIn.length !== 6) { err.textContent = 'Der Code hat 6 Zeichen.'; A.play('hurt'); return; } }
+  mpBusy = true; btn.disabled = true; btn.textContent = '⏳ Einen Moment…'; err.innerHTML = '';
+  try {
+    await loadMulti();
+    if (kind === 'create') await MP.createRoom(mpMe()); else await MP.joinRoom(codeIn, mpMe());
+    myRound = 0; $('mpCode').blur(); A.play('buy');
+    MP.watch(onRoom);
+  } catch (e) { err.innerHTML = mpErrMsg(e); A.play('hurt'); vib(60); }
+  finally { mpBusy = false; btn.disabled = false; btn.textContent = label; }
+}
+$('mpCreate').onclick = () => mpEnter('create');
+$('mpJoin').onclick = () => mpEnter('join');
+$('mpCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mpJoin').click(); });
+$('mpBack').onclick = () => {
+  A.play('click');
+  if (mpIn()) { mpLeave(); refreshLobby(); $('mpErr').textContent = ''; return; }
+  refreshMenu(); show('menu');
+};
+$('mpShare').onclick = async () => {
+  const text = `Spiel mit mir Lava Rush! 🌋 Öffne „Online“ und tritt meinem Raum bei: ${mpCode()}`, url = location.origin + location.pathname;
+  try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); toastMsg('Kopiert ✔'); } } catch (e) { }
+};
+$('mpGo').onclick = async () => {
+  if (!room || room.host !== MP.uid()) return;
+  A.play('click'); $('mpGo').disabled = true;
+  try { await MP.startRound((room.round | 0) + 1); } catch (e) { $('mpErr').innerHTML = mpErrMsg(e); }
+};
+
 // ---------- AUTOMATISCHE UPDATE-PRÜFUNG ----------
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.6'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.7'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
@@ -3211,7 +3422,7 @@ function applyUpdate() {
 setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000); // auch wenn die App lange offen bleibt
 
 // Zum Testen in der Konsole
-window.LR = { get g() { return g; }, get state() { return state; }, startGame, checkUpdate, toMenu, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
+window.LR = { get g() { return g; }, get state() { return state; }, startGame, mpTest: sd => { mode = 'multi'; mpSeed = sd; }, checkUpdate, toMenu, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
 
 unlockSkins(); newGame(); refreshMenu(); joyHome(); show('menu');
 setTimeout(checkUpdate, 1500);
