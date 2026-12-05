@@ -95,7 +95,7 @@
   }
   #count { position: fixed; left: 0; right: 0; top: 34%; z-index: 5; text-align: center; font-size: 84px; font-weight: 900; pointer-events: none; }
   #count.go { color: #7dff8a; }
-  #count.anim { animation: cnt .6s ease-out forwards; }
+  #count.anim { animation: cnt 1s ease-out forwards; }
   @keyframes cnt { 0% { transform: scale(.2); opacity: 1; } 30% { transform: scale(1.25); } 45% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
   #tut { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 170px); z-index: 5; text-align: center; pointer-events: none; font-weight: 800; font-size: 15px; line-height: 1.5; animation: blinkT 1.2s ease-in-out infinite alternate; }
   @keyframes blinkT { from { opacity: .6; } to { opacity: 1; } }
@@ -161,21 +161,6 @@
   .lv.sel { border-color: #ffb347; background: linear-gradient(rgba(255,122,47,.45), rgba(255,61,0,.2)); transform: scale(1.06); box-shadow: 0 0 16px rgba(255,120,40,.5); }
   .lv.lock { opacity: .45; cursor: default; }
   .lv.lock b { color: #fff; font-size: 18px; }
-  .extras { width: min(440px, 100%); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
-  .exH { display: flex; justify-content: space-between; font-weight: 900; font-size: 15px; }
-  .exH span { color: #ffd23f; }
-  .exRow { display: flex; align-items: center; gap: 10px; }
-  .exI { font-size: 26px; width: 32px; text-align: center; }
-  .exT { flex: 1; display: flex; flex-direction: column; }
-  .exT b { font-size: 15px; } .exT small { font-size: 12px; opacity: .75; font-weight: 700; }
-  .step { display: flex; align-items: center; gap: 6px; }
-  .step b { min-width: 38px; text-align: center; font-size: 16px; }
-  .step button, .tog { border: none; border-radius: 12px; font: 900 18px system-ui, sans-serif; color: #fff; cursor: pointer;
-    background: linear-gradient(#ff8a3d, #e8501a); box-shadow: 0 3px 0 #8a2a08; min-width: 40px; height: 38px; }
-  .tog { font-size: 13px; min-width: 64px; background: rgba(255,255,255,.15); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
-  .tog.on { background: linear-gradient(#7dff8a, #2fbf4a); color: #06310f; box-shadow: 0 3px 0 #146b25; }
-  .step button:disabled, .tog:disabled { opacity: .35; cursor: default; }
-  #lvCost { font-size: 13px; font-weight: 800; opacity: .85; min-height: 16px; }
   .stars { font-size: 46px; letter-spacing: 4px; color: #ffd23f; text-shadow: 0 0 18px rgba(255,210,60,.7); }
   .stars .no { color: rgba(255,255,255,.18); text-shadow: none; }
   .stars span { display: inline-block; animation: starPop .5s cubic-bezier(.2,1.8,.4,1) both; }
@@ -188,14 +173,10 @@
   #levels { gap: 12px; }
   #lvStart { white-space: nowrap; }
   #levels h2 { font-size: clamp(30px, 9.5vw, 44px); white-space: nowrap; }
-  @media (max-width: 380px) { .exT small { font-size: 11px; } .exI { font-size: 22px; width: 26px; } .exRow { gap: 7px; } }
   @media (max-height: 620px) {
     #levels { gap: 8px; }
     #levels h2 { font-size: 28px; }
     .lv { padding: 4px 2px; } .lv b { font-size: 18px; } .lv.lock b { font-size: 14px; }
-    .extras { padding: 8px 10px; gap: 5px; }
-    .exT b { font-size: 14px; }
-    .step button, .tog { height: 34px; }
     #levels .btn.big { padding: 10px 20px; font-size: 21px; }
   }
   @media (max-height: 620px) {
@@ -378,15 +359,7 @@
 <div id="levels" class="screen hidden">
   <h2>LEVEL WÄHLEN</h2>
   <div class="lvGrid" id="lvGrid"></div>
-  <div class="extras">
-    <div class="exH">🛒 Extras für diese Runde <span>🪙 <b id="exCoins">0</b></span></div>
-    <div class="exRow"><span class="exI">❤️</span><span class="exT"><b>Mehr Leben</b><small>50 🪙 pro Herz · bis zu 7</small></span>
-      <span class="step"><button id="exLm" aria-label="weniger">−</button><b id="exL">3</b><button id="exLp" aria-label="mehr">＋</button></span></div>
-    <div class="exRow"><span class="exI">🐢</span><span class="exT"><b>Langsamere Lava</b><small>120 🪙 · Lava 35 % langsamer</small></span>
-      <button class="tog" id="exSlow">AUS</button></div>
-  </div>
   <button class="btn big" id="lvStart">▶ LEVEL 1 STARTEN</button>
-  <div id="lvCost"></div>
 </div>
 <div id="more" class="screen hidden">
   <h2>MEHR</h2>
@@ -408,14 +381,12 @@
       <div class="row2"><span>⌨️</span><p>Am Computer: WASD/Pfeiltasten, Leertaste, Q/E für die Kamera.</p></div>
     </section>
     <section><h3>🏁 Level</h3>
-      <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei – und du spielst direkt weiter bis zum Ziel des nächsten Levels! Wer alle 10 Level schafft, bekommt den mythischen Skin 👑 Lavakönig. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung.</p>
+      <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei – und du spielst direkt weiter bis zum Ziel des nächsten Levels! Wer alle 10 Level schafft, bekommt den mythischen Skin 👑 Lavakönig. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
     </section>
-    <section><h3>🛒 Extras</h3>
-      <p>Vor dem Start kannst du mit Münzen Extras für eine Runde kaufen: <b>❤️ mehr Leben</b> (bis zu 7) und <b>🐢 langsamere Lava</b>. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
-    </section>
+
     <section><h3>🪨 Plattformen</h3>
       <div class="row2"><span>🟪</span><p><b>Normal</b> – fest und sicher.</p></div>
       <div class="row2"><span>🟥</span><p><b>Sprungfeder</b> – katapultiert dich hoch nach oben.</p></div>
@@ -539,14 +510,13 @@ const LAVA_START = -3;    // Lava-Höhe am Anfang
 const LAVA_BASE = 0.55, LAVA_MAX_EXTRA = 1.5; // Lava-Geschwindigkeit
 const MILESTONE = 50;     // alle 50 m ein Meilenstein
 const STEP = 1 / 60;       // feste Physik-Schrittweite (60 Schritte pro Sekunde, unabhängig von der Bildrate)
-const START_LIVES = 3, MAX_LIVES = 7; // Leben (Respawn an der Todesstelle); bis 7 mit gekauften Extras
+const START_LIVES = 3, MAX_LIVES = 5; // Leben (Respawn an der Todesstelle)
 // Level 1–10: goal = Ziel-Höhe, lava = Tempo-Faktor der Lava, off = so viele Meter „schwieriger“ fängt das Level an
 const LEVELS = [
   { goal: 30, lava: 0.70, off: 0 },   { goal: 45, lava: 0.76, off: 10 },  { goal: 60, lava: 0.82, off: 20 },
   { goal: 80, lava: 0.88, off: 35 },  { goal: 100, lava: 0.94, off: 50 }, { goal: 125, lava: 1.00, off: 65 },
   { goal: 150, lava: 1.06, off: 80 }, { goal: 180, lava: 1.12, off: 100 }, { goal: 215, lava: 1.18, off: 120 },
   { goal: 250, lava: 1.24, off: 140 }];
-const LIFE_PRICE = 50, SLOW_PRICE = 120, SLOW_FACTOR = 0.65; // Extras für eine Runde
 const RESPAWN_INVULN = 2;  // Sekunden unverwundbar nach dem Respawn
 const SAFE_LAVA = 2.5;     // so viel Abstand zur Lava muss ein sicherer Platz haben
 
@@ -566,7 +536,7 @@ const save = (() => {
 })();
 // Level-Fortschritt; alte Spielstände: Level, deren Ziel der Rekord schon schafft, sind gleich frei
 if (!save.lvl || typeof save.lvl !== 'object') save.lvl = { unlocked: Math.min(10, 1 + LEVELS.filter(l => (save.best | 0) >= l.goal).length), stars: {} };
-let curLvl = 1, runExtras = { lives: 0, slow: false }; // gewähltes Level und gekaufte Extras der aktuellen Runde
+let curLvl = 1; // gewähltes Level
 function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
 
 // ---------- SKINS ----------
@@ -1283,9 +1253,9 @@ function clearWorld() {
 
 function newGame() {
   clearWorld();
-  const lv = LEVELS[curLvl - 1], startLives = Math.min(MAX_LIVES, START_LIVES + runExtras.lives);
+  const lv = LEVELS[curLvl - 1], startLives = START_LIVES;
   g = {
-    level: curLvl, goal: lv.goal, off: lv.off, lavaMul: lv.lava * (runExtras.slow ? SLOW_FACTOR : 1), slow: runExtras.slow,
+    level: curLvl, goal: lv.goal, off: lv.off, lavaMul: lv.lava,
     startLives, won: false, winT: 0, lvlResp: 0, cleared: [], // cleared = in dieser Runde geschaffte Level
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
@@ -1299,7 +1269,7 @@ function newGame() {
     bonus: 0, score: 0, coinsRun: 0, coinsShown: 0, coinStreak: 0, lastCoinT: -9, stomps: 0,
     combo: 0, comboT: -9, bestCombo: 0, heightM: 0, nextMilestone: MILESTONE, recordShown: false,
     trauma: 0, hitstop: 0, timeScale: 1, flash: 0, flashColor: '#fff', zoom: 1,
-    start: 2.4, cdIdx: -1, dieT: 0, coinPulse: 0, heartPulse: 0, fireT: 3, beatT: 0, emberT: 0, danger: 0,
+    start: 3.6, cdIdx: -1, dieT: 0, coinPulse: 0, heartPulse: 0, fireT: 3, beatT: 0, emberT: 0, danger: 0,
     deathBy: 'lava', tut: !save.tut, camLook: new THREE.Vector3(0, 1.5, 2), nextDeco: MILESTONE
   };
   camYaw = 0;
@@ -1603,7 +1573,7 @@ function applyPow(pw) {
   else if (pw.type === 'rocket') { p.rocket = 2.2; p.onGround = false; p.ground = null; }
   else if (pw.type === 'freeze') g.lava.freeze = 5;
   else if (pw.type === 'magnet') p.magnet = 8;
-  else if (pw.type === 'heart') { if (g.lives < Math.max(5, g.startLives)) g.lives++; else g.bonus += 200; g.heartPulse = 0.4; }
+  else if (pw.type === 'heart') { if (g.lives < MAX_LIVES) g.lives++; else g.bonus += 200; g.heartPulse = 0.4; }
   banner(info.n, info.css); A.play('power'); g.hitstop = 0.05; g.zoom = 1.08; flash(info.css, 0.25); vib(25);
   burst(GS, pw.x, pw.y, pw.z, 24, [info.c, 0xffffff], 6, 0.6, 0.1, 0, 2);
   ringFx(pw.x, pw.y, pw.z, info.c, 2.5); ringFx(pw.x, pw.y, pw.z, 0xffffff, 1.5);
@@ -1628,12 +1598,15 @@ const ROCKET_COLS = [0xffd23f, 0xff7a2f, 0xff3b8a];
 function updatePlayer(dt) {
   const p = g.p, L = g.lava;
   if (p.ground) { p.x += p.ground.dx; p.z += p.ground.dz; }
-  // Eingabe (Joystick oder Tastatur), relativ zur Kamera
-  let ix = input.jx, iy = input.jy;
-  if (keys.KeyA || keys.ArrowLeft) ix -= 1;
-  if (keys.KeyD || keys.ArrowRight) ix += 1;
-  if (keys.KeyW || keys.ArrowUp) iy -= 1;
-  if (keys.KeyS || keys.ArrowDown) iy += 1;
+  // Eingabe (Joystick oder Tastatur), relativ zur Kamera – erst ab „LOS!“ (während 3-2-1 gesperrt)
+  const locked = g.start > 0.6;
+  let ix = locked ? 0 : input.jx, iy = locked ? 0 : input.jy;
+  if (!locked) {
+    if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+    if (keys.KeyD || keys.ArrowRight) ix += 1;
+    if (keys.KeyW || keys.ArrowUp) iy -= 1;
+    if (keys.KeyS || keys.ArrowDown) iy += 1;
+  }
   let mag = Math.hypot(ix, iy); if (mag > 1) { ix /= mag; iy /= mag; mag = 1; }
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
   const mx = rx * ix + fx * -iy, mz = rz * ix + fz * -iy;
@@ -1652,7 +1625,7 @@ function updatePlayer(dt) {
   // Springen: Coyote-Time, Sprung-Puffer, Doppelsprung
   const held = keys.Space || keys.KeyJ || input.tJ; // ohne Hilfs-Funktion pro Frame
   p.coyote = p.onGround ? COYOTE : p.coyote - dt;
-  if (input.jumpPressed) { p.buffer = BUFFER; input.jumpPressed = false; } else p.buffer -= dt;
+  if (input.jumpPressed) { p.buffer = locked ? 0 : BUFFER; input.jumpPressed = false; } else p.buffer -= dt;
   if (p.buffer > 0 && p.rocket <= 0) {
     if (p.coyote > 0) { doJump(JUMP, false); p.buffer = 0; p.coyote = 0; }
     else if (!p.usedDouble) { doJump(DJUMP, true); p.buffer = 0; }
@@ -1732,7 +1705,7 @@ function update(dt) {
   g.t += dt;
   const p = g.p, L = g.lava;
   if (g.start > 0) {
-    const idx = Math.floor((2.4 - g.start) / 0.6);
+    const idx = g.start > 0.6 ? Math.floor(3.6 - g.start) : 3; // 3, 2, 1 je 1 Sekunde, dann „LOS!“
     if (idx !== g.cdIdx) {
       g.cdIdx = idx; A.play('beep', idx >= 3 ? 1 : 0);
       const c = $('count'); c.textContent = ['3', '2', '1', 'LOS!'][Math.min(3, idx)]; c.classList.toggle('go', idx >= 3);
@@ -1797,7 +1770,7 @@ function update(dt) {
   if (g.start > 0) { /* Countdown */ }
   else if (L.freeze > 0) { L.freeze -= dt; if (L.freeze <= 0) { A.play('crack'); addTrauma(0.2); } }
   else if ((state === 'play' || state === 'dying') && !g.won) {
-    let sp = (LAVA_BASE + Math.min(LAVA_MAX_EXTRA, g.heightM * 0.006)) * g.lavaMul; // Level & 🐢-Extra
+    let sp = (LAVA_BASE + Math.min(LAVA_MAX_EXTRA, g.heightM * 0.006)) * g.lavaMul; // je Level schneller
     const gap = p.maxY - L.y;
     if (gap > 12) sp += (gap - 12) * 0.6; // Gummiband
     L.y += sp * dt;
@@ -2189,7 +2162,7 @@ function startGame() {
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
   shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
-  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m` + (g.slow ? ' · 🐢' : '');
+  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m`;
   // Kamera-Hinweis nur kurz am Anfang zeigen
   const ch = $('camHint'); clearTimeout(camHintT); ch.classList.add('show');
   camHintT = setTimeout(() => ch.classList.remove('show'), 4500);
@@ -2197,7 +2170,7 @@ function startGame() {
 let camHintT = 0;
 function pauseGame() { if (state !== 'play') return; state = 'paused'; A.stopMusic(); show('pause'); setPlayUI(false); }
 function resumeGame() { state = 'play'; show(null); setPlayUI(true); A.startMusic(); last = performance.now(); }
-function toMenu() { A.stopMusic(); state = 'menu'; runExtras = { lives: 0, slow: false }; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; refreshMenu(); show('menu'); }
+function toMenu() { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; refreshMenu(); show('menu'); }
 
 function gameOver(won = false) {
   state = 'over'; clearTimeout(camHintT); $('camHint').classList.remove('show'); setPlayUI(false); $('hud').classList.add('hidden'); $('lavaWarn').textContent = '';
@@ -2248,7 +2221,6 @@ const TIPS = [
   '💡 Mit ❄️ Frost steht die Lava 5 Sekunden still.',
   '💡 Münzen sammeln und im 🎨 Skin-Shop neue Figuren kaufen.',
   '💡 Freunde einladen: Bestenliste → ＋ Gruppe → Code teilen.',
-  '💡 Zu schwer? Kauf dir vor dem Start ❤️ Extra-Leben oder 🐢 langsamere Lava.',
   '💡 Ohne ein Leben zu verlieren gibt es ⭐⭐⭐ für das Level.',
   '💡 Nach dem Level-Ziel geht es direkt weiter zum nächsten Level!',
   '💡 Mythische Skins sind die seltensten – den 👑 Lavakönig gibt es nur für alle 10 Level.',
@@ -2306,9 +2278,9 @@ function levelClear() {
     unlockSkins(); storeSave(); return;
   }
   const lv = LEVELS[n];
-  g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava * (g.slow ? SLOW_FACTOR : 1); g.lvlResp = g.respawns;
+  g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava; g.lvlResp = g.respawns;
   banner(`LEVEL ${n} ✔`, '#7dff8a', `Weiter zu Level ${n + 1} – 🏁 ${lv.goal} m` + (reward ? ` · +${reward} 🪙` : ''));
-  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m` + (g.slow ? ' · 🐢' : '');
+  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m`;
   shown.lvl = -1; // Fortschrittsbalken neu zeichnen
   storeSave();
 }
@@ -2323,15 +2295,12 @@ function unlockSkins() {
   return got;
 }
 
-// ---------- LEVEL WÄHLEN & EXTRAS ----------
-let exLives = 0, exSlow = false;
-const exCost = () => exLives * LIFE_PRICE + (exSlow ? SLOW_PRICE : 0);
+// ---------- LEVEL WÄHLEN ----------
 function openLevels() {
   A.init(); A.play('click');
   if (state !== 'menu') { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; }
   if (curLvl > save.lvl.unlocked) curLvl = save.lvl.unlocked;
   if (!curLvl || curLvl < 1) curLvl = 1;
-  exLives = 0; exSlow = false;
   buildLevels(); show('levels'); $('levels').scrollTop = 0;
 }
 function buildLevels() {
@@ -2348,29 +2317,9 @@ function buildLevels() {
     };
     grid.append(b);
   });
-  refreshExtras();
-}
-function refreshExtras() {
-  const c = save.coins, cost = exCost();
-  $('exCoins').textContent = c;
-  $('exL').textContent = '❤️ ' + (START_LIVES + exLives);
-  $('exLm').disabled = exLives <= 0;
-  $('exLp').disabled = START_LIVES + exLives >= MAX_LIVES || cost + LIFE_PRICE > c;
-  $('exSlow').textContent = exSlow ? '✔ AN' : 'AUS'; $('exSlow').classList.toggle('on', exSlow);
-  $('exSlow').disabled = !exSlow && cost + SLOW_PRICE > c;
   $('lvStart').textContent = `▶ LEVEL ${curLvl} STARTEN`;
-  $('lvCost').textContent = cost ? `Extras kosten ${cost} 🪙 – du hast danach ${c - cost} 🪙` : 'Ohne Extras: 3 ❤️, normale Lava';
 }
-$('exLp').onclick = () => { if ($('exLp').disabled) return; exLives++; A.play('coin'); vib(8); refreshExtras(); };
-$('exLm').onclick = () => { if (exLives <= 0) return; exLives--; A.play('click'); refreshExtras(); };
-$('exSlow').onclick = () => { if ($('exSlow').disabled) return; exSlow = !exSlow; A.play(exSlow ? 'coin' : 'click'); vib(8); refreshExtras(); };
-$('lvStart').onclick = () => {
-  const cost = exCost();
-  if (cost > save.coins) { refreshExtras(); return; }
-  if (cost) { save.coins -= cost; storeSave(); A.play('buy'); }
-  runExtras = { lives: exLives, slow: exSlow };
-  startGame();
-};
+$('lvStart').onclick = () => startGame();
 
 // ---------- RESPAWN MIT LEBEN ----------
 function livesHtml(n, using = false) {
@@ -2901,13 +2850,13 @@ function buildSettings() {
 }
 
 $('playBtn').onclick = openLevels;
-$('againBtn').onclick = () => { runExtras = { lives: 0, slow: false }; startGame(); }; // Extras gelten nur für eine Runde
+$('againBtn').onclick = () => startGame();
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
 $('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'more'; buildSettings(); show('settings'); };
 $('pSetBtn').onclick = () => { A.play('click'); settingsFrom = 'pause'; buildSettings(); show('settings'); };
 $('setBack').onclick = () => { A.play('click'); show(settingsFrom); };
 $('resumeBtn').onclick = resumeGame;
-$('restartBtn').onclick = () => startGame(); // Neustart aus der Pause behält die bezahlten Extras
+$('restartBtn').onclick = () => startGame();
 $('quitBtn').onclick = toMenu;
 $('overMenuBtn').onclick = toMenu;
 $('pauseBtn').addEventListener('touchstart', e => { e.preventDefault(); pauseGame(); }, { passive: false });
