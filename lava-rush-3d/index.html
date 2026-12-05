@@ -171,11 +171,22 @@
   .stars.many { font-size: 26px; letter-spacing: 1px; display: flex; flex-wrap: wrap; justify-content: center; max-width: 92vw; }
   .stars .sg small { font-size: 13px; color: #fff; margin-right: 3px; letter-spacing: 0; text-shadow: none; }
   #levels { gap: 12px; }
+  .chTabs { width: min(440px, 100%); display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .ch { --wc: #ff7a2f; border: 2px solid rgba(255,255,255,.14); background: rgba(0,0,0,.45); color: #fff; border-radius: 14px; padding: 6px 2px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; font: 800 11px system-ui, sans-serif; cursor: pointer; }
+  .ch i { font-style: normal; font-size: 22px; line-height: 1.1; }
+  .ch small { font-size: 10px; opacity: .75; }
+  .ch.sel { border-color: var(--wc); box-shadow: 0 0 14px var(--wc), inset 0 0 12px rgba(255,255,255,.08); transform: scale(1.05); }
+  .ch.lock { opacity: .45; }
+  #lvWorld { display: flex; flex-direction: column; gap: 2px; font-size: 18px; }
+  #lvWorld small { font-size: 12px; opacity: .75; font-weight: 700; }
   #lvStart { white-space: nowrap; }
   #levels h2 { font-size: clamp(30px, 9.5vw, 44px); white-space: nowrap; }
   @media (max-height: 620px) {
     #levels { gap: 8px; }
-    #levels h2 { font-size: 28px; }
+    #levels h2 { font-size: 26px; }
+    .ch { padding: 4px 2px; } .ch i { font-size: 18px; }
+    #lvWorld { font-size: 15px; }
     .lv { padding: 4px 2px; } .lv b { font-size: 18px; } .lv.lock b { font-size: 14px; }
     #levels .btn.big { padding: 10px 20px; font-size: 21px; }
   }
@@ -358,6 +369,8 @@
 </div>
 <div id="levels" class="screen hidden">
   <h2>LEVEL WÄHLEN</h2>
+  <div class="chTabs" id="chTabs"></div>
+  <div id="lvWorld"></div>
   <div class="lvGrid" id="lvGrid"></div>
   <button class="btn big" id="lvStart">▶ LEVEL 1 STARTEN</button>
 </div>
@@ -382,6 +395,9 @@
     </section>
     <section><h3>🏁 Level</h3>
       <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei – und du spielst direkt weiter bis zum Ziel des nächsten Levels! Wer alle 10 Level schafft, bekommt den mythischen Skin 👑 Lavakönig. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
+    </section>
+    <section><h3>🗺️ Kapitel</h3>
+      <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei.</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
@@ -480,6 +496,7 @@
     <div>Rekord</div><div id="oB">0 m</div>
   </div>
   <div id="oRank" class="rankBox hidden"></div>
+  <button class="btn big hidden" id="nextBtn">▶ NÄCHSTES KAPITEL</button>
   <button class="btn big" id="againBtn">↻ NOCHMAL</button>
   <button class="btn sec" id="oBoardBtn">🏆 Bestenliste</button>
   <button class="btn sec" id="overMenuBtn">Hauptmenü</button>
@@ -536,7 +553,34 @@ const save = (() => {
 })();
 // Level-Fortschritt; alte Spielstände: Level, deren Ziel der Rekord schon schafft, sind gleich frei
 if (!save.lvl || typeof save.lvl !== 'object') save.lvl = { unlocked: Math.min(10, 1 + LEVELS.filter(l => (save.best | 0) >= l.goal).length), stars: {} };
-let curLvl = 1; // gewähltes Level
+// Kapitel (Welten): je 10 Level, jedes Kapitel etwas schwerer. haz = was unten steigt
+const WORLDS = [
+  { n: 'Lavawelt', e: '🌋', haz: 'Lava', hazE: '🔥', into: 'In die Lava gefallen!', titles: ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'],
+    lava: [0xa8150a, 0xff5a1f, 0xffe27a], light: 0xff5a1a, hemiG: 0x5a1a10, css: '#ff7a2f', diff: 0, lavaK: 1,
+    themes: [[0, 0x3a0f10, 0x5a2a30], [120, 0x1c0b30, 0x3a2a55], [300, 0x070b26, 0x2a2a50], [500, 0x02030c, 0x1a1a30]],
+    rock: [0x5a4a6b, 0x8a76a0], floor: [0x4a3d57, 0x6e5c80], fire: [0xffe08a, 0xff7a2f], bat: [0x3d2452, 0x2a1838, 0xffa040] },
+  { n: 'Schleimwelt', e: '🟢', haz: 'Schleim', hazE: '🟢', into: 'In den Schleim gefallen!', titles: ['VERSCHLEIMT!', 'GLIBBER!', 'FESTGEKLEBT!'],
+    lava: [0x1a5a0a, 0x4ac81a, 0xd8ff6a], light: 0x6aff2a, hemiG: 0x1a4a10, css: '#7dff3a', diff: 15, lavaK: 1.06,
+    themes: [[0, 0x0c2a0a, 0x2a4a2a], [150, 0x0a2a22, 0x1e4a40], [300, 0x061a14, 0x163a30]],
+    rock: [0x4a5a48, 0x7a9070], floor: [0x3a4a38, 0x60785a], fire: [0xd8ff8a, 0x6aff2a], bat: [0x2a4a22, 0x1a3a14, 0xd0ff40] },
+  { n: 'Eiswelt', e: '❄️', haz: 'Eiswasser', hazE: '🧊', into: 'Ins Eiswasser gefallen!', titles: ['EINGEFROREN!', 'BIBBER!', 'EISKALT!'],
+    lava: [0x0a2a6a, 0x2a90e0, 0xe0faff], light: 0x6ac8ff, hemiG: 0x1a3a5a, css: '#9ae8ff', diff: 30, lavaK: 1.12,
+    themes: [[0, 0x0c1e36, 0x3a5878], [150, 0x0a1430, 0x2a4068], [300, 0x050a20, 0x1a2a50]],
+    rock: [0x6a7a90, 0xa8c0d8], floor: [0x5a6a80, 0x90a8c0], fire: [0xe0faff, 0x6ac8ff], bat: [0x3a4a6a, 0x2a3a5a, 0x9ae8ff] },
+  { n: 'Hexenwelt', e: '🧙', haz: 'Hexentrank', hazE: '🟣', into: 'In den Hexentrank gefallen!', titles: ['VERHEXT!', 'VERZAUBERT!', 'ZUR KRÖTE!'],
+    lava: [0x3a0a5a, 0x9a3aff, 0xff9aff], light: 0xb04aff, hemiG: 0x3a1a5a, css: '#c070ff', diff: 45, lavaK: 1.18,
+    themes: [[0, 0x1a0a2a, 0x3a2050], [150, 0x12061e, 0x2a1640], [300, 0x08020f, 0x1a0a2a]],
+    rock: [0x3a2a4a, 0x5a3a7a], floor: [0x30223e, 0x4a3266], fire: [0xc0ff9a, 0x8aff3a], bat: [0x4a1a6a, 0x2a0a40, 0x7dff3a] },
+];
+if (!save.ch || typeof save.ch !== 'object') save.ch = {};
+for (let w = 2; w <= WORLDS.length; w++) if (!save.ch[w]) save.ch[w] = { unlocked: 1, stars: {} };
+const prog = w => w === 1 ? save.lvl : save.ch[w];                 // Fortschritt eines Kapitels
+const worldOpen = w => w === 1 || !!prog(w - 1).stars[LEVELS.length]; // frei, wenn Level 10 des Kapitels davor geschafft ist
+const worldReward = (w, n) => Math.round(20 * n * (1 + 0.5 * (w - 1)));
+// aktuelles Kapitel: das erste freie, das noch nicht fertig ist
+function currentWorld() { for (let w = 1; w <= WORLDS.length; w++) if (worldOpen(w) && !prog(w).stars[LEVELS.length]) return w; return WORLDS.length; }
+let curLvl = 1, curWorld = currentWorld(); // gewähltes Level und Kapitel
+let W = WORLDS[curWorld - 1];          // Daten der aktuell gezeigten Welt
 function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
 
 // ---------- SKINS ----------
@@ -739,12 +783,14 @@ const ringGeo = new THREE.RingGeometry(0.85, 1, 40); ringGeo.rotateX(-Math.PI / 
 const ROCK = {
   floor: [0x4a3d57, 0x6e5c80], normal: [0x5a4a6b, 0x8a76a0], crumble: [0x7a5c45, 0xa88a6a],
   move: [0x4a5a85, 0x7a90c8], spring: [0x5a4a6b, 0x8a76a0], ice: [0x7fd0ee, 0xe0f8ff], hot: [0x5a4a6b, 0x8a76a0],
+  slime: [0x2a5a1a, 0x8aff3a], phantom: [0x5a2a8a, 0xc07aff], // Schleimwelt: klebrig · Hexenwelt: taucht auf und verschwindet
 };
 const MATS = {}, CAPS = {};
 for (const k in ROCK) {
   MATS[k] = new THREE.MeshLambertMaterial({ color: ROCK[k][0], flatShading: true });
   CAPS[k] = new THREE.MeshLambertMaterial({ color: ROCK[k][1], flatShading: true });
 }
+CAPS.slime.emissive.setHex(0x1a5a08); CAPS.phantom.emissive.setHex(0x5a1a9a); MATS.phantom.emissive.setHex(0x2a0a4a);
 const cloudMat = new THREE.MeshLambertMaterial({ color: 0xeeeaf8, transparent: true, opacity: 0.92 });
 const coinMat = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x6a4200 });
 const padMat = new THREE.MeshLambertMaterial({ color: 0xff3b5c, emissive: 0x400010 });
@@ -1253,9 +1299,10 @@ function clearWorld() {
 
 function newGame() {
   clearWorld();
-  const lv = LEVELS[curLvl - 1], startLives = START_LIVES;
+  const lv = LEVELS[curLvl - 1], startLives = START_LIVES, wd = WORLDS[curWorld - 1];
+  applyWorld(curWorld);
   g = {
-    level: curLvl, goal: lv.goal, off: lv.off, lavaMul: lv.lava,
+    world: curWorld, level: curLvl, goal: lv.goal, off: lv.off + wd.diff, lavaMul: lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
     startLives, won: false, winT: 0, lvlResp: 0, cleared: [], // cleared = in dieser Runde geschaffte Level
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
@@ -1307,7 +1354,7 @@ function buildPlatObj(type) { // einmalig pro Pool-Objekt: Meshes anlegen
     for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(sphereGeo, m); obj.add(sp); pl.parts.push(sp); }
   } else {
     let mat = MATS[type] || MATS.normal, cap = CAPS[type] || CAPS.normal;
-    if (type === 'hot' || type === 'crumble') { mat = mat.clone(); cap = cap.clone(); mat.transparent = cap.transparent = type === 'crumble'; pl.mats.push(mat, cap); }
+    if (type === 'hot' || type === 'crumble' || type === 'phantom') { mat = mat.clone(); cap = cap.clone(); mat.transparent = cap.transparent = type !== 'hot'; pl.mats.push(mat, cap); }
     pl.rock = new THREE.Mesh(platGeo, mat); pl.cap = new THREE.Mesh(capGeo, cap); obj.add(pl.rock, pl.cap);
     if (type === 'spring') {
       pl.coil = new THREE.Mesh(springCoilGeo, coilMat); pl.pad = new THREE.Mesh(springPadGeo, padMat); obj.add(pl.coil, pl.pad);
@@ -1318,7 +1365,7 @@ function buildPlatObj(type) { // einmalig pro Pool-Objekt: Meshes anlegen
 function mkPlat(x, top, z, r, type) {
   const pl = (platPool[type] && platPool[type].pop()) || buildPlatObj(type);
   Object.assign(pl, { x, z, x0: x, z0: z, top, r, dx: 0, dz: 0, offY: 0, vOff: 0, heat: 0, spr: 0, trig: false, timer: 0,
-               falling: false, gone: false, vy: 0, topOff: 0, axis: 'x', amp: 0, ph: 0, sp: 0 });
+               falling: false, gone: false, vy: 0, topOff: 0, axis: 'x', amp: 0, ph: 0, sp: 0, off: false, pt: Math.random() * 4 });
   const obj = pl.obj; obj.visible = true; obj.rotation.set(0, 0, 0); obj.position.set(x, top, z); scene.add(obj);
   if (type === 'cloud') {
     pl.mats[0].opacity = 0.92;
@@ -1330,8 +1377,8 @@ function mkPlat(x, top, z, r, type) {
   } else {
     pl.rock.scale.set(r, type === 'floor' ? 3 : 1, r); pl.rock.position.y = type === 'floor' ? -0.825 : -0.275;
     pl.cap.scale.set(r * 0.97, 1, r * 0.97); pl.cap.position.y = -0.02;
-    if (type === 'crumble') for (const m of pl.mats) m.opacity = 1;
-    if (type === 'hot') { pl.mats[0].color.setHex(0x5a4a6b); pl.mats[0].emissive.setHex(0); pl.mats[1].color.setHex(0x8a76a0); pl.mats[1].emissive.setHex(0); pl.heatK = 0; }
+    if (type === 'crumble' || type === 'phantom') for (const m of pl.mats) m.opacity = 1;
+    if (type === 'hot') { pl.mats[0].color.setHex(W.rock[0]); pl.mats[0].emissive.setHex(0); pl.mats[1].color.setHex(W.rock[1]); pl.mats[1].emissive.setHex(0); pl.heatK = 0; }
     if (type === 'spring') {
       pl.coil.position.y = 0.12; pl.coil.scale.y = 1; pl.pad.position.y = 0.26;
       pl.topOff = 0.3; pl.top = top + 0.3;
@@ -1352,6 +1399,9 @@ function pickType(m) {
   if (m > 45) o.push(['ice', 0.18]);
   if (m > 70) o.push(['hot', 0.18]);
   if (m > 100) o.push(['cloud', 0.2]);
+  if (g.world === 2 && m > 3) o.push(['slime', 0.4]);     // Schleimwelt: klebrige Plattformen
+  if (g.world === 3 && m > 2) o.push(['ice', 0.45]);      // Eiswelt: viel mehr Eis
+  if (g.world === 4 && m > 5) o.push(['phantom', 0.32]);  // Hexenwelt: Plattformen tauchen auf und verschwinden
   let sum = 0; for (const e of o) sum += e[1];
   let r = Math.random() * sum;
   for (const e of o) { r -= e[1]; if (r <= 0) return e[0]; }
@@ -1411,7 +1461,7 @@ function buildBat() {
 function mkBat(cx, cy, cz) {
   const b = batPool.pop() || buildBat();
   b.obj.rotation.set(0, 0, 0); b.obj.position.set(cx, cy, cz); scene.add(b.obj);
-  const e = { type: 'bat', obj: b.obj, wl: b.wl, wr: b.wr, cx, cy, cz, rad: rand(1.6, 2.8), ang: Math.random() * 6, sp: rand(0.8, 1.4) * (Math.random() < 0.5 ? -1 : 1),
+  const e = { type: 'bat', obj: b.obj, wl: b.wl, wr: b.wr, cx, cy, cz, rad: rand(1.6, 2.8), ang: Math.random() * 6, sp: rand(0.8, 1.4) * (g.world === 4 ? 1.4 : 1) * (Math.random() < 0.5 ? -1 : 1),
     t: Math.random() * 6, x: cx, y: cy, z: cz, a: true, kbx: 0, kbz: 0, kbT: 0, warnObj: null, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 };
   snapI(e, cx, cy, cz);
   return e;
@@ -1438,10 +1488,28 @@ function mkFire(x, y, z) {
   snapI(e, x, y, z);
   return e;
 }
+// Eiszapfen (Eiswelt): blauer Warnring, dann fällt ein Zapfen von oben
+const icicleGeo = new THREE.ConeGeometry(0.2, 0.9, 7); icicleGeo.rotateX(Math.PI); // Spitze nach unten
+const icicleMat = new THREE.MeshLambertMaterial({ color: 0xd8f6ff, emissive: 0x2a6a9a, transparent: true, opacity: 0.92 });
+const iceWarnMat = new THREE.MeshBasicMaterial({ color: 0x4fd2ff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+const icePool = [];
+function mkIcicle(x, ty, z) {
+  let f = icePool.pop();
+  if (!f) {
+    const obj = new THREE.Mesh(icicleGeo, icicleMat);
+    const warnObj = new THREE.Mesh(ringGeo, iceWarnMat);
+    f = { obj, warnObj };
+  }
+  scene.add(f.obj, f.warnObj); f.warnObj.visible = true; f.warnObj.position.set(x, ty + 0.06, z); f.warnObj.scale.setScalar(0.5);
+  const e = { type: 'ice', obj: f.obj, warnObj: f.warnObj, pooled: f, x, y: ty + 8, z, ty, vy: 0, warn: 1.1, t: 0, a: true, _px: 0, _py: 0, _pz: 0, _x: 0, _y: 0, _z: 0 };
+  snapI(e, x, e.y, z); A.play('crack');
+  return e;
+}
 function releaseEnemy(e) {
   if (!e.obj) return;
   scene.remove(e.obj);
   if (e.type === 'bat') batPool.push({ obj: e.obj, wl: e.wl, wr: e.wr });
+  else if (e.type === 'ice') { scene.remove(e.warnObj); icePool.push(e.pooled); }
   else { scene.remove(e.warnObj); firePool.push(e.pooled); }
   e.obj = null; e.a = false;
 }
@@ -1483,7 +1551,7 @@ function gen(topY) {
       if (Math.hypot(x2 - x, z2 - z) > r + 1.6) g.plats.push(mkPlat(x2, top + rand(-0.3, 0.3), z2, rand(0.8, 1.2), Math.random() < 0.5 ? 'normal' : pickType(m)));
     }
     if (m > 15 && Math.random() < 0.06) g.pows.push(mkPow(x, top + 1.0, z, pickPow()));
-    if (m > 25 && Math.random() < 0.07 + d * 0.15) g.ens.push(mkBat(x, top + 1.2, z));
+    if (m > 25 && Math.random() < 0.07 + d * 0.15 + (g.world === 4 ? 0.08 : 0)) g.ens.push(mkBat(x, top + 1.2, z)); // Hexenwelt: mehr Fledermäuse
     // Meilenstein-Ring & Münzregen
     if (top >= g.nextDeco) {
       const mm = new THREE.Mesh(decoRingGeo, decoRingMat); // geteilte Geometrie + Material
@@ -1517,7 +1585,7 @@ function onLand(pl, vy) {
   const n = 5 + (s * 12 | 0);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, sp = rand(1, 3.5) * (0.4 + s);
-    PS.spawn(p.x + Math.cos(a) * 0.3, p.y + 0.05, p.z + Math.sin(a) * 0.3, Math.cos(a) * sp, rand(0.5, 2) * (0.4 + s), Math.sin(a) * sp, rand(0.3, 0.55), rand(0.06, 0.13), pl.type === 'ice' ? 0xe6fbff : 0xbba9cc, 7, 3);
+    PS.spawn(p.x + Math.cos(a) * 0.3, p.y + 0.05, p.z + Math.sin(a) * 0.3, Math.cos(a) * sp, rand(0.5, 2) * (0.4 + s), Math.sin(a) * sp, rand(0.3, 0.55), rand(0.06, 0.13), pl.type === 'ice' ? 0xe6fbff : pl.type === 'slime' ? 0x8aff3a : 0xbba9cc, 7, 3);
   }
   if (vy > 10) { A.play('land', s); ringFx(p.x, p.y, p.z, 0xffffff, 0.6 + s, 0.3); }
   if (vy > 17) addTrauma(0.16);
@@ -1613,7 +1681,10 @@ function updatePlayer(dt) {
   const onIce = p.onGround && p.ground && p.ground.type === 'ice';
   if (mag > 0.08) {
     const acc = (p.onGround ? (onIce ? ICE_ACC : ACC_G) : ACC_A) * dt;
-    const tx = mx * RUN, tz = mz * RUN, dvx = tx - p.vx, dvz = tz - p.vz, l = Math.hypot(dvx, dvz);
+    const sticky = p.onGround && p.ground && p.ground.type === 'slime'; // Schleim bremst
+    if (sticky && !g.slimeTold) { g.slimeTold = true; addText(p.x, p.y + 1.4, p.z, 'Klebrig! 🟢', '#8aff3a', 16); }
+    const run = sticky ? RUN * 0.45 : RUN;
+    const tx = mx * run, tz = mz * run, dvx = tx - p.vx, dvz = tz - p.vz, l = Math.hypot(dvx, dvz);
     if (l <= acc) { p.vx = tx; p.vz = tz; } else { p.vx += dvx / l * acc; p.vz += dvz / l * acc; }
     p.face = lerpAngle(p.face, Math.atan2(mx, mz), Math.min(1, dt * 14));
   } else {
@@ -1650,7 +1721,7 @@ function updatePlayer(dt) {
   p.onGround = false; p.ground = null;
   if (p.vy <= 0) {
     for (const pl of g.plats) {
-      if (pl.falling || pl.gone) continue;
+      if (pl.falling || pl.gone || pl.off) continue;
       const dx = p.x - pl.x, dz = p.z - pl.z, rr = pl.r + 0.28; // großzügig: auch auf der Kante landen
       if (dx * dx + dz * dz < rr * rr && prevY >= pl.top - 0.12 && p.y <= pl.top) {
         const vy = -p.vy;
@@ -1744,6 +1815,14 @@ function update(dt) {
         for (let i = 0; i < 14; i++) PS.spawn(pl.x + rand(-pl.r, pl.r), pl.top - 0.1, pl.z + rand(-pl.r, pl.r), rand(-1, 1), rand(-0.5, 1), rand(-1, 1), rand(0.4, 0.8), rand(0.2, 0.35), 0xdcd7eb, 0, 2);
       }
     }
+    if (pl.type === 'phantom') { // Hexen-Plattform: 2,6 s fest, blinkt, verschwindet 0,8 s, taucht wieder auf
+      pl.pt += dt; const c = pl.pt % 4.2;
+      let o = c < 2.1 ? 1 : c < 2.6 ? (Math.floor(c * 14) % 2 ? 0.45 : 1) : c < 3.1 ? 1 - (c - 2.6) / 0.5 : c < 3.9 ? 0 : (c - 3.9) / 0.3;
+      pl.off = c >= 3.0 && c < 3.95;
+      for (const m of pl.mats) m.opacity = o * 0.92;
+      pl.obj.visible = o > 0.02;
+      if (pl.off && p.ground === pl) { p.onGround = false; p.ground = null; }
+    }
     if (pl.type === 'hot') {
       if (p.ground === pl && state === 'play') {
         pl.heat += dt;
@@ -1753,8 +1832,8 @@ function update(dt) {
       const k = clamp(pl.heat / 1.3, 0, 1);
       if (Math.abs(k - pl.heatK) > 0.01 || (k === 0 && pl.heatK !== 0)) { // Farben nur neu mischen, wenn sich die Hitze ändert
         pl.heatK = k;
-        pl.mats[0].color.setHex(0x5a4a6b).lerp(tmpC.setHex(0xff4a1c), k); pl.mats[0].emissive.setHex(0x000000).lerp(tmpC.setHex(0x801000), k);
-        pl.mats[1].color.setHex(0x8a76a0).lerp(tmpC.setHex(0xffd25a), k); pl.mats[1].emissive.setHex(0x000000).lerp(tmpC.setHex(0xa03000), k);
+        pl.mats[0].color.setHex(W.rock[0]).lerp(tmpC.setHex(0xff4a1c), k); pl.mats[0].emissive.setHex(0x000000).lerp(tmpC.setHex(0x801000), k);
+        pl.mats[1].color.setHex(W.rock[1]).lerp(tmpC.setHex(0xffd25a), k); pl.mats[1].emissive.setHex(0x000000).lerp(tmpC.setHex(0xa03000), k);
       }
     }
     if (pl.spr > 0) { pl.spr = Math.max(0, pl.spr - dt * 4); }
@@ -1779,7 +1858,7 @@ function update(dt) {
   if (L.sparkT <= 0 && L.freeze <= 0) {
     L.sparkT = rand(0.02, 0.07);
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 9;
-    GS.spawn(p.x * 0.3 + Math.cos(a) * r, L.y + 0.1, p.z * 0.3 + Math.sin(a) * r, rand(-0.5, 0.5), rand(2, 6), rand(-0.5, 0.5), rand(0.5, 1.2), rand(0.05, 0.12), Math.random() < 0.5 ? 0xffd23f : 0xff7a2f, 6);
+    GS.spawn(p.x * 0.3 + Math.cos(a) * r, L.y + 0.1, p.z * 0.3 + Math.sin(a) * r, rand(-0.5, 0.5), rand(2, 6), rand(-0.5, 0.5), rand(0.5, 1.2), rand(0.05, 0.12), Math.random() < 0.5 ? W.lava[2] : W.lava[1], 6);
   }
   g.emberT -= dt;
   if (g.emberT <= 0) { g.emberT = rand(0.05, 0.12); GS.spawn(rand(-9, 9), camera.position.y - 6, rand(-9, 9), rand(-0.3, 0.3), rand(1, 2.5), rand(-0.3, 0.3), rand(4, 7), rand(0.03, 0.06), 0xff9a4a); }
@@ -1788,7 +1867,16 @@ function update(dt) {
   if (g.danger > 0.55 && state === 'play') { g.beatT -= dt; if (g.beatT <= 0) { g.beatT = lerp(0.7, 0.35, g.danger); A.play('heart'); } }
 
   // Feuerbälle
-  if (state === 'play' && g.heightM > Math.max(8, 40 - g.off) && g.start <= 0 && L.freeze <= 0) {
+  // Eiswelt: Eiszapfen fallen von oben (statt Feuerbällen aus der Tiefe)
+  if (state === 'play' && g.world === 3 && g.heightM > 5 && g.start <= 0 && !g.won) {
+    g.iceT -= dt;
+    if (g.iceT <= 0) {
+      g.iceT = rand(2.6, 4.6) - Math.min(1.4, g.heightM / 180);
+      const a = Math.random() * Math.PI * 2, r = rand(0, 1.6);
+      g.ens.push(mkIcicle(p.x + Math.cos(a) * r, p.ground ? p.ground.top : p.y, p.z + Math.sin(a) * r));
+    }
+  }
+  if (state === 'play' && g.world !== 3 && g.heightM > Math.max(8, 40 - g.off) && g.start <= 0 && L.freeze <= 0) {
     g.fireT -= dt;
     if (g.fireT <= 0) {
       g.fireT = rand(2.5, 5) - Math.min(1.5, g.heightM / 300);
@@ -1826,16 +1914,29 @@ function update(dt) {
           e.warnObj.visible = false; e.obj.visible = true;
           const h = Math.max(4, p.y + 2.5 - L.y);
           e.vy = Math.sqrt(2 * GRAV * 0.5 * h); A.play('whoosh');
-          burst(GS, e.x, L.y, e.z, 16, [0xffd23f, 0xff7a2f], 5, 0.6, 0.12, 10, 0, 3);
+          burst(GS, e.x, L.y, e.z, 16, W.fire, 5, 0.6, 0.12, 10, 0, 3);
         }
       } else {
         e.vy -= GRAV * 0.5 * dt; e.y += e.vy * dt;
         setI(e, e.x, e.y, e.z);
-        GS.spawn(e.x + rand(-0.1, 0.1), e.y + rand(-0.1, 0.1), e.z + rand(-0.1, 0.1), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(0.25, 0.5), rand(0.1, 0.18), Math.random() < 0.5 ? 0xffd23f : 0xff5a1f);
-        if (e.vy < 0 && e.y < L.y - 0.3) { e.a = false; burst(GS, e.x, L.y, e.z, 10, [0xffd23f, 0xff7a2f], 4, 0.5, 0.1, 10, 0, 2); }
+        GS.spawn(e.x + rand(-0.1, 0.1), e.y + rand(-0.1, 0.1), e.z + rand(-0.1, 0.1), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(0.25, 0.5), rand(0.1, 0.18), Math.random() < 0.5 ? W.fire[0] : W.fire[1]);
+        if (e.vy < 0 && e.y < L.y - 0.3) { e.a = false; burst(GS, e.x, L.y, e.z, 10, W.fire, 4, 0.5, 0.1, 10, 0, 2); }
+      }
+    } else if (e.type === 'ice') {
+      if (e.warn > 0) { // Zapfen hängt oben und wackelt, Ring zeigt, wo er landet
+        e.warn -= dt;
+        e.warnObj.scale.setScalar(0.5 + (1.1 - e.warn) * 0.6); e.warnObj.visible = Math.floor(e.warn * 10) % 2 === 0;
+        snapI(e, e.x + Math.sin(e.t * 40) * 0.04, e.y, e.z);
+        if (e.warn <= 0) { e.warnObj.visible = false; A.play('whoosh'); }
+      } else {
+        e.vy -= 34 * dt; e.y += e.vy * dt; setI(e, e.x, e.y, e.z);
+        if (e.y <= e.ty + 0.3) { // zersplittert
+          e.a = false; A.play('crack');
+          burst(PS, e.x, e.ty + 0.2, e.z, 14, [0xe0faff, 0x9ae8ff], 4, 0.5, 0.1, 18, 0, 3);
+        }
       }
     }
-    if (state !== 'play' || (e.type === 'fire' && e.warn > 0)) continue;
+    if (state !== 'play' || ((e.type === 'fire' || e.type === 'ice') && e.warn > 0)) continue;
     const dx = p.x - e.x, dy = pcy - e.y, dz = p.z - e.z;
     if (dx * dx + dz * dz < 0.42 && Math.abs(dy) < 0.75) {
       if (p.rocket > 0 || (e.type === 'bat' && p.vy < 0 && p.y > e.y - 0.15)) {
@@ -1898,10 +1999,20 @@ function cleanupWorld() {
 }
 
 // ---------- DARSTELLUNG ----------
-const THEMES = [
-  { m: 0, c: 0x3a0f10, w: 0x5a2a30 }, { m: 120, c: 0x1c0b30, w: 0x3a2a55 },
-  { m: 300, c: 0x070b26, w: 0x2a2a50 }, { m: 500, c: 0x02030c, w: 0x1a1a30 },
-].map(t => ({ m: t.m, c: new THREE.Color(t.c), w: new THREE.Color(t.w) }));
+const WORLD_THEMES = WORLDS.map(wd => wd.themes.map(([m, c, w]) => ({ m, c: new THREE.Color(c), w: new THREE.Color(w) })));
+let THEMES = WORLD_THEMES[0];
+// Welt umfärben: Lava/Schleim/Eiswasser/Hexentrank, Wände, Himmel, Steine, Gegner
+let shownWorld = 0;
+function applyWorld(w) {
+  if (shownWorld === w) return;
+  shownWorld = w; W = WORLDS[w - 1]; THEMES = WORLD_THEMES[w - 1]; themeM = -999; lavaFrozenShown = null;
+  LC.dark.setHex(W.lava[0]); LC.mid.setHex(W.lava[1]); LC.hot.setHex(W.lava[2]);
+  hemi.groundColor.setHex(W.hemiG);
+  for (const k of ['normal', 'spring', 'hot']) { MATS[k].color.setHex(W.rock[0]); CAPS[k].color.setHex(W.rock[1]); }
+  MATS.floor.color.setHex(W.floor[0]); CAPS.floor.color.setHex(W.floor[1]);
+  batMat.color.setHex(W.bat[0]); wingMat.color.setHex(W.bat[1]); eyeGlowMat.color.setHex(W.bat[2]);
+  fireMat.color.setHex(W.fire[0]); fireGlowMat.color.setHex(W.fire[1]);
+}
 const bgC = new THREE.Color(), wC = new THREE.Color();
 let themeM = -999;
 function applyTheme(m) {
@@ -1917,7 +2028,7 @@ let lavaAcc = 1, lavaFrozenShown = null;
 function updateLavaMesh(dt) {
   const L = g.lava, t = g.t, frozen = L.freeze > 0, arr = lavaPos.array, col = lavaCol.array;
   lavaMesh.position.y = L.y;
-  if (frozen !== lavaFrozenShown) { lavaFrozenShown = frozen; lavaLight.color.set(frozen ? 0x6ac8ff : 0xff5a1a); }
+  if (frozen !== lavaFrozenShown) { lavaFrozenShown = frozen; lavaLight.color.set(frozen ? 0x6ac8ff : W.light); }
   // PERFORMANCE: die 2025 Wellen-Punkte höchstens 60× pro Sekunde (bei „Weniger Effekte“ 30×) neu berechnen –
   // auf 120-Hz-Handys halbiert das die Arbeit, sieht aber gleich aus.
   lavaAcc += dt;
@@ -1942,7 +2053,7 @@ function shadowHeight(x, z, y) {
   if (p.onGround && p.ground) return p.ground.top + p.ground.offY + 0.02; // PERFORMANCE: steht man, ist die Antwort klar
   let best = g.lava.y + 0.02;
   for (const pl of g.plats) {
-    if (pl.falling || pl.gone || pl.top > y + 0.01 || pl.top < best) continue;
+    if (pl.falling || pl.gone || pl.off || pl.top > y + 0.01 || pl.top < best) continue;
     const dx = x - pl.x, dz = z - pl.z;
     if (dx * dx + dz * dz < pl.r * pl.r) best = pl.top + 0.02;
   }
@@ -1994,7 +2105,7 @@ function updateHUD(dt) {
   if (chg('lw', lw)) {
     const k = lw.split(':')[0];
     H.lavaWarn.className = 'out ' + k;
-    H.lavaWarn.textContent = !lw ? '' : k === 'ice' ? '❄️ Lava gefroren' : `🔥 Lava ${dm} m unter dir`;
+    H.lavaWarn.textContent = !lw ? '' : k === 'ice' ? `❄️ ${W.haz} gefroren` : `${W.hazE} ${W.haz} ${dm} m unter dir`;
   }
   // Level-Fortschritt oben
   if (chg('lvl', g.heightM)) { H.hLvlBar.style.width = Math.min(100, g.heightM / g.goal * 100).toFixed(1) + '%'; }
@@ -2117,7 +2228,7 @@ function frame(now) {
     g.t += dt; PS.update(dt); GS.update(dt); updateRings(dt);
     const L = g.lava;
     L.sparkT -= dt;
-    if (L.sparkT <= 0) { L.sparkT = rand(0.02, 0.06); const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 9; GS.spawn(Math.cos(a) * r, L.y + 0.1, Math.sin(a) * r, 0, rand(2, 6), 0, rand(0.5, 1.2), rand(0.05, 0.12), Math.random() < 0.5 ? 0xffd23f : 0xff7a2f, 6); }
+    if (L.sparkT <= 0) { L.sparkT = rand(0.02, 0.06); const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 9; GS.spawn(Math.cos(a) * r, L.y + 0.1, Math.sin(a) * r, 0, rand(2, 6), 0, rand(0.5, 1.2), rand(0.05, 0.12), Math.random() < 0.5 ? W.lava[2] : W.lava[1], 6); }
     if (state === 'menu') {
       camYaw += dt * 0.25;
       L.y = -2.2 + Math.sin(g.t * 1.3) * 0.15;
@@ -2162,7 +2273,7 @@ function startGame() {
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
   shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
-  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m`;
+  $('hLvlT').textContent = `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   // Kamera-Hinweis nur kurz am Anfang zeigen
   const ch = $('camHint'); clearTimeout(camHintT); ch.classList.add('show');
   camHintT = setTimeout(() => ch.classList.remove('show'), 4500);
@@ -2185,16 +2296,21 @@ function gameOver(won = false) {
   // Level-Ergebnis: alle in dieser Runde geschafften Level mit Sternen
   const cl = g.cleared, rw = cl.reduce((a, c) => a + c.reward, 0);
   let lvHtml = cl.length ? `<b>${cl.length === 1 ? 'Level ' + cl[0].level : cl.length + ' Level'} geschafft!</b>` + (rw ? ` · Belohnung +${rw} 🪙` : '') + '<br>' : '';
-  lvHtml += won ? 'Alle 10 Level geschafft! 👑' : `Level ${g.level} · Ziel ${g.goal} m · noch ${Math.max(0, g.goal - g.heightM)} m`;
+  const nw = WORLDS[g.world];
+  lvHtml += won ? (nw ? `${W.e} Kapitel ${g.world} geschafft! ${nw.e} <b>Kapitel ${g.world + 1}: ${nw.n}</b> ist jetzt frei!` : 'Alle 4 Kapitel geschafft – du bist eine Legende! 👑')
+    : `${W.e} Kapitel ${g.world} · Level ${g.level} · Ziel ${g.goal} m · noch ${Math.max(0, g.goal - g.heightM)} m`;
   $('oLvl').innerHTML = lvHtml;
   const os = $('oStars'); os.classList.toggle('hidden', !cl.length); os.classList.toggle('many', cl.length > 1);
   let d = 0;
   os.innerHTML = cl.map(c => `<span class="sg">${cl.length > 1 ? '<small>L' + c.level + '</small>' : ''}` +
     [1, 2, 3].map(i => `<span class="${i <= c.stars ? '' : 'no'}" style="animation-delay:${0.2 + (d++) * 0.12}s">★</span>`).join('') + '</span>').join('');
   curLvl = won ? LEVELS.length : g.level; // „Nochmal“ startet beim Level, in dem man gestorben ist
-  $('againBtn').classList.remove('sec');
-  $('againBtn').textContent = won ? '↻ NOCHMAL' : `↻ LEVEL ${curLvl} NOCHMAL`;
-  $('overTitle').textContent = won ? 'ALLE LEVEL!' : g.deathBy === 'hit' ? 'K.O.!' : ['VERBRANNT!', 'GESCHMOLZEN!', 'ZU HEISS!', 'GEGRILLT!'][Math.random() * 4 | 0];
+  const nextCh = won && !!nw;
+  $('nextBtn').classList.toggle('hidden', !nextCh);
+  if (nextCh) $('nextBtn').textContent = `▶ KAPITEL ${g.world + 1}: ${nw.n.toUpperCase()}`;
+  $('againBtn').classList.toggle('sec', nextCh);
+  $('againBtn').textContent = won ? '↻ LEVEL 10 NOCHMAL' : `↻ LEVEL ${curLvl} NOCHMAL`;
+  $('overTitle').textContent = won ? (nw ? `KAPITEL ${g.world} ✔` : 'ALLE KAPITEL!') : g.deathBy === 'hit' ? 'K.O.!' : W.titles[Math.random() * W.titles.length | 0];
   $('recBadge').classList.toggle('hidden', !rec);
   $('oB').textContent = save.best + ' m';
   $('oCombo').textContent = 'x' + g.bestCombo;
@@ -2223,6 +2339,9 @@ const TIPS = [
   '💡 Freunde einladen: Bestenliste → ＋ Gruppe → Code teilen.',
   '💡 Ohne ein Leben zu verlieren gibt es ⭐⭐⭐ für das Level.',
   '💡 Nach dem Level-Ziel geht es direkt weiter zum nächsten Level!',
+  '💡 Schaffe Level 10, dann wird das nächste Kapitel frei: Schleim, Eis und Hexen warten!',
+  '💡 Eiswelt: Siehst du einen blauen Ring, spring weg – gleich fällt ein Eiszapfen!',
+  '💡 Hexenwelt: Blinkt eine lila Plattform, verschwindet sie gleich.',
   '💡 Mythische Skins sind die seltensten – den 👑 Lavakönig gibt es nur für alle 10 Level.',
 ];
 let tipI = Math.floor(Date.now() / 864e5) % TIPS.length; // „Tipp des Tages“
@@ -2234,12 +2353,13 @@ function refreshMenu() {
   $('mName').textContent = save.name || 'Name festlegen';
   $('mNameLbl').textContent = save.name ? 'Name ändern' : 'Name festlegen';
   // Nächstes Ziel: das erste Level, das noch nicht geschafft ist
-  const done = LEVELS.filter((l, i) => save.lvl.stars[i + 1]).length;
-  const nextLv = Math.min(save.lvl.unlocked, LEVELS.length);
-  $('mGoal').textContent = done >= LEVELS.length ? 'alle Level ✔' : 'Level ' + nextLv;
-  $('mGoalBar').style.width = Math.round(done / LEVELS.length * 100) + '%';
-  $('mGoalTxt').textContent = done >= LEVELS.length ? `Alle 10 Level geschafft! 🏆 Rekord: ${save.best} m`
-    : `🏁 Erreiche ${LEVELS[nextLv - 1].goal} m · ${done}/10 Level geschafft`;
+  const total = WORLDS.length * LEVELS.length;
+  let done = 0; for (let w = 1; w <= WORLDS.length; w++) done += LEVELS.filter((l, i) => prog(w).stars[i + 1]).length;
+  const cw = currentWorld(), nextLv = Math.min(prog(cw).unlocked, LEVELS.length), allDone = done >= total;
+  $('mGoal').textContent = allDone ? 'alles geschafft ✔' : `${WORLDS[cw - 1].e} Kapitel ${cw} · Level ${nextLv}`;
+  $('mGoalBar').style.width = Math.round(done / total * 100) + '%';
+  $('mGoalTxt').textContent = allDone ? `Alle 4 Kapitel geschafft! 🏆 Rekord: ${save.best} m`
+    : `🏁 Erreiche ${LEVELS[nextLv - 1].goal} m · ${done}/${total} Level geschafft`;
   $('mRank').textContent = save.lastRank && save.lastRankSeason === save.season ? `🌍 Platz ${save.lastRank}` : '';
   $('mTip').textContent = TIPS[tipI];
 }
@@ -2266,21 +2386,23 @@ $('helpBack').onclick = $('helpBack2').onclick = () => { A.play('click'); show('
 function levelClear() {
   const p = g.p, n = g.level, lost = g.respawns - g.lvlResp;
   const st = lost === 0 ? 3 : lost === 1 ? 2 : 1; // Sterne: nur Leben, die in diesem Level verbraucht wurden
-  const reward = save.lvl.stars[n] ? 0 : 20 * n;    // Belohnung nur beim ersten Mal
-  save.lvl.stars[n] = Math.max(save.lvl.stars[n] | 0, st);
-  if (n < LEVELS.length) save.lvl.unlocked = Math.max(save.lvl.unlocked, n + 1);
+  const pr = prog(g.world);
+  const reward = pr.stars[n] ? 0 : worldReward(g.world, n); // Belohnung nur beim ersten Mal (spätere Kapitel geben mehr)
+  pr.stars[n] = Math.max(pr.stars[n] | 0, st);
+  if (n < LEVELS.length) pr.unlocked = Math.max(pr.unlocked, n + 1);
   save.coins += reward;
   g.cleared.push({ level: n, stars: st, reward });
   confetti(p.x, p.y, p.z, 90); A.play('milestone'); flash('#7dff8a', 0.3); vib([30, 40, 60]); g.bonus += 250;
   if (n >= LEVELS.length) { // alle Level geschafft -> Runde endet mit Sieg
     g.won = true; g.winT = 1.8;
-    banner('ALLE LEVEL!', '#ff4dff', 'Du bist der Lavakönig! 👑');
+    const nw = WORLDS[g.world]; // nächstes Kapitel (falls es eins gibt)
+    banner(`KAPITEL ${g.world} ✔`, '#ff4dff', nw ? `${nw.e} Kapitel ${g.world + 1}: ${nw.n} ist frei!` : 'Alle Kapitel geschafft! 👑');
     unlockSkins(); storeSave(); return;
   }
   const lv = LEVELS[n];
-  g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava; g.lvlResp = g.respawns;
+  g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava * W.lavaK; g.lvlResp = g.respawns;
   banner(`LEVEL ${n} ✔`, '#7dff8a', `Weiter zu Level ${n + 1} – 🏁 ${lv.goal} m` + (reward ? ` · +${reward} 🪙` : ''));
-  $('hLvlT').textContent = `Level ${g.level} · 🏁 ${g.goal} m`;
+  $('hLvlT').textContent = `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   shown.lvl = -1; // Fortschrittsbalken neu zeichnen
   storeSave();
 }
@@ -2298,21 +2420,41 @@ function unlockSkins() {
 // ---------- LEVEL WÄHLEN ----------
 function openLevels() {
   A.init(); A.play('click');
+  if (!worldOpen(curWorld)) curWorld = currentWorld();
   if (state !== 'menu') { A.stopMusic(); state = 'menu'; newGame(); setPlayUI(false); $('hud').classList.add('hidden'); $('count').textContent = ''; }
-  if (curLvl > save.lvl.unlocked) curLvl = save.lvl.unlocked;
+  else if (g.world !== curWorld) newGame(); // Hintergrund zeigt die gewählte Welt
+  if (curLvl > prog(curWorld).unlocked) curLvl = prog(curWorld).unlocked;
   if (!curLvl || curLvl < 1) curLvl = 1;
   buildLevels(); show('levels'); $('levels').scrollTop = 0;
 }
 function buildLevels() {
+  // Kapitel-Auswahl
+  const tabs = $('chTabs'); tabs.innerHTML = '';
+  WORLDS.forEach((wd, i) => {
+    const w = i + 1, open = worldOpen(w), done = LEVELS.filter((l, k) => prog(w).stars[k + 1]).length;
+    const b = document.createElement('button');
+    b.className = 'ch' + (w === curWorld ? ' sel' : '') + (open ? '' : ' lock');
+    b.style.setProperty('--wc', wd.css);
+    b.innerHTML = `<i>${open ? wd.e : '🔒'}</i><b>Kapitel ${w}</b><small>${open ? done + '/10' : wd.n}</small>`;
+    b.onclick = () => {
+      if (!open) { A.play('hurt'); toastMsg(`Schaffe erst Level 10 in Kapitel ${w - 1}! 🔒`); return; }
+      if (w === curWorld) return;
+      A.play('click'); vib(8); curWorld = w; curLvl = Math.min(prog(w).unlocked, LEVELS.length); newGame(); buildLevels();
+    };
+    tabs.append(b);
+  });
+  const wd = WORLDS[curWorld - 1];
+  $('lvWorld').innerHTML = `<b style="color:${wd.css}">${wd.e} ${wd.n}</b><small>${['Steigende Lava, Feuerbälle und Fledermäuse', 'Klebrige Schleim-Plattformen bremsen dich', 'Rutschiges Eis und fallende Eiszapfen', 'Verschwindende Hexen-Plattformen und schnelle Fledermäuse'][curWorld - 1]}</small>`;
   const grid = $('lvGrid'); grid.innerHTML = '';
+  const pr = prog(curWorld);
   LEVELS.forEach((l, i) => {
-    const n = i + 1, lock = n > save.lvl.unlocked, st = save.lvl.stars[n] | 0;
+    const n = i + 1, lock = n > pr.unlocked, st = pr.stars[n] | 0;
     const b = document.createElement('button');
     b.className = 'lv' + (lock ? ' lock' : '') + (n === curLvl ? ' sel' : '');
     b.innerHTML = lock ? `<b>🔒</b><small>🏁 ${l.goal} m</small><i></i>`
       : `<b>${n}</b><small>🏁 ${l.goal} m</small><i>${[1, 2, 3].map(k => k <= st ? '★' : '<span class="no">★</span>').join('')}</i>`;
     b.onclick = () => {
-      if (lock) { A.play('hurt'); toastMsg(`Schaffe erst Level ${save.lvl.unlocked}! 🔒`); return; }
+      if (lock) { A.play('hurt'); toastMsg(`Schaffe erst Level ${pr.unlocked}! 🔒`); return; }
       A.play('click'); vib(8); curLvl = n; buildLevels();
     };
     grid.append(b);
@@ -2332,7 +2474,7 @@ function livesHtml(n, using = false) {
 function afterDeath() {
   if (g.lives <= 0) { gameOver(); return; }
   state = 'ask'; setPlayUI(false); H.lavaWarn.textContent = ''; shown.lw = 0; H.combo.innerHTML = ''; H.combo.dataset.c = ''; H.bar = null;
-  $('rWhy').textContent = g.deathBy === 'lava' ? '🔥 In die Lava gefallen!' : '💥 Erwischt!';
+  $('rWhy').textContent = g.deathBy === 'lava' ? `${W.hazE} ${W.into}` : '💥 Erwischt!';
   $('rLives').innerHTML = livesHtml(g.lives, true);
   $('rInfo').textContent = `Du bist bei ${g.heightM} m. Für 1 ❤ geht es genau dort weiter.`;
   show('respawn'); A.play('heart');
@@ -2349,7 +2491,7 @@ function enemyNear(x, y, z, r) {
   return false;
 }
 // benutzbar = steht fest, ist nicht heiß und liegt nicht in der Lava (zu nahe Lava wird beim Respawn abgesenkt)
-const platUsable = pl => !pl.falling && !pl.gone && !pl.trig && pl.type !== 'hot' && pl.top > g.lava.y + 0.4;
+const platUsable = pl => !pl.falling && !pl.gone && !pl.trig && pl.type !== 'hot' && pl.type !== 'phantom' && pl.top > g.lava.y + 0.4;
 // Sichere Stelle suchen: zuerst genau die Todesstelle, sonst die nächste sichere Plattform
 function findSafeSpot(d) {
   // 1) Genau an der Todesstelle, wenn darunter eine sichere Plattform ist (kein Abgrund, keine Lava)
@@ -2377,7 +2519,7 @@ function findSafeSpot(d) {
     if (sc < bestScore) { bestScore = sc; best = pl; }
   }
   // 3) Notfall: irgendeine Plattform über der Lava (die Lava wird gleich abgesenkt)
-  if (!best) for (const pl of g.plats) if (!pl.falling && !pl.gone && (!best || Math.abs(pl.top - d.y) < Math.abs(best.top - d.y))) best = pl;
+  if (!best) for (const pl of g.plats) if (!pl.falling && !pl.gone && pl.type !== 'phantom' && (!best || Math.abs(pl.top - d.y) < Math.abs(best.top - d.y))) best = pl;
   if (!best) { best = mkPlat(clamp(d.x, -PLAT_R, PLAT_R), Math.max(d.y, g.lava.y + SAFE_LAVA + 1), clamp(d.z, -PLAT_R, PLAT_R), 1.3, 'normal'); g.plats.push(best); }
   return { x: best.x, y: best.top, z: best.z, pl: best, exact: false };
 }
@@ -2851,6 +2993,7 @@ function buildSettings() {
 
 $('playBtn').onclick = openLevels;
 $('againBtn').onclick = () => startGame();
+$('nextBtn').onclick = () => { curWorld = Math.min(WORLDS.length, curWorld + 1); curLvl = 1; openLevels(); };
 $('shopBack').onclick = () => { A.play('click'); refreshMenu(); show('menu'); };
 $('setBtn').onclick = () => { A.init(); A.play('click'); settingsFrom = 'more'; buildSettings(); show('settings'); };
 $('pSetBtn').onclick = () => { A.play('click'); settingsFrom = 'pause'; buildSettings(); show('settings'); };
