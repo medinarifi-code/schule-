@@ -303,6 +303,9 @@
   .inp { width: min(300px, 86vw); padding: 14px 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,.3); background: rgba(0,0,0,.45); color: #fff; font: 800 20px system-ui, sans-serif; text-align: center; user-select: text; -webkit-user-select: text; touch-action: auto; }
   .inp:focus { outline: none; border-color: #ffb347; }
   .errTxt { color: #ff9a9a; font-weight: 700; min-height: 20px; }
+  .acctBox { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .acctBox.hidden { display: none !important; }
+  .acctHint { opacity: .7; max-width: 300px; text-align: center; }
   .box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.05); }
   .box h3 { font-size: 18px; }
   .rankBox { font-size: 17px; font-weight: 800; background: rgba(0,0,0,.4); padding: 10px 16px; border-radius: 14px; line-height: 1.5; }
@@ -377,6 +380,7 @@
 <div id="more" class="screen hidden">
   <h2>MEHR</h2>
   <div class="mlist">
+    <button class="mitem" id="mAcctBtn"><span class="mi">👤</span><span><b id="mAcctLbl">Anmelden</b><small id="mAcctSub">Account erstellen – Fortschritt nie verlieren</small></span><span class="chev">›</span></button>
     <button class="mitem" id="mCodeBtn"><span class="mi">🎁</span><span><b>Code einlösen</b><small>Geschenk-Codes für Münzen und Skins</small></span><span class="chev">›</span></button>
     <button class="mitem" id="mNameBtn"><span class="mi">✏️</span><span><b id="mNameLbl">Name festlegen</b><small>So erscheinst du in der Bestenliste</small></span><span class="chev">›</span></button>
     <button class="mitem" id="setBtn"><span class="mi">⚙️</span><span><b>Einstellungen</b><small>Ton, Musik, Vibration, Grafik, Kamera</small></span><span class="chev">›</span></button>
@@ -452,6 +456,25 @@
   <div id="nameErr" class="errTxt"></div>
   <button class="btn big" id="nameOk">✔ Fertig</button>
   <button class="btn sec" id="nameBack">Zurück</button>
+</div>
+<div id="acctScr" class="screen hidden">
+  <h2>👤 ACCOUNT</h2>
+  <div id="acctOut" class="acctBox">
+    <div class="sub">Mit einem Account sind deine Münzen, Skins, Level und dein Name auf jedem Gerät wieder da – auch wenn du die App löschst.</div>
+    <input id="acctUser" class="inp" maxlength="16" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Benutzername">
+    <input id="acctPass" class="inp" type="password" maxlength="40" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)">
+    <div id="acctErr" class="errTxt"></div>
+    <button class="btn big" id="acctLogin">Anmelden</button>
+    <button class="btn" id="acctReg">✨ Neuen Account erstellen</button>
+    <small class="acctHint">🔒 Merk dir dein Passwort gut – es kann nicht zurückgesetzt werden.</small>
+  </div>
+  <div id="acctIn" class="acctBox hidden">
+    <div class="sub">Angemeldet als <b id="acctName"></b> ✔<br><small style="opacity:.75">Dein Fortschritt wird automatisch online gespeichert.</small></div>
+    <div id="acctInfo" class="errTxt" style="color:#9affb0"></div>
+    <button class="btn" id="acctSync">☁️ Jetzt speichern</button>
+    <button class="btn sec" id="acctLogout">Abmelden</button>
+  </div>
+  <button class="btn sec" id="acctBack">Zurück</button>
 </div>
 <div id="codeScr" class="screen hidden">
   <h2>🎁 CODE EINLÖSEN</h2>
@@ -581,7 +604,9 @@ const worldReward = (w, n) => Math.round(20 * n * (1 + 0.5 * (w - 1)));
 function currentWorld() { for (let w = 1; w <= WORLDS.length; w++) if (worldOpen(w) && !prog(w).stars[LEVELS.length]) return w; return WORLDS.length; }
 let curLvl = 1, curWorld = currentWorld(); // gewähltes Level und Kapitel
 let W = WORLDS[curWorld - 1];          // Daten der aktuell gezeigten Welt
-function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
+let noStore = false, cloudApplying = false; // noStore: Seite lädt gleich neu (Account-Wechsel) -> nichts mehr überschreiben
+function writeLocal() { if (noStore) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* egal */ } }
+function storeSave() { if (save.acct && !cloudApplying && !noStore) { save.dirty = true; scheduleCloud(); } writeLocal(); }
 
 // ---------- SKINS ----------
 // rar: c = Gewöhnlich, r = Selten, e = Episch, l = Legendär, m = Mythisch (am seltensten)
@@ -2245,7 +2270,7 @@ function frame(now) {
   if (state === 'play') A.updateMusic(g.danger);
   adaptQuality(dt);
   // Hinter Bestenliste, Namen und Einstellungen reicht ein langsames Hintergrundbild (spart Akku)
-  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr' || uiScreen === 'more' || uiScreen === 'help' || uiScreen === 'levels') && (++slowFrame % 6)) return;
+  if ((uiScreen === 'board' || uiScreen === 'nameScr' || uiScreen === 'settings' || uiScreen === 'codeScr' || uiScreen === 'acctScr' || uiScreen === 'more' || uiScreen === 'help' || uiScreen === 'levels') && (++slowFrame % 6)) return;
   render(dt);
 }
 let slowFrame = 0;
@@ -2354,6 +2379,8 @@ function refreshMenu() {
   $('mDot').style.background = sk.css; $('mDot').style.color = sk.css;
   $('mName').textContent = save.name || 'Name festlegen';
   $('mNameLbl').textContent = save.name ? 'Name ändern' : 'Name festlegen';
+  $('mAcctLbl').textContent = save.acct ? 'Account: ' + save.acct : 'Anmelden';
+  $('mAcctSub').textContent = save.acct ? 'Angemeldet ✔ – Fortschritt wird online gespeichert' : 'Account erstellen – Fortschritt nie verlieren';
   // Nächstes Ziel: das erste Level, das noch nicht geschafft ist
   const total = WORLDS.length * LEVELS.length;
   let done = 0; for (let w = 1; w <= WORLDS.length; w++) done += LEVELS.filter((l, i) => prog(w).stars[i + 1]).length;
@@ -3007,15 +3034,135 @@ $('overMenuBtn').onclick = toMenu;
 $('pauseBtn').addEventListener('touchstart', e => { e.preventDefault(); pauseGame(); }, { passive: false });
 $('pauseBtn').addEventListener('click', pauseGame);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (state === 'play') pauseGame(); if (A.ctx) A.ctx.suspend(); }
-  else { if (A.ctx) A.ctx.resume(); checkUpdate(); }
+  if (document.hidden) { if (state === 'play') pauseGame(); if (A.ctx) A.ctx.suspend(); pushCloud(true).catch(() => {}); }
+  else { if (A.ctx) A.ctx.resume(); checkUpdate(); pullCloud(); }
 });
+
+// ---------- ACCOUNT (Benutzername + Passwort, Spielstand online) ----------
+const DEVICE_KEYS = ['sound', 'music', 'vib', 'shake', 'lowfx', 'camSens', 'tut', 'acct', 'cloudT', 'dirty']; // bleiben auf dem Gerät
+let cloudTimer = 0, cloudBusy = false, cloudPulling = false;
+function cloudData() { const d = {}; for (const k in save) if (!DEVICE_KEYS.includes(k)) d[k] = save[k]; return d; }
+function scheduleCloud(ms = 5000) { clearTimeout(cloudTimer); cloudTimer = setTimeout(() => pushCloud().catch(() => {}), ms); }
+// Spielstand hochladen (wenn sich etwas geändert hat)
+async function pushCloud(now = false) {
+  if (!save.acct || !save.dirty || cloudBusy || noStore || !navigator.onLine) return false;
+  if (state === 'play' && !now) { scheduleCloud(10000); return false; } // nicht mitten in der Runde
+  cloudBusy = true; clearTimeout(cloudTimer);
+  try {
+    const O = await loadOnline(), t = Date.now();
+    if (await O.saveCloud(cloudData(), t)) { save.cloudT = t; save.dirty = false; writeLocal(); return true; }
+  } catch (e) { scheduleCloud(30000); throw e; } finally { cloudBusy = false; }
+  return false;
+}
+// Fortschritt zusammenführen: base = Stand aus dem Account, o = dieses Gerät. Nichts Geschafftes geht verloren.
+function mergeProgress(base, o) {
+  const r = Object.assign({}, base);
+  for (const k of ['best', 'bestScore', 'games', 'coins']) r[k] = Math.max(base[k] | 0, o[k] | 0);
+  r.ownedIds = [...new Set([...(base.ownedIds || ['kiesel']), ...(o.ownedIds || [])])];
+  const mp = (a, b) => {
+    a = a || { unlocked: 1, stars: {} }; b = b || { unlocked: 1, stars: {} };
+    const st = Object.assign({}, a.stars); for (const n in b.stars || {}) st[n] = Math.max(st[n] | 0, b.stars[n] | 0);
+    return { unlocked: Math.max(a.unlocked | 0, b.unlocked | 0), stars: st };
+  };
+  r.lvl = mp(base.lvl, o.lvl); r.ch = {};
+  for (const w of new Set([...Object.keys(base.ch || {}), ...Object.keys(o.ch || {})])) r.ch[w] = mp((base.ch || {})[w], (o.ch || {})[w]);
+  return r;
+}
+// Neuen Spielstand übernehmen: speichern und Seite neu laden (so passt alles sofort zusammen)
+function applyCloud(data, extra) {
+  const d = Object.assign({}, data, extra);
+  for (const k of DEVICE_KEYS) if (k in save && !(k in (extra || {}))) d[k] = save[k];
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
+  noStore = true; clearTimeout(cloudTimer);
+  setTimeout(() => location.reload(), 900);
+}
+// Beim Start / bei Rückkehr: Gibt es im Account einen neueren Stand (anderes Gerät)?
+async function pullCloud() {
+  if (!save.acct || cloudPulling || noStore || !navigator.onLine) return;
+  if (state !== 'menu' || (uiScreen !== 'menu' && uiScreen !== 'levels' && uiScreen !== 'more')) return;
+  cloudPulling = true;
+  try {
+    const O = await loadOnline();
+    if (!(await O.account())) { save.acct = ''; save.dirty = false; writeLocal(); refreshMenu(); toastMsg('Du wurdest abgemeldet.'); return; }
+    const c = await O.loadCloud();
+    if (c && c.t > (+save.cloudT || 0)) {
+      if (state !== 'menu') return;
+      const data = save.dirty ? mergeProgress(c.data, cloudData()) : c.data;
+      toastMsg('☁️ Spielstand aus deinem Account geladen');
+      applyCloud(data, { cloudT: c.t, dirty: !!save.dirty });
+    } else if (save.dirty) await pushCloud();
+  } catch (e) { /* offline – später nochmal */ } finally { cloudPulling = false; }
+}
+
+let acctBusy = false;
+function showAcct(msg = '') {
+  const inn = !!save.acct;
+  $('acctOut').classList.toggle('hidden', inn); $('acctIn').classList.toggle('hidden', !inn);
+  $('acctName').textContent = save.acct || ''; $('acctErr').textContent = msg; $('acctInfo').textContent = '';
+  $('acctPass').value = ''; show('acctScr');
+}
+function acctErrMsg(e) {
+  const c = String((e && (e.code || e.message)) || e);
+  if (c === 'user-taken') return 'Diesen Benutzernamen gibt es schon. Ist es deiner? Dann tippe auf „Anmelden“.';
+  if (c === 'bad-login') return 'Benutzername oder Passwort stimmt nicht.';
+  if (c === 'weak-password') return 'Das Passwort braucht mindestens 6 Zeichen.';
+  if (c === 'too-many') return 'Zu viele Versuche – warte kurz und probier es dann nochmal.';
+  if (c.includes('operation-not-allowed')) return 'Anmelden mit Passwort ist im Firebase-Projekt ausgeschaltet. 🔧';
+  return errMsg(e);
+}
+function acctInput() {
+  const u = $('acctUser').value.trim().toLowerCase(), p = $('acctPass').value;
+  if (!/^[a-z0-9_]{3,16}$/.test(u)) return { err: 'Benutzername: 3–16 Zeichen, nur Buchstaben (a–z), Zahlen und _' };
+  if (cleanName(u).err) return { err: 'Dieser Benutzername ist leider nicht erlaubt.' };
+  if (p.length < 6) return { err: 'Das Passwort braucht mindestens 6 Zeichen.' };
+  return { u, p };
+}
+async function acctDo(kind) {
+  if (acctBusy) return;
+  const r = acctInput(), err = $('acctErr');
+  if (r.err) { err.textContent = r.err; A.play('hurt'); return; }
+  const btn = $(kind === 'reg' ? 'acctReg' : 'acctLogin'), label = btn.textContent;
+  acctBusy = true; btn.disabled = true; btn.textContent = '⏳ Einen Moment…'; err.textContent = '';
+  try {
+    const O = await loadOnline();
+    if (kind === 'reg') {
+      save.acct = await O.register(r.u, r.p); save.dirty = true; writeLocal();
+      await pushCloud(true).catch(() => {});
+      A.play('buy'); $('acctPass').blur(); refreshMenu(); showAcct();
+      $('acctInfo').textContent = 'Account erstellt! Dein Fortschritt ist jetzt sicher. 🎉';
+    } else {
+      const u = await O.login(r.u, r.p), c = await O.loadCloud();
+      A.play('buy'); $('acctPass').blur();
+      const data = c ? mergeProgress(c.data, cloudData()) : cloudData();
+      $('acctErr').style.color = '#9affb0'; $('acctErr').textContent = 'Willkommen zurück, ' + u + '! Spielstand wird geladen …';
+      applyCloud(data, { acct: u, cloudT: c ? c.t : 0, dirty: true });
+    }
+  } catch (e) { err.style.color = ''; err.innerHTML = acctErrMsg(e); A.play('hurt'); vib(60); }
+  finally { acctBusy = false; btn.disabled = false; btn.textContent = label; }
+}
+$('mAcctBtn').onclick = () => { A.init(); A.play('click'); $('acctErr').style.color = ''; showAcct(); };
+$('acctBack').onclick = () => { A.play('click'); $('acctUser').blur(); $('acctPass').blur(); refreshMenu(); show('more'); };
+$('acctLogin').onclick = () => acctDo('login');
+$('acctReg').onclick = () => acctDo('reg');
+$('acctPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('acctLogin').click(); });
+$('acctSync').onclick = async () => {
+  A.play('click'); save.dirty = true; const info = $('acctInfo'); info.textContent = '⏳ Speichere …';
+  try { info.textContent = (await pushCloud(true)) ? 'Gespeichert ✔' : 'Gerade nicht möglich – später nochmal.'; }
+  catch (e) { info.innerHTML = acctErrMsg(e); }
+};
+$('acctLogout').onclick = async () => {
+  if (!confirm('Abmelden? Dein Fortschritt bleibt in deinem Account gespeichert. Auf diesem Gerät startest du dann als neuer Gast.')) return;
+  A.play('click'); const info = $('acctInfo'); info.textContent = '⏳ Speichere und melde ab …';
+  try { await pushCloud(true); const O = await loadOnline(); await O.logout(); }
+  catch (e) { info.innerHTML = acctErrMsg(e); return; }
+  info.textContent = 'Abgemeldet ✔'; applyCloud({}, { acct: '', cloudT: 0, dirty: false }); // nur Geräte-Einstellungen bleiben
+};
 
 // ---------- AUTOMATISCHE UPDATE-PRÜFUNG ----------
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.1'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.2'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
@@ -3040,6 +3187,7 @@ window.LR = { get g() { return g; }, get state() { return state; }, startGame, c
 
 unlockSkins(); newGame(); refreshMenu(); joyHome(); show('menu');
 setTimeout(checkUpdate, 1500);
+setTimeout(pullCloud, 1000); // angemeldet? Dann Stand aus dem Account holen
 requestAnimationFrame(t => { last = t; frame(t); });
 </script>
 </body>

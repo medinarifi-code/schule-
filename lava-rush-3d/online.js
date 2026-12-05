@@ -7,7 +7,10 @@
 import { auth, db } from "../js/firebase.js";
 import {
   signInAnonymously,
-  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  linkWithCredential,
+  EmailAuthProvider,
+  signOut,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   doc, getDoc, setDoc, deleteDoc, runTransaction, serverTimestamp, collection, query, where, orderBy, limit, getDocs, getCountFromServer,
@@ -17,6 +20,7 @@ const PLAYERS = "lavaPlayers"; // ein Dokument pro Spieler (Dokument-ID = anonym
 const GROUPS = "lavaGroups";   // Freundes-Gruppen (Dokument-ID = 6-stelliger Code)
 const CODES = "lavaCodes";     // Geschenk-Codes vom Admin
 const NAMES = "lavaNames";     // reservierte Namen (Dokument-ID = Name klein, ohne Leerzeichen) -> jeder Name nur einmal
+const SAVES = "lavaSaves";     // Spielstände von Accounts (Dokument-ID = Nutzer-ID)
 
 let uidPromise = null;
 let myUid = null;
@@ -25,16 +29,15 @@ let myUid = null;
 const withTimeout = (p, ms = 12000) =>
   Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 
-// Anonym anmelden (wie die Schul-App) und die Nutzer-ID liefern
+// Angemeldeten Nutzer liefern: ein Account (falls angemeldet), sonst anonym (wie die Schul-App)
 function ready() {
   if (!uidPromise) {
-    uidPromise = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("timeout")), 15000);
-      const stop = onAuthStateChanged(auth, (user) => {
-        if (user) { clearTimeout(timer); stop(); myUid = user.uid; resolve(user.uid); }
-      });
-      signInAnonymously(auth).catch((e) => { clearTimeout(timer); reject(e); });
-    }).catch((e) => { uidPromise = null; throw e; });
+    uidPromise = withTimeout((async () => {
+      await auth.authStateReady();
+      if (!auth.currentUser) await signInAnonymously(auth);
+      myUid = auth.currentUser.uid;
+      return myUid;
+    })(), 15000).catch((e) => { uidPromise = null; throw e; });
   }
   return uidPromise;
 }
@@ -175,4 +178,72 @@ export async function createGroup(name) {
     return code;
   }
   throw new Error("Kein freier Code gefunden – bitte nochmal versuchen.");
+}
+
+// ============================================================
+//  ACCOUNTS: Benutzername + Passwort, Spielstand online
+// ============================================================
+// Benutzername -> interne Anmelde-Adresse (es wird nie eine E-Mail verschickt)
+export const userKey = (u) => String(u).trim().toLowerCase();
+const userMail = (u) => "lava." + userKey(u) + "@" + (auth.app.options.authDomain || "lavarush.app");
+const authErr = (e) => {
+  const c = String((e && e.code) || "");
+  if (c.includes("email-already-in-use") || c.includes("credential-already-in-use")) return fail("user-taken");
+  if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found") || c.includes("invalid-email")) return fail("bad-login");
+  if (c.includes("weak-password")) return fail("weak-password");
+  if (c.includes("too-many-requests")) return fail("too-many");
+  return e;
+};
+
+// Wer ist angemeldet? Liefert den Benutzernamen oder "" (Gast)
+export async function account() {
+  await withTimeout(auth.authStateReady());
+  const u = auth.currentUser;
+  if (!u || u.isAnonymous || !u.email) return "";
+  return u.email.replace(/^lava\./, "").replace(/@.*$/, "");
+}
+
+// Neuen Account anlegen. Das bisherige (anonyme) Profil wird übernommen:
+// Name, Bestenliste, Gruppen und eingelöste Codes bleiben erhalten.
+export async function register(user, pass) {
+  await ready();
+  const cred = EmailAuthProvider.credential(userMail(user), pass);
+  try {
+    const cur = auth.currentUser;
+    if (cur && cur.isAnonymous) await withTimeout(linkWithCredential(cur, cred));
+    else throw fail("already-logged-in");
+  } catch (e) { throw authErr(e); }
+  myUid = auth.currentUser.uid; uidPromise = Promise.resolve(myUid);
+  return userKey(user);
+}
+
+// Mit bestehendem Account anmelden (z. B. auf einem neuen Gerät)
+export async function login(user, pass) {
+  await withTimeout(auth.authStateReady());
+  try { await withTimeout(signInWithEmailAndPassword(auth, userMail(user), pass)); } catch (e) { throw authErr(e); }
+  myUid = auth.currentUser.uid; uidPromise = Promise.resolve(myUid);
+  return userKey(user);
+}
+
+// Abmelden -> danach wieder als neuer Gast (anonym)
+export async function logout() {
+  await withTimeout(signOut(auth));
+  uidPromise = null; myUid = null;
+  await ready();
+}
+
+// Spielstand des Accounts laden: { data, t } oder null
+export async function loadCloud() {
+  if (!(await account())) return null;
+  const snap = await withTimeout(getDoc(doc(db, SAVES, auth.currentUser.uid)));
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  try { return { data: JSON.parse(d.data), t: +d.t || 0 }; } catch (e) { return null; }
+}
+
+// Spielstand des Accounts speichern (t = Zeitpunkt der Änderung)
+export async function saveCloud(data, t) {
+  if (!(await account())) return false;
+  await withTimeout(setDoc(doc(db, SAVES, auth.currentUser.uid), { data: JSON.stringify(data), t: Math.floor(t), updatedAt: serverTimestamp() }));
+  return true;
 }

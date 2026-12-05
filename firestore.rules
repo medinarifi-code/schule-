@@ -158,6 +158,20 @@ service cloud.firestore {
       }
     }
 
+    // Spielstände von Accounts (Benutzername + Passwort). Nur der Besitzer liest und schreibt.
+    match /lavaSaves/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.resource.data.keys().hasOnly(['data', 't', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 40000
+        && request.resource.data.t is int
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // Freundes-Gruppen: Dokument-ID = 6-stelliger Code. Nur anlegen, nicht ändern.
     match /lavaGroups/{code} {
       allow read: if true;
