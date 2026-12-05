@@ -16,7 +16,7 @@ const SKINS = [
   ["ninja", "Ninja", "#2a2a35"], ["gold", "Goldstein", "#ffd23f"], ["galaxie", "Galaxie", "#3a2a8a"], ["regenbogen", "Regenbogen", "#ff8fd0"],
   ["sand", "Sandstein", "#e2c48a"], ["wolke", "Wolke", "#f4f6ff"], ["eiszapfen", "Eiszapfen", "#d8f6ff"], ["pirat", "Pirat", "#b07a4a"],
   ["gift", "Giftschleim", "#5ad02a"], ["roboter", "Roboter", "#9aa2b4"], ["phoenix", "Phönix", "#ff6a1f"],
-  ["drache", "Drache (mythisch)", "#c0202a"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
+  ["dion", "Dion (mythisch)", "#c03bff"], ["drache", "Drache (mythisch)", "#c0202a"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
 ];
 const skinName = (id) => (SKINS.find((s) => s[0] === id) || [id, id])[1];
 const skinCss = (id) => (SKINS.find((s) => s[0] === id) || [0, 0, "#999"])[2];
