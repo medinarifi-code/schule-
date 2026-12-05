@@ -360,10 +360,10 @@
   </div>
   <div class="title">LAVA<br>RUSH <span>3D</span></div>
   <div class="charSpace"></div>
-  <button class="btn big" id="endBtn">♾️ ENDLOS</button>
+  <button class="btn big" id="endBtn">🗼 LAVA TOWER</button>
   <button class="btn" id="playBtn">▶ LEVEL &amp; KAPITEL</button>
   <div class="tiles">
-    <div class="tile"><b id="mBest">0</b><small>🏆 Endlos-Rekord</small></div>
+    <div class="tile"><b id="mBest">0</b><small>🏆 Tower-Rekord</small></div>
     <div class="tile"><b id="mScore">0</b><small>⭐ Beste Punkte</small></div>
     <div class="tile"><b id="mGames">0</b><small>🎮 Spiele</small></div>
   </div>
@@ -407,8 +407,8 @@
     <section><h3>🗺️ Kapitel</h3>
       <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei. Die Kapitel gehen immer höher: Kapitel 2 startet bei 250 m, Kapitel 3 bei 500 m und Kapitel 4 bei 750 m – bis 1000 m!</p>
     </section>
-    <section><h3>♾️ Endlos</h3>
-      <p>Im Endlos-Modus startest du bei 0 m und kletterst so hoch du kannst – es gibt kein Ziel. Je höher du kommst, desto schneller steigt die Lava und desto schwerer werden Plattformen und Gegner. <b>Nur der Endlos-Modus zählt für die Bestenliste</b> und deinen Rekord.</p>
+    <section><h3>🗼 Lava Tower</h3>
+      <p>Im Lava Tower startest du bei 0 m und kletterst so hoch du kannst – es gibt kein Ziel. Je höher du kommst, desto schneller steigt die Lava und desto schwerer werden Plattformen und Gegner. <b>Nur der Lava Tower zählt für die Bestenliste</b> und deinen Rekord.</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
@@ -449,7 +449,7 @@
 </div>
 <div id="board" class="screen hidden">
   <h2>BESTENLISTE</h2>
-  <div class="sub" style="margin-top:-6px;font-size:13px;opacity:.75">♾️ Es zählt nur der Endlos-Modus</div>
+  <div class="sub" style="margin-top:-6px;font-size:13px;opacity:.75">🗼 Es zählt nur der Lava Tower</div>
   <div class="tabs" id="bTabs"></div>
   <div class="lb" id="bBody"></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
@@ -524,7 +524,7 @@
     <div>Gegner besiegt</div><div id="oE">0</div>
     <div>Beste Combo</div><div id="oCombo">0</div>
     <div>Punkte</div><div id="oS">0</div>
-    <div>♾️ Endlos-Rekord</div><div id="oB">0 m</div>
+    <div>🗼 Tower-Rekord</div><div id="oB">0 m</div>
   </div>
   <div id="oRank" class="rankBox hidden"></div>
   <button class="btn big hidden" id="nextBtn">▶ NÄCHSTES KAPITEL</button>
@@ -2323,7 +2323,7 @@ function startGame() {
   newGame(); state = 'play'; show(null); setPlayUI(true); acc = 0;
   shownH = shownS = shownC = shownHP = -1; shownPows = -1; resetShown();
   $('hud').classList.remove('hidden');
-  $('hLvlT').textContent = g.endless ? `♾️ Endlos · 🏆 Rekord ${save.best} m` : `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
+  $('hLvlT').textContent = g.endless ? `🗼 Lava Tower · 🏆 Rekord ${save.best} m` : `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   // Kamera-Hinweis nur kurz am Anfang zeigen
   const ch = $('camHint'); clearTimeout(camHintT); ch.classList.add('show');
   camHintT = setTimeout(() => ch.classList.remove('show'), 4500);
@@ -2349,7 +2349,7 @@ function gameOver(won = false) {
   const cl = g.cleared, rw = cl.reduce((a, c) => a + c.reward, 0);
   let lvHtml = cl.length ? `<b>${cl.length === 1 ? 'Level ' + cl[0].level : cl.length + ' Level'} geschafft!</b>` + (rw ? ` · Belohnung +${rw} 🪙` : '') + '<br>' : '';
   const nw = WORLDS[g.world];
-  if (g.endless) lvHtml = `♾️ <b>Endlos</b> · ${rec ? 'Neuer Rekord! 🎉' : `Dein Rekord: ${save.best} m`}`;
+  if (g.endless) lvHtml = `🗼 <b>Lava Tower</b> · ${rec ? 'Neuer Rekord! 🎉' : `Dein Rekord: ${save.best} m`}`;
   else lvHtml += won ? (nw ? `${W.e} Kapitel ${g.world} geschafft! ${nw.e} <b>Kapitel ${g.world + 1}: ${nw.n}</b> ist jetzt frei!` : 'Alle 4 Kapitel geschafft – du bist eine Legende! 👑')
     : `${W.e} Kapitel ${g.world} · Level ${g.level} · Ziel ${g.goal} m · noch ${Math.max(0, g.goal - g.heightM)} m`;
   $('oLvl').innerHTML = lvHtml;
@@ -3190,7 +3190,7 @@ $('acctLogout').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.5'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.6'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
