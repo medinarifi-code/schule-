@@ -401,7 +401,7 @@
       <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei – und du spielst direkt weiter bis zum Ziel des nächsten Levels! Startest du ein höheres Level, beginnst du gleich auf der Höhe, wo das Level davor endet. Wer alle 10 Level schafft, bekommt den mythischen Skin 👑 Lavakönig. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
     </section>
     <section><h3>🗺️ Kapitel</h3>
-      <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei.</p>
+      <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei. Die Kapitel gehen immer höher: Kapitel 2 startet bei 250 m, Kapitel 3 bei 500 m und Kapitel 4 bei 750 m – bis 1000 m!</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
@@ -597,7 +597,9 @@ const WORLDS = [
 ];
 if (!save.ch || typeof save.ch !== 'object') save.ch = {};
 for (let w = 2; w <= WORLDS.length; w++) if (!save.ch[w]) save.ch[w] = { unlocked: 1, stars: {} };
-const prog = w => w === 1 ? save.lvl : save.ch[w];                 // Fortschritt eines Kapitels
+const prog = w => w === 1 ? save.lvl : save.ch[w];
+const chBase = w => (w - 1) * LEVELS[LEVELS.length - 1].goal;   // Kapitel schließen aneinander an: 0 / 250 / 500 / 750 m
+const lvGoal = (w, n) => chBase(w) + LEVELS[n - 1].goal;           // Ziel-Höhe von Level n in Kapitel w                 // Fortschritt eines Kapitels
 const worldOpen = w => w === 1 || !!prog(w - 1).stars[LEVELS.length]; // frei, wenn Level 10 des Kapitels davor geschafft ist
 const worldReward = (w, n) => Math.round(20 * n * (1 + 0.5 * (w - 1)));
 // aktuelles Kapitel: das erste freie, das noch nicht fertig ist
@@ -1325,11 +1327,11 @@ function clearWorld() {
 function newGame() {
   clearWorld();
   const lv = LEVELS[curLvl - 1], startLives = START_LIVES, wd = WORLDS[curWorld - 1];
-  const base = curLvl > 1 ? LEVELS[curLvl - 2].goal : 0; // höheres Level gewählt -> dort starten, wo das Level davor endet
+  const base = curLvl > 1 ? lvGoal(curWorld, curLvl - 1) : chBase(curWorld); // dort starten, wo das Level (bzw. Kapitel) davor endet
   const nextMs = (Math.floor(base / MILESTONE) + 1) * MILESTONE;
   applyWorld(curWorld);
   g = {
-    world: curWorld, level: curLvl, goal: lv.goal, base, barFrom: base, baseShown: !base, off: lv.off + wd.diff, lavaMul: lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
+    world: curWorld, level: curLvl, goal: lvGoal(curWorld, curLvl), base, barFrom: base, baseShown: !base, off: lv.off + wd.diff, lavaMul: lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
     startLives, won: false, winT: 0, lvlResp: 0, cleared: [], // cleared = in dieser Runde geschaffte Level
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
@@ -2391,7 +2393,7 @@ function refreshMenu() {
   $('mGoal').textContent = allDone ? 'alles geschafft ✔' : `${WORLDS[cw - 1].e} Kapitel ${cw} · Level ${nextLv}`;
   $('mGoalBar').style.width = Math.round(done / total * 100) + '%';
   $('mGoalTxt').textContent = allDone ? `Alle 4 Kapitel geschafft! 🏆 Rekord: ${save.best} m`
-    : `🏁 Erreiche ${LEVELS[nextLv - 1].goal} m · ${done}/${total} Level geschafft`;
+    : `🏁 Erreiche ${lvGoal(cw, nextLv)} m · ${done}/${total} Level geschafft`;
   $('mRank').textContent = save.lastRank && save.lastRankSeason === save.season ? `🌍 Platz ${save.lastRank}` : '';
   $('mTip').textContent = TIPS[tipI];
 }
@@ -2432,8 +2434,8 @@ function levelClear() {
     unlockSkins(); storeSave(); return;
   }
   const lv = LEVELS[n];
-  g.barFrom = g.goal; g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava * W.lavaK; g.lvlResp = g.respawns;
-  banner(`LEVEL ${n} ✔`, '#7dff8a', `Weiter zu Level ${n + 1} – 🏁 ${lv.goal} m` + (reward ? ` · +${reward} 🪙` : ''));
+  g.barFrom = g.goal; g.level = n + 1; g.goal = lvGoal(g.world, n + 1); g.lavaMul = lv.lava * W.lavaK; g.lvlResp = g.respawns;
+  banner(`LEVEL ${n} ✔`, '#7dff8a', `Weiter zu Level ${n + 1} – 🏁 ${g.goal} m` + (reward ? ` · +${reward} 🪙` : ''));
   $('hLvlT').textContent = `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   shown.lvl = -1; // Fortschrittsbalken neu zeichnen
   storeSave();
@@ -2483,8 +2485,9 @@ function buildLevels() {
     const n = i + 1, lock = n > pr.unlocked, st = pr.stars[n] | 0;
     const b = document.createElement('button');
     b.className = 'lv' + (lock ? ' lock' : '') + (n === curLvl ? ' sel' : '');
-    b.innerHTML = lock ? `<b>🔒</b><small>🏁 ${l.goal} m</small><i></i>`
-      : `<b>${n}</b><small>🏁 ${l.goal} m</small><i>${[1, 2, 3].map(k => k <= st ? '★' : '<span class="no">★</span>').join('')}</i>`;
+    const gm = lvGoal(curWorld, n);
+    b.innerHTML = lock ? `<b>🔒</b><small>🏁 ${gm} m</small><i></i>`
+      : `<b>${n}</b><small>🏁 ${gm} m</small><i>${[1, 2, 3].map(k => k <= st ? '★' : '<span class="no">★</span>').join('')}</i>`;
     b.onclick = () => {
       if (lock) { A.play('hurt'); toastMsg(`Schaffe erst Level ${pr.unlocked}! 🔒`); return; }
       A.play('click'); vib(8); curLvl = n; buildLevels();
@@ -3165,7 +3168,7 @@ $('acctLogout').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.3'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.4'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
