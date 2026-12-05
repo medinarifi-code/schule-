@@ -398,7 +398,7 @@
       <div class="row2"><span>⌨️</span><p>Am Computer: WASD/Pfeiltasten, Leertaste, Q/E für die Kamera.</p></div>
     </section>
     <section><h3>🏁 Level</h3>
-      <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei – und du spielst direkt weiter bis zum Ziel des nächsten Levels! Wer alle 10 Level schafft, bekommt den mythischen Skin 👑 Lavakönig. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
+      <p>Es gibt 10 Level – Level 1 ist das leichteste, Level 10 das schwerste. Jedes Level hat eine Ziel-Höhe. Schaffst du sie, ist das nächste Level frei – und du spielst direkt weiter bis zum Ziel des nächsten Levels! Startest du ein höheres Level, beginnst du gleich auf der Höhe, wo das Level davor endet. Wer alle 10 Level schafft, bekommt den mythischen Skin 👑 Lavakönig. Sterne: ⭐⭐⭐ ohne verlorenes Leben, ⭐⭐ mit einem, ⭐ sonst. Beim ersten Schaffen gibt es Münzen als Belohnung. Oben im Bild siehst du immer, wie weit die Lava unter dir ist.</p>
     </section>
     <section><h3>🗺️ Kapitel</h3>
       <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei.</p>
@@ -1325,9 +1325,11 @@ function clearWorld() {
 function newGame() {
   clearWorld();
   const lv = LEVELS[curLvl - 1], startLives = START_LIVES, wd = WORLDS[curWorld - 1];
+  const base = curLvl > 1 ? LEVELS[curLvl - 2].goal : 0; // höheres Level gewählt -> dort starten, wo das Level davor endet
+  const nextMs = (Math.floor(base / MILESTONE) + 1) * MILESTONE;
   applyWorld(curWorld);
   g = {
-    world: curWorld, level: curLvl, goal: lv.goal, off: lv.off + wd.diff, lavaMul: lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
+    world: curWorld, level: curLvl, goal: lv.goal, base, barFrom: base, baseShown: !base, off: lv.off + wd.diff, lavaMul: lv.lava * wd.lavaK, iceT: 4, slimeTold: false,
     startLives, won: false, winT: 0, lvlResp: 0, cleared: [], // cleared = in dieser Runde geschaffte Level
     t: 0,
     p: { x: 0, y: 0, z: 2, vx: 0, vy: 0, vz: 0, onGround: true, ground: null, coyote: 0, buffer: 0, usedDouble: false, jumpCut: false,
@@ -1339,10 +1341,10 @@ function newGame() {
     lava: { y: LAVA_START, freeze: 0, sparkT: 0 },
     nextY: 0, lastX: 0, lastZ: -1, lastR: 3, lastTop: 0,
     bonus: 0, score: 0, coinsRun: 0, coinsShown: 0, coinStreak: 0, lastCoinT: -9, stomps: 0,
-    combo: 0, comboT: -9, bestCombo: 0, heightM: 0, nextMilestone: MILESTONE, recordShown: false,
+    combo: 0, comboT: -9, bestCombo: 0, heightM: base, nextMilestone: nextMs, recordShown: false,
     trauma: 0, hitstop: 0, timeScale: 1, flash: 0, flashColor: '#fff', zoom: 1,
     start: 3.6, cdIdx: -1, dieT: 0, coinPulse: 0, heartPulse: 0, fireT: 3, beatT: 0, emberT: 0, danger: 0,
-    deathBy: 'lava', tut: !save.tut, camLook: new THREE.Vector3(0, 1.5, 2), nextDeco: MILESTONE
+    deathBy: 'lava', tut: !save.tut, camLook: new THREE.Vector3(0, 1.5, 2), nextDeco: nextMs - base
   };
   camYaw = 0;
   // Boden (große Steinscheibe)
@@ -1770,7 +1772,7 @@ function updatePlayer(dt) {
 
   // Höhe & Meilensteine
   p.maxY = Math.max(p.maxY, p.y);
-  g.heightM = Math.max(0, Math.floor(p.maxY));
+  g.heightM = g.base + Math.max(0, Math.floor(p.maxY)); // gezählte Höhe (Start bei höherem Level = Ziel des Levels davor)
   if (g.heightM >= g.nextMilestone) {
     banner(g.nextMilestone + ' m!', '#7dff8a', 'Weiter so!'); confetti(p.x, p.y, p.z);
     A.play('milestone'); g.bonus += 100; g.nextMilestone += MILESTONE; vib(30);
@@ -1807,6 +1809,7 @@ function update(dt) {
       const c = $('count'); c.textContent = ['3', '2', '1', 'LOS!'][Math.min(3, idx)]; c.classList.toggle('go', idx >= 3);
       c.classList.remove('anim'); void c.offsetWidth; c.classList.add('anim');
       if (idx >= 3) { addTrauma(0.2); A.startMusic(); }
+      if (idx >= 3 && !g.baseShown) { g.baseShown = true; banner(`START BEI ${g.base} m`, '#ffb347', `🏁 Ziel: ${g.goal} m – nur noch ${g.goal - g.base} m!`); }
     }
   }
 
@@ -1874,7 +1877,7 @@ function update(dt) {
   if (g.start > 0) { /* Countdown */ }
   else if (L.freeze > 0) { L.freeze -= dt; if (L.freeze <= 0) { A.play('crack'); addTrauma(0.2); } }
   else if ((state === 'play' || state === 'dying') && !g.won) {
-    let sp = (LAVA_BASE + Math.min(LAVA_MAX_EXTRA, g.heightM * 0.006)) * g.lavaMul; // je Level schneller
+    let sp = (LAVA_BASE + Math.min(LAVA_MAX_EXTRA, (g.heightM - g.base) * 0.006)) * g.lavaMul; // je Level schneller
     const gap = p.maxY - L.y;
     if (gap > 12) sp += (gap - 12) * 0.6; // Gummiband
     L.y += sp * dt;
@@ -1893,18 +1896,18 @@ function update(dt) {
 
   // Feuerbälle
   // Eiswelt: Eiszapfen fallen von oben (statt Feuerbällen aus der Tiefe)
-  if (state === 'play' && g.world === 3 && g.heightM > 5 && g.start <= 0 && !g.won) {
+  if (state === 'play' && g.world === 3 && g.heightM - g.base > 5 && g.start <= 0 && !g.won) {
     g.iceT -= dt;
     if (g.iceT <= 0) {
-      g.iceT = rand(2.6, 4.6) - Math.min(1.4, g.heightM / 180);
+      g.iceT = rand(2.6, 4.6) - Math.min(1.4, (g.heightM - g.base) / 180);
       const a = Math.random() * Math.PI * 2, r = rand(0, 1.6);
       g.ens.push(mkIcicle(p.x + Math.cos(a) * r, p.ground ? p.ground.top : p.y, p.z + Math.sin(a) * r));
     }
   }
-  if (state === 'play' && g.world !== 3 && g.heightM > Math.max(8, 40 - g.off) && g.start <= 0 && L.freeze <= 0) {
+  if (state === 'play' && g.world !== 3 && g.heightM - g.base > Math.max(8, 40 - g.off) && g.start <= 0 && L.freeze <= 0) {
     g.fireT -= dt;
     if (g.fireT <= 0) {
-      g.fireT = rand(2.5, 5) - Math.min(1.5, g.heightM / 300);
+      g.fireT = rand(2.5, 5) - Math.min(1.5, (g.heightM - g.base) / 300);
       if (p.y - L.y < 16) {
         const a = Math.random() * Math.PI * 2, r = rand(0.5, 3);
         const fx = p.x + Math.cos(a) * r, fz = p.z + Math.sin(a) * r;
@@ -2133,10 +2136,10 @@ function updateHUD(dt) {
     H.lavaWarn.textContent = !lw ? '' : k === 'ice' ? `❄️ ${W.haz} gefroren` : `${W.hazE} ${W.haz} ${dm} m unter dir`;
   }
   // Level-Fortschritt oben
-  if (chg('lvl', g.heightM)) { H.hLvlBar.style.width = Math.min(100, g.heightM / g.goal * 100).toFixed(1) + '%'; }
+  if (chg('lvl', g.heightM)) { H.hLvlBar.style.width = Math.min(100, (g.heightM - g.barFrom) / (g.goal - g.barFrom) * 100).toFixed(1) + '%'; }
   // Tutorial
   const tut = H.tut;
-  const showTut = g.tut && g.heightM < 8 && state === 'play';
+  const showTut = g.tut && g.heightM - g.base < 8 && state === 'play';
   if (chg('tut', showTut)) tut.classList.toggle('hidden', !showTut);
   if (showTut && !tut.dataset.on) {
     tut.dataset.on = '1';
@@ -2429,7 +2432,7 @@ function levelClear() {
     unlockSkins(); storeSave(); return;
   }
   const lv = LEVELS[n];
-  g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava * W.lavaK; g.lvlResp = g.respawns;
+  g.barFrom = g.goal; g.level = n + 1; g.goal = lv.goal; g.lavaMul = lv.lava * W.lavaK; g.lvlResp = g.respawns;
   banner(`LEVEL ${n} ✔`, '#7dff8a', `Weiter zu Level ${n + 1} – 🏁 ${lv.goal} m` + (reward ? ` · +${reward} 🪙` : ''));
   $('hLvlT').textContent = `${W.e} Level ${g.level} · 🏁 ${g.goal} m`;
   shown.lvl = -1; // Fortschrittsbalken neu zeichnen
@@ -3162,7 +3165,7 @@ $('acctLogout').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.2'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.3'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
