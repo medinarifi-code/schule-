@@ -2252,6 +2252,7 @@ let slowFrame = 0;
 
 // ---------- MENÜS & ABLAUF ----------
 let uiScreen = 'menu';
+let updChecking = false, updWaiting = '', updLastCheck = 0; // Update-Prüfung (unten)
 const TAB_SCREENS = ['menu', 'board', 'shop', 'more', 'levels'];
 function show(id) {
   shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
@@ -2260,6 +2261,7 @@ function show(id) {
   document.body.classList.toggle('tabs', tabs);
   $('tabbar').classList.toggle('hidden', !tabs);
   if (tabs) for (const b of $('tabbar').children) b.classList.toggle('on', b.dataset.tab === (id === 'levels' ? 'menu' : id));
+  if (id === 'menu' && updWaiting) setTimeout(applyUpdate, 300); // wartendes Update einspielen
 }
 function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
@@ -3006,13 +3008,38 @@ $('pauseBtn').addEventListener('touchstart', e => { e.preventDefault(); pauseGam
 $('pauseBtn').addEventListener('click', pauseGame);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (state === 'play') pauseGame(); if (A.ctx) A.ctx.suspend(); }
-  else if (A.ctx) A.ctx.resume();
+  else { if (A.ctx) A.ctx.resume(); checkUpdate(); }
 });
 
+// ---------- AUTOMATISCHE UPDATE-PRÜFUNG ----------
+// Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
+// die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
+// aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
+const BUILD = '2026-12-05.1'; // bei jeder Änderung am Spiel erhöhen
+async function checkUpdate(force) {
+  if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
+  updChecking = true; updLastCheck = Date.now();
+  try {
+    const r = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
+    const m = r.ok && (await r.text()).match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD) { updWaiting = m[1]; applyUpdate(); }
+  } catch (e) { /* offline – dann eben später */ }
+  updChecking = false;
+}
+function applyUpdate() {
+  if (!updWaiting || state !== 'menu' || (uiScreen !== 'menu' && uiScreen !== 'levels')) return; // nicht im Spiel, nicht beim Tippen
+  const key = 'lrUpd_' + updWaiting;
+  try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { /* egal */ } // keine Neulade-Schleife
+  storeSave(); toastMsg('✨ Neue Version – wird geladen …');
+  setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(updWaiting) + location.hash), 700);
+}
+setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000); // auch wenn die App lange offen bleibt
+
 // Zum Testen in der Konsole
-window.LR = { get g() { return g; }, get state() { return state; }, startGame, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
+window.LR = { get g() { return g; }, get state() { return state; }, startGame, checkUpdate, toMenu, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
 
 unlockSkins(); newGame(); refreshMenu(); joyHome(); show('menu');
+setTimeout(checkUpdate, 1500);
 requestAnimationFrame(t => { last = t; frame(t); });
 </script>
 </body>
