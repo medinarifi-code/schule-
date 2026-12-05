@@ -424,9 +424,9 @@
   <div class="subHead"><button class="btn sec small" id="helpBack">◀ Zurück</button><h2>SO SPIELT MAN</h2></div>
   <div class="help">
     <section><h3>🕹️ Steuerung</h3>
-      <div class="row2"><span>👈</span><p><b>Links:</b> Joystick zum Laufen (vor, zurück, links, rechts).</p></div>
+      <div class="row2"><span>👈</span><p><b>Unten links:</b> Joystick zum Laufen (vor, zurück, links, rechts) – tipp direkt auf den Joystick.</p></div>
       <div class="row2"><span>⤒</span><p><b>Rechts:</b> Springen-Knopf. In der Luft nochmal tippen = <b>Doppelsprung</b>. Gedrückt halten = länger schweben.</p></div>
-      <div class="row2"><span>↔</span><p><b>Rechts wischen:</b> Kamera drehen.</p></div>
+      <div class="row2"><span>↔</span><p><b>Wischen</b> (überall außer auf dem Joystick): Kamera drehen.</p></div>
       <div class="row2"><span>⌨️</span><p>Am Computer: WASD/Pfeiltasten, Leertaste, Q/E für die Kamera.</p></div>
     </section>
     <section><h3>🏁 Level</h3>
@@ -1287,7 +1287,8 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 const touches = new Map();
 const JOY_R = 55;
 const joyEl = $('joy'), knobEl = $('knob'), bJ = $('bJ');
-function joyHome() { joyEl.style.left = '95px'; joyEl.style.top = (window.innerHeight - 110) + 'px'; joyEl.classList.remove('on'); knobEl.style.transform = ''; }
+const joyCenter = () => [95, window.innerHeight - 110]; // fester Platz des Joysticks (unten links)
+function joyHome() { const [cx, cy] = joyCenter(); joyEl.style.left = cx + 'px'; joyEl.style.top = cy + 'px'; joyEl.classList.remove('on'); knobEl.style.transform = ''; }
 function refreshJump() { let j = false; touches.forEach(t => { if (t.role === 'J') j = true; }); input.tJ = j; bJ.classList.toggle('on', j); }
 const tl = $('touch');
 tl.addEventListener('touchstart', e => {
@@ -1297,9 +1298,12 @@ tl.addEventListener('touchstart', e => {
     const x = t.clientX, y = t.clientY;
     if (x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24) {
       touches.set(t.identifier, { role: 'J' }); input.jumpPressed = true;
-    } else if (x < window.innerWidth * 0.5 && ![...touches.values()].some(v => v.role === 'S')) {
-      touches.set(t.identifier, { role: 'S', x0: x, y0: y });
-      joyEl.style.left = x + 'px'; joyEl.style.top = y + 'px'; joyEl.classList.add('on');
+    } else if (Math.hypot(x - joyCenter()[0], y - joyCenter()[1]) < 65 + 25 && ![...touches.values()].some(v => v.role === 'S')) {
+      // Joystick reagiert nur, wenn man auf ihn tippt – er bleibt an seinem Platz
+      const [cx, cy] = joyCenter(); touches.set(t.identifier, { role: 'S', x0: cx, y0: cy }); joyEl.classList.add('on');
+      let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy);
+      if (l > JOY_R) { dx = dx / l * JOY_R; dy = dy / l * JOY_R; }
+      input.jx = dx / JOY_R; input.jy = dy / JOY_R; knobEl.style.transform = `translate(${dx}px,${dy}px)`;
     } else touches.set(t.identifier, { role: 'C', lx: x });
   }
   refreshJump();
@@ -2229,7 +2233,7 @@ function updateHUD(dt) {
   if (chg('tut', showTut)) tut.classList.toggle('hidden', !showTut);
   if (showTut && !tut.dataset.on) {
     tut.dataset.on = '1';
-    tut.innerHTML = '🕹️ Links: Joystick = laufen<br>⤒ Rechts: springen · 2× = Doppelsprung<br>↔ Rechts wischen = Kamera drehen';
+    tut.innerHTML = '🕹️ Unten links: Joystick = laufen<br>⤒ Rechts: springen · 2× = Doppelsprung<br>↔ Wischen = Kamera drehen';
   }
   if (!showTut) tut.dataset.on = '';
 }
@@ -2469,7 +2473,7 @@ const TIPS = [
   '💡 Schnell nacheinander landen gibt Combo-Punkte.',
   '💡 Das rote ⚠️ auf der Lava heißt: gleich kommt ein Feuerball!',
   '💡 Auf heißen Plattformen nicht zu lange stehen bleiben.',
-  '💡 Rechts wischen dreht die Kamera – so siehst du die nächste Plattform besser.',
+  '💡 Wischen dreht die Kamera – so siehst du die nächste Plattform besser.',
   '💡 Mit ❄️ Frost steht die Lava 5 Sekunden still.',
   '💡 Münzen sammeln und im 🎨 Skin-Shop neue Figuren kaufen.',
   '💡 Freunde einladen: Bestenliste → ＋ Gruppe → Code teilen.',
@@ -3470,7 +3474,7 @@ $('mpGo').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.8'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.9'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
