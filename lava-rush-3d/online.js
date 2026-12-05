@@ -247,3 +247,4 @@ export async function saveCloud(data, t) {
   await withTimeout(setDoc(doc(db, SAVES, auth.currentUser.uid), { data: JSON.stringify(data), t: Math.floor(t), updatedAt: serverTimestamp() }));
   return true;
 }
+export const ensureAuth = ready; // auch für den Online-Modus (multi.js)

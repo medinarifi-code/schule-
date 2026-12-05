@@ -75,3 +75,10 @@ unter **Firestore → Regeln** einfügen und **Veröffentlichen** (einfach die k
   über „🎁 Code einlösen“ ein (jeder Code pro Spieler nur einmal).
 - Einladungslink für Freunde: `…/lava-rush-3d/?join=CODE` (wird im Spiel über „Code teilen“ erzeugt).
 - Lokal testen: wie oben mit dem Emulator und `lava-rush-3d/?emulator`.
+
+### 👥 Online-Modus (Räume mit Code) einrichten
+Der Online-Modus nutzt die **Firebase Realtime Database**, weil sie schnell genug für Live-Positionen ist.
+1. Firebase-Konsole → **Build → Realtime Database** → **Datenbank erstellen**.
+2. Standort **Belgien (europe-west1)** wählen → **Im gesperrten Modus starten**.
+3. Reiter **Regeln** → alles ersetzen durch den Inhalt von **`database.rules.json`** → **Veröffentlichen**.
+4. Steht oben eine andere Adresse als `https://schule-c9c4f-default-rtdb.europe-west1.firebasedatabase.app`, trage sie in **`lava-rush-3d/multi.js`** bei `DB_URL` ein.
