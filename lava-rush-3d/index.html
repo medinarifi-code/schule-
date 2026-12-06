@@ -391,7 +391,7 @@
   <button class="btn big" id="endBtn">🗼 LAVA TOWER</button>
   <div class="mrow"><button class="btn" id="playBtn">▶ LEVEL</button><button class="btn" id="mpBtn">👥 ONLINE</button></div>
   <div class="tiles">
-    <div class="tile"><b id="mBest">0</b><small>🏆 Tower-Rekord</small></div>
+    <div class="tile"><b id="mBest">0</b><small>🏆 Rekord</small></div>
     <div class="tile"><b id="mScore">0</b><small>⭐ Beste Punkte</small></div>
     <div class="tile"><b id="mGames">0</b><small>🎮 Spiele</small></div>
   </div>
@@ -436,10 +436,10 @@
       <p>Es gibt 4 Kapitel mit je 10 Leveln: 🌋 <b>Lavawelt</b>, 🟢 <b>Schleimwelt</b> (klebrige Plattformen bremsen dich), ❄️ <b>Eiswelt</b> (rutschiges Eis und fallende Eiszapfen – achte auf den blauen Ring!) und 🧙 <b>Hexenwelt</b> (lila Plattformen blinken und verschwinden kurz, schnelle Fledermäuse). Schaffst du Level 10 eines Kapitels, wird das nächste frei. Die Kapitel gehen immer höher: Kapitel 2 startet bei 250 m, Kapitel 3 bei 500 m und Kapitel 4 bei 750 m – bis 1000 m!</p>
     </section>
     <section><h3>🗼 Lava Tower</h3>
-      <p>Im Lava Tower startest du bei 0 m und kletterst so hoch du kannst – es gibt kein Ziel. Je höher du kommst, desto schneller steigt die Lava und desto schwerer werden Plattformen und Gegner. <b>Nur der Lava Tower zählt für die Bestenliste</b> und deinen Rekord.</p>
+      <p>Im Lava Tower startest du bei 0 m und kletterst so hoch du kannst – es gibt kein Ziel. Je höher du kommst, desto schneller steigt die Lava und desto schwerer werden Plattformen und Gegner. <b>Lava Tower und Online-Runden zählen für die Bestenliste</b> und deinen Rekord.</p>
     </section>
     <section><h3>👥 Online</h3>
-      <p>Tippe auf „Online“ und erstelle einen Raum. Schick deinen Freunden den Code – sie treten damit bei. Wer den Raum erstellt hat (👑), startet die Runde: Bei allen läuft gleichzeitig 3‑2‑1‑LOS! Alle klettern denselben Turm, die anderen siehst du als Figuren mit Namen. Wer am höchsten kommt, gewinnt und bekommt 100 🪙. Bist du raus, kannst du den anderen zuschauen (◀ ▶ wechselt den Spieler). Online-Runden zählen nicht für die Bestenliste.</p>
+      <p>Tippe auf „Online“ und erstelle einen Raum. Schick deinen Freunden den Code – sie treten damit bei. Wer den Raum erstellt hat (👑), startet die Runde: Bei allen läuft gleichzeitig 3‑2‑1‑LOS! Alle klettern denselben Turm, die anderen siehst du als Figuren mit Namen. Wer am höchsten kommt, gewinnt und bekommt 100 🪙. Bist du raus, kannst du den anderen zuschauen (◀ ▶ wechselt den Spieler). Online-Runden zählen auch für die Bestenliste und deinen Rekord.</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
@@ -480,7 +480,7 @@
 </div>
 <div id="board" class="screen hidden">
   <h2>BESTENLISTE</h2>
-  <div class="sub" style="margin-top:-6px;font-size:13px;opacity:.75">🗼 Es zählt nur der Lava Tower</div>
+  <div class="sub" style="margin-top:-6px;font-size:13px;opacity:.75">🗼 Lava Tower und 👥 Online zählen</div>
   <div class="tabs" id="bTabs"></div>
   <div class="lb" id="bBody"></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
@@ -575,7 +575,7 @@
     <div>Gegner besiegt</div><div id="oE">0</div>
     <div>Beste Combo</div><div id="oCombo">0</div>
     <div>Punkte</div><div id="oS">0</div>
-    <div id="oBL">🗼 Tower-Rekord</div><div id="oB">0 m</div>
+    <div id="oBL">🏆 Rekord</div><div id="oB">0 m</div>
   </div>
   <div id="oRank" class="rankBox hidden"></div>
   <div id="oMulti" class="mpRes hidden"></div>
@@ -1392,7 +1392,7 @@ function clearWorld() {
   for (const d of [...fxEl.children]) { if (d.classList.contains('ftxt')) { if (d.style.display !== 'none') { d.style.display = 'none'; textPool.push(d); } } else d.remove(); }
 }
 
-let mode = 'level'; // 'level' = Level & Kapitel, 'endless' = Lava Tower (zählt für die Bestenliste), 'multi' = Online
+let mode = 'level'; // 'level' = Level & Kapitel, 'endless' = Lava Tower, 'multi' = Online (beide zählen für die Bestenliste)
 let mpSeed = 0;     // Online: gleicher Startwert -> gleicher Turm bei allen
 let multiP = null, MP = null, room = null, myRound = 0, startTimer = 0, rewardRound = 0, mpBusy = false, mpLead = 0;
 const ghosts = new Map(); // Online: andere Spieler als Figuren (uid -> { char, label, x, y, z, f })
@@ -1866,7 +1866,7 @@ function updatePlayer(dt) {
   if (!g.won && g.heightM >= g.goal) levelClear();
   if (g.endless) g.lavaMul = ENDLESS_LAVA(g.heightM);
   if (g.multi) mpTick(dt);
-  if (g.endless && !g.multi && !g.recordShown && save.best >= 5 && g.heightM > save.best) {
+  if (g.endless && !g.recordShown && save.best >= 5 && g.heightM > save.best) {
     g.recordShown = true; banner('NEUER REKORD!', '#ff4dff', 'Unglaublich!'); confetti(p.x, p.y, p.z, 70); A.play('milestone'); flash('#ff4dff', 0.25);
   }
 
@@ -2413,9 +2413,9 @@ function toMenu() { if (g && g.multi) mpLeave(); A.stopMusic(); state = 'menu'; 
 
 function gameOver(won = false) {
   state = 'over'; clearTimeout(camHintT); $('camHint').classList.remove('show'); setPlayUI(false); $('hud').classList.add('hidden'); $('lavaWarn').textContent = '';
-  const tower = g.endless && !g.multi;
-  const rec = tower && g.heightM > save.best && g.heightM > 0;
-  if (tower) { // nur der Endlos-Modus zählt für Rekord und Bestenliste
+  const counts = g.endless; // Lava Tower und Online zählen für Rekord und Bestenliste
+  const rec = counts && g.heightM > save.best && g.heightM > 0;
+  if (counts) {
     save.best = Math.max(save.best, g.heightM);
     save.bestScore = Math.max(save.bestScore, g.score);
     // Saison-Rekord für die Online-Bestenliste (wird beim Zurücksetzen durch den Admin neu begonnen)
@@ -2456,7 +2456,8 @@ function gameOver(won = false) {
     if (k < 1 && state === 'over') { if (Math.random() < 0.3) A.play('click'); requestAnimationFrame(count); }
   })();
   if (rec) setTimeout(() => A.play('milestone'), 400);
-  if (tower) showRank(); else $('oRank').classList.add('hidden');
+  if (g.endless && !g.multi) showRank(); else $('oRank').classList.add('hidden');
+  if (g.multi && save.name) syncProfile(); // Online-Ergebnis still in die Bestenliste hochladen
   $('oBoardBtn').classList.toggle('hidden', g.multi); $('oBL').classList.toggle('hidden', g.multi); $('oB').classList.toggle('hidden', g.multi);
   $('oMulti').classList.toggle('hidden', !g.multi);
   if (g.multi) {
@@ -3474,7 +3475,7 @@ $('mpGo').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.9'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-05.10'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
