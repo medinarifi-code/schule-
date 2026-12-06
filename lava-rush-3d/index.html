@@ -8,6 +8,21 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Lava Rush 3D</title>
+<meta name="description" content="Spring um dein Leben – die Lava kommt! Klettere den Lava Tower hoch, sammle Münzen und spiel online gegen deine Freunde.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Lava Rush">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lava Rush 3D 🔥">
+<meta property="og:description" content="Spring um dein Leben – die Lava kommt! Wie hoch schaffst du es im Lava Tower?">
+<meta property="og:image" content="https://medinarifi-code.github.io/schule-/lava-rush-3d/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://medinarifi-code.github.io/schule-/lava-rush-3d/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://medinarifi-code.github.io/schule-/lava-rush-3d/cover.jpg">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -3475,7 +3490,7 @@ $('mpGo').onclick = async () => {
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-05.10'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-06.1'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
