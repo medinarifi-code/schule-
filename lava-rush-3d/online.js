@@ -90,6 +90,17 @@ export async function redeemCode(raw) {
 // „Lava Lena“, „lavalena“ und „LAVA LENA“ sind derselbe Name (gleiche Regel wie in firestore.rules)
 export const nameKey = (name) => String(name).toLowerCase().replace(/ /g, "");
 
+// Spieler über seinen Namen finden (für Freunde): { uid, name } oder null
+export async function findPlayer(name) {
+  await ready();
+  const key = nameKey(String(name).trim());
+  if (key.length < 2) return null;
+  const snap = await withTimeout(getDoc(doc(db, NAMES, key)));
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return { uid: d.owner, name: d.name || String(name).trim() };
+}
+
 // Namen für mich reservieren. Gehört er schon jemand anderem -> Fehler mit code "name-taken".
 // oldName: mein bisheriger Name, der danach wieder freigegeben wird.
 export async function claimName(name, oldName) {

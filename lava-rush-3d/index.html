@@ -133,7 +133,7 @@
   #menu > :first-child { margin-top: 0; }
   /* ---- Tab-Leiste unten ---- */
   #tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 15;
-    width: min(440px, calc(100vw - 20px)); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px;
+    width: min(440px, calc(100vw - 20px)); display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px;
     border-radius: 24px; background: rgba(24, 10, 22, .82); border: 1px solid rgba(255,255,255,.12);
     box-shadow: 0 10px 30px rgba(0,0,0,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
   #tabbar button { border: none; background: none; color: rgba(255,255,255,.6); font: 800 11px system-ui, sans-serif; letter-spacing: .3px;
@@ -350,6 +350,35 @@
   .spin { width: 34px; height: 34px; margin: 30px auto; border-radius: 50%; border: 4px solid rgba(255,255,255,.2); border-top-color: #ffb347; animation: rot 0.8s linear infinite; }
   @keyframes rot { to { transform: rotate(360deg); } }
   #err { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; background: #200; font-size: 18px; }
+  /* Freunde */
+  .frAdd { display: flex; gap: 8px; width: min(360px, 90vw); }
+  .frAdd .inp { flex: 1; min-width: 0; width: auto; font-size: 17px; padding: 12px; }
+  .frSec { width: min(360px, 90vw); display: flex; flex-direction: column; gap: 6px; }
+  .frSec:empty { display: none; }
+  .frSec h4 { text-align: left; font-size: 14px; opacity: .8; margin: 4px 4px 0; }
+  .frRow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; background: rgba(0,0,0,.42); font-weight: 800; }
+  .frRow.hl { outline: 2px solid #ffb347; }
+  .frRow span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .frRow small { display: block; font-size: 12px; opacity: .65; font-weight: 700; }
+  .frRow button { border: none; border-radius: 10px; padding: 8px 11px; font: 800 14px system-ui, sans-serif; color: #fff; cursor: pointer;
+    background: linear-gradient(#ff8a3d, #e8501a); box-shadow: 0 3px 0 #8a2a08; flex-shrink: 0; }
+  .frRow button.g { background: rgba(255,255,255,.14); box-shadow: none; }
+  .frRow button:disabled { opacity: .55; }
+  .frEmpty { font-size: 14px; opacity: .7; padding: 6px 10px; line-height: 1.4; }
+  .frOk { color: #8dff9a; }
+  body.tabs #frBack { display: none; }
+  #tabbar button { position: relative; }
+  #tabbar .tb { position: absolute; top: 2px; right: calc(50% - 24px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff2d55;
+    color: #fff; font: 900 11px/18px system-ui, sans-serif; box-shadow: 0 0 8px #ff2d55; }
+  #invBanner { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 60; width: min(380px, calc(100vw - 24px));
+    padding: 14px 16px; border-radius: 18px; background: linear-gradient(#3b2056, #241433); border: 2px solid #ffb347; box-shadow: 0 10px 30px rgba(0,0,0,.6), 0 0 22px rgba(255,140,40,.45);
+    display: flex; flex-direction: column; gap: 10px; text-align: center; font-weight: 900; font-size: 18px; animation: invIn .35s cubic-bezier(.2,1.5,.4,1); }
+  #invBanner.hidden { display: none; }
+  #invBanner small { display: block; font-size: 13px; opacity: .75; font-weight: 700; margin-top: 2px; }
+  #invBanner div:last-child { display: flex; gap: 8px; justify-content: center; }
+  #invBanner button { border: none; border-radius: 12px; padding: 10px 16px; font: 900 16px system-ui, sans-serif; color: #fff; cursor: pointer; background: linear-gradient(#ff8a3d, #e8501a); box-shadow: 0 3px 0 #8a2a08; }
+  #invBanner button.g { background: rgba(255,255,255,.16); box-shadow: none; }
+  @keyframes invIn { from { transform: translate(-50%, -30px); opacity: 0; } }
   /* Startbildschirm mit Cover */
   #splash { position: fixed; inset: 0; z-index: 9999; background: #1a0a10; transition: opacity .4s; cursor: pointer; }
   #splash picture, #splash img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -357,7 +386,7 @@
     text-shadow: 0 2px 0 #3b0a10, 0 0 14px #ff6a1f; }
   #splash.ready .hint { animation: splashPulse 1.1s ease-in-out infinite; }
   @keyframes splashPulse { 50% { transform: scale(1.08); opacity: .8; } }
-  #splash.out { opacity: 0; pointer-events: none; }
+  #splash.out { opacity: 0; } /* bleibt bis zum Entfernen klickbar, damit der Tipp nicht ins Menü durchgeht */
 </style>
 </head>
 <body>
@@ -389,6 +418,7 @@
 <nav id="tabbar" class="hidden" aria-label="Menü">
   <button data-tab="menu" id="tabMenu"><i>🏠</i>Start</button>
   <button data-tab="board" id="tabBoard"><i>🏆</i>Bestenliste</button>
+  <button data-tab="friendScr" id="tabFriends"><i>👫</i>Freunde<b class="tb hidden" id="frBadge">0</b></button>
   <button data-tab="shop" id="tabShop"><i>🎨</i>Skins</button>
   <button data-tab="more" id="tabMore"><i>☰</i>Mehr</button>
 </nav>
@@ -444,6 +474,17 @@
   </div>
   <div class="sub" style="font-size:13px;opacity:.6">Ton an für das volle Erlebnis 🔊</div>
 </div>
+<div id="friendScr" class="screen hidden">
+  <h2>👫 FREUNDE</h2>
+  <div class="sub" style="margin-top:-6px;font-size:14px;opacity:.8">Füge Freunde hinzu und lade sie direkt zu einer Online-Runde ein.</div>
+  <div class="frAdd"><input id="frName" class="inp" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Name deines Freundes"><button class="btn small" id="frAddBtn">＋ Hinzufügen</button></div>
+  <div id="frMsg" class="errTxt"></div>
+  <div id="frInv" class="frSec"></div>
+  <div id="frReq" class="frSec"></div>
+  <div id="frList" class="frSec"></div>
+  <button class="btn sec" id="frBack">Zurück</button>
+</div>
+<div id="invBanner" class="hidden"><div id="invTxt"></div><div><button id="invJoin">▶ Beitreten</button><button id="invLater" class="g">Später</button></div></div>
 <div id="help" class="screen hidden">
   <div class="subHead"><button class="btn sec small" id="helpBack">◀ Zurück</button><h2>SO SPIELT MAN</h2></div>
   <div class="help">
@@ -464,6 +505,9 @@
     </section>
     <section><h3>👥 Online</h3>
       <p>Tippe auf „Online“ und erstelle einen Raum. Schick deinen Freunden den Code – sie treten damit bei. Wer den Raum erstellt hat (👑), startet die Runde: Bei allen läuft gleichzeitig 3‑2‑1‑LOS! Alle klettern denselben Turm, die anderen siehst du als Figuren mit Namen. Wer am höchsten kommt, gewinnt und bekommt 100 🪙. Bist du raus, kannst du den anderen zuschauen (◀ ▶ wechselt den Spieler). Online-Runden zählen auch für die Bestenliste und deinen Rekord.</p>
+    </section>
+    <section><h3>👫 Freunde</h3>
+      <p>Unter „Freunde“ gibst du den Namen ein, mit dem dein Freund in der Bestenliste steht, und schickst eine Anfrage. Nimmt er sie an, seid ihr Freunde. 🟢 heißt: gerade online. Mit „📨 Einladen“ wird für dich ein Raum erstellt und dein Freund bekommt sofort eine Einladung – ein Tipp auf „Beitreten“ und ihr seid zusammen im Raum.</p>
     </section>
     <section><h3>❤️ Leben</h3>
       <p>Du hast 3 Leben. Berührst du Lava oder einen Gegner, kannst du ein Leben einsetzen und genau dort weiterspielen – 2 Sekunden lang bist du dann unverwundbar.</p>
@@ -552,6 +596,7 @@
     <div class="sub" style="margin-bottom:-8px">Raum-Code</div>
     <div id="mpCodeBig" class="mpCode">------</div>
     <button class="btn sec small" id="mpShare">📤 Code an Freunde schicken</button>
+    <button class="btn sec small" id="mpFriends">👫 Freunde einladen</button>
     <div id="mpList" class="mpList"></div>
     <button class="btn big" id="mpGo">▶ START</button>
     <div id="mpWait" class="sub hidden">⏳ Warte, bis der Host startet …</div>
@@ -1418,6 +1463,8 @@ function clearWorld() {
 
 let mode = 'level'; // 'level' = Level & Kapitel, 'endless' = Lava Tower, 'multi' = Online (beide zählen für die Bestenliste)
 let mpSeed = 0;     // Online: gleicher Startwert -> gleicher Turm bei allen
+let FR = null, frP = null, frBox = { req: {}, ok: {}, inv: {} }, frOn = {}, frFrom = 'menu', frOnlineName = '', frStarting = false, frBanner = null;
+const frSeen = new Set(), frSent = new Set();
 let multiP = null, MP = null, room = null, myRound = 0, startTimer = 0, rewardRound = 0, mpBusy = false, mpLead = 0;
 const ghosts = new Map(); // Online: andere Spieler als Figuren (uid -> { char, label, x, y, z, f })
 const ENDLESS_LAVA = h => Math.min(2.0, 0.72 + h * 0.002); // Endlos: Lava wird mit der Höhe immer schneller
@@ -2402,7 +2449,7 @@ let slowFrame = 0;
 // ---------- MENÜS & ABLAUF ----------
 let uiScreen = 'menu';
 let updChecking = false, updWaiting = '', updLastCheck = 0; // Update-Prüfung (unten)
-const TAB_SCREENS = ['menu', 'board', 'shop', 'more', 'levels'];
+const TAB_SCREENS = ['menu', 'board', 'friendScr', 'shop', 'more', 'levels'];
 function show(id) {
   shopOpen = id === 'shop'; uiScreen = id; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
   // Tab-Leiste nur im Hauptmenü (nicht im Spiel, bei Pause, Game Over oder Respawn)
@@ -2411,6 +2458,7 @@ function show(id) {
   $('tabbar').classList.toggle('hidden', !tabs);
   if (tabs) for (const b of $('tabbar').children) b.classList.toggle('on', b.dataset.tab === (id === 'levels' ? 'menu' : id));
   if (id === 'menu' && updWaiting) setTimeout(applyUpdate, 300); // wartendes Update einspielen
+  if (id) setTimeout(frBannerCheck, 0);
 }
 function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
@@ -2529,6 +2577,7 @@ function refreshMenu() {
     : `🏁 Erreiche ${lvGoal(cw, nextLv)} m · ${done}/${total} Level geschafft`;
   $('mRank').textContent = save.lastRank && save.lastRankSeason === save.season ? `🌍 Platz ${save.lastRank}` : '';
   $('mTip').textContent = TIPS[tipI];
+  if (save.name && save.name !== frOnlineName) frStart();
 }
 document.querySelector('#menu .goal').onclick = openLevels;
 $('mTip').onclick = () => { A.init(); A.play('click'); tipI = (tipI + 1) % TIPS.length; $('mTip').textContent = TIPS[tipI]; };
@@ -2542,6 +2591,7 @@ function goTab(t) {
   A.play('click'); vib(8);
   if (t === 'menu') { refreshMenu(); show('menu'); }
   else if (t === 'board') openBoard('menu');
+  else if (t === 'friendScr') openFriends('menu');
   else { refreshMenu(); show('more'); $('more').scrollTop = 0; }
 }
 for (const b of $('tabbar').children) b.addEventListener('click', () => goTab(b.dataset.tab));
@@ -3205,6 +3255,8 @@ function mergeProgress(base, o) {
     const st = Object.assign({}, a.stars); for (const n in b.stars || {}) st[n] = Math.max(st[n] | 0, b.stars[n] | 0);
     return { unlocked: Math.max(a.unlocked | 0, b.unlocked | 0), stars: st };
   };
+  const fr = new Map(); for (const f of [...(base.friends || []), ...(o.friends || [])]) if (f && f.uid) fr.set(f.uid, f);
+  r.friends = [...fr.values()];
   r.lvl = mp(base.lvl, o.lvl); r.ch = {};
   for (const w of new Set([...Object.keys(base.ch || {}), ...Object.keys(o.ch || {})])) r.ch[w] = mp((base.ch || {})[w], (o.ch || {})[w]);
   return r;
@@ -3495,11 +3547,171 @@ $('mpGo').onclick = async () => {
   try { await MP.startRound((room.round | 0) + 1); } catch (e) { $('mpErr').innerHTML = mpErrMsg(e); }
 };
 
+// ---------- FREUNDE (hinzufügen, online sehen, einladen) ----------
+if (!Array.isArray(save.friends)) save.friends = [];
+if (!Array.isArray(save.frPending)) save.frPending = [];
+const INV_AGE = 10 * 60 * 1000; // Einladungen gelten 10 Minuten
+function loadFriends() { return frP || (frP = Promise.all([import('./friends.js'), loadOnline()]).then(([m]) => (FR = m)).catch(e => { frP = null; throw e; })); }
+const frHas = u => save.friends.some(f => f.uid === u);
+const frInvites = () => Object.entries(frBox.inv || {}).filter(([u, v]) => v && v.code && frHas(u) && Date.now() - (+v.t || 0) < INV_AGE);
+// Im Hintergrund: als online melden und den Posteingang beobachten
+async function frStart() {
+  if (frStarting || !save.name || !navigator.onLine) return;
+  frStarting = true; const name = save.name;
+  try {
+    await loadFriends(); await FR.goOnline(name); frOnlineName = name;
+    await FR.watchInbox(onInbox); frWatch();
+  } catch (e) { /* offline oder noch nicht eingerichtet – später nochmal */ }
+  finally { frStarting = false; }
+}
+function frWatch() {
+  if (!FR) return;
+  FR.watchPresence(save.friends.map(f => f.uid), on => {
+    frOn = on; let ch = false;
+    for (const f of save.friends) if (typeof on[f.uid] === 'string' && on[f.uid] !== f.name) { f.name = on[f.uid]; ch = true; } // Freund hat seinen Namen geändert
+    if (ch) storeSave();
+    frRender();
+  });
+}
+function frAddFriend(uid, name) {
+  if (!frHas(uid)) save.friends.push({ uid, name: String(name).slice(0, 16) });
+  save.frPending = save.frPending.filter(f => f.uid !== uid);
+  storeSave(); frWatch();
+}
+function onInbox(box) {
+  frBox = box;
+  for (const [u, v] of Object.entries(box.ok || {})) { // meine Anfrage wurde angenommen
+    if (!frHas(u)) { frAddFriend(u, (v && v.name) || '?'); toastMsg(`✔ ${(v && v.name) || 'Dein Freund'} ist jetzt dein Freund!`); A.play('coin'); }
+    FR.clearOk(u).catch(() => {});
+  }
+  for (const [u, v] of Object.entries(box.req || {})) { // schon befreundet oder gegenseitig angefragt -> gleich annehmen
+    if (frHas(u) || save.frPending.some(f => f.uid === u)) { FR.accept(u, save.name).catch(() => {}); frAddFriend(u, (v && v.name) || '?'); }
+  }
+  for (const [u, v] of Object.entries(box.inv || {})) if (!frHas(u) || !v || Date.now() - (+v.t || 0) >= INV_AGE) FR.clearInvite(u).catch(() => {});
+  frRender(); frBannerCheck();
+}
+function frBadge() {
+  const n = Object.keys(frBox.req || {}).filter(u => !frHas(u)).length + frInvites().length;
+  const b = $('frBadge'); b.textContent = n; b.classList.toggle('hidden', !n);
+}
+// Einladung oben als Banner zeigen (nur im Menü, nicht mitten im Spiel)
+function frBannerCheck() {
+  if (frBanner || state !== 'menu') return;
+  const inv = frInvites().find(([u, v]) => !frSeen.has(u + v.code) && v.code !== mpCode());
+  if (!inv) return;
+  const [u, v] = inv; frSeen.add(u + v.code); frBanner = inv;
+  $('invTxt').innerHTML = `🎮 ${escapeText(v.name)} lädt dich ein!<small>Online-Runde · Raum ${escapeText(v.code)}</small>`;
+  $('invBanner').classList.remove('hidden'); A.play('milestone'); vib([40, 60, 40]);
+}
+function frHideBanner() { frBanner = null; $('invBanner').classList.add('hidden'); }
+$('invJoin').onclick = () => { A.init(); A.play('click'); const b = frBanner; frHideBanner(); if (b) frJoin(b[0], b[1]); };
+$('invLater').onclick = () => { A.play('click'); frHideBanner(); setTimeout(frBannerCheck, 300); };
+// Einladung annehmen: Online öffnen und mit dem Code beitreten
+function frJoin(from, v) {
+  if (FR) FR.clearInvite(from).catch(() => {});
+  if (frBox.inv) delete frBox.inv[from];
+  frBadge();
+  if (mpIn() && mpCode() === v.code) { openMp(); return; }
+  if (state !== 'menu') return;
+  if (mpIn()) mpLeave();
+  openMp(); $('mpCode').value = v.code; mpEnter('join');
+}
+// Freund in meinen Raum einladen (gibt es noch keinen, wird einer erstellt)
+async function frInvite(f, btn) {
+  const msg = $('frMsg'); msg.classList.remove('frOk'); msg.innerHTML = '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  try {
+    await loadFriends(); await loadMulti();
+    const created = !mpIn();
+    if (created) { await MP.createRoom(mpMe()); myRound = 0; MP.watch(onRoom); }
+    await FR.invite(f.uid, save.name, mpCode()); frSent.add(f.uid + mpCode());
+    A.play('buy'); toastMsg(`📨 Einladung an ${f.name} geschickt`);
+    if (created) openMp(); else frRender();
+  } catch (e) { msg.innerHTML = mpErrMsg(e); A.play('hurt'); frRender(); }
+}
+async function frAdd() {
+  const msg = $('frMsg'), inp = $('frName'), raw = inp.value.trim(), btn = $('frAddBtn');
+  msg.classList.remove('frOk'); msg.innerHTML = '';
+  if (raw.length < 2) { msg.textContent = 'Gib den Namen deines Freundes ein.'; A.play('hurt'); return; }
+  const key = x => String(x).toLowerCase().replace(/ /g, '');
+  if (key(raw) === key(save.name)) { msg.textContent = 'Das bist du selbst 😄'; A.play('hurt'); return; }
+  btn.disabled = true; btn.textContent = '⏳';
+  try {
+    await loadFriends(); const O = await loadOnline();
+    const p = await O.findPlayer(raw);
+    if (!p) { msg.textContent = `„${raw}“ gibt es nicht. Stimmt der Name (wie in der Bestenliste)?`; A.play('hurt'); return; }
+    if (p.uid === FR.uid() || p.uid === O.uid()) { msg.textContent = 'Das bist du selbst 😄'; A.play('hurt'); return; }
+    if (frHas(p.uid)) { msg.textContent = `${p.name} ist schon dein Freund.`; return; }
+    if (frBox.req && frBox.req[p.uid]) { // hat mich schon angefragt -> direkt Freunde
+      await FR.accept(p.uid, save.name); delete frBox.req[p.uid]; frAddFriend(p.uid, p.name);
+      msg.classList.add('frOk'); msg.textContent = `✔ ${p.name} ist jetzt dein Freund!`;
+    } else {
+      await FR.sendRequest(p.uid, save.name);
+      if (!save.frPending.some(f => f.uid === p.uid)) save.frPending.push({ uid: p.uid, name: p.name });
+      storeSave();
+      msg.classList.add('frOk'); msg.textContent = `📩 Anfrage an ${p.name} geschickt – sobald ${p.name} annimmt, seid ihr Freunde.`;
+    }
+    inp.value = ''; inp.blur(); A.play('buy'); frRender();
+  } catch (e) { msg.innerHTML = mpErrMsg(e); A.play('hurt'); }
+  finally { btn.disabled = false; btn.textContent = '＋ Hinzufügen'; }
+}
+function frRender() {
+  frBadge();
+  if (uiScreen !== 'friendScr') return;
+  const row = (inner, btns, cls = '') => `<div class="frRow ${cls}">${inner}${btns}</div>`;
+  const invs = frInvites();
+  $('frInv').innerHTML = invs.length ? '<h4>🎮 Einladungen</h4>' + invs.map(([u, v]) => row(`<span>${escapeText(v.name)}<small>lädt dich in Raum ${escapeText(v.code)} ein</small></span>`,
+    `<button data-a="join" data-u="${u}">▶ Beitreten</button><button class="g" data-a="noinv" data-u="${u}">✖</button>`, 'hl')).join('') : '';
+  const reqs = Object.entries(frBox.req || {}).filter(([u]) => !frHas(u));
+  $('frReq').innerHTML = reqs.length ? '<h4>📩 Freundschaftsanfragen</h4>' + reqs.map(([u, v]) => row(`<span>${escapeText((v && v.name) || '?')}<small>möchte dein Freund sein</small></span>`,
+    `<button data-a="ok" data-u="${u}">✔ Annehmen</button><button class="g" data-a="no" data-u="${u}">✖</button>`, 'hl')).join('') : '';
+  const fs = save.friends.slice().sort((a, b) => (!!frOn[b.uid] - !!frOn[a.uid]) || a.name.localeCompare(b.name));
+  const code = mpCode();
+  let h = `<h4>👫 Deine Freunde (${fs.length})</h4>`;
+  h += fs.length ? fs.map(f => {
+    const on = !!frOn[f.uid], sent = code && frSent.has(f.uid + code);
+    return row(`<span>${on ? '🟢' : '⚪'} ${escapeText(f.name)}<small>${on ? 'gerade online' : 'offline'}</small></span>`,
+      `<button data-a="inv" data-u="${f.uid}" ${sent ? 'disabled' : ''}>${sent ? '✔ Eingeladen' : '📨 Einladen'}</button><button class="g" data-a="del" data-u="${f.uid}">🗑</button>`);
+  }).join('') : '<div class="frEmpty">Noch keine Freunde. Gib oben den Namen ein, mit dem dein Freund in der 🏆 Bestenliste steht.</div>';
+  if (save.frPending.length) h += '<h4>⏳ Wartet auf Bestätigung</h4>' + save.frPending.map(f => row(`<span>${escapeText(f.name)}<small>Anfrage gesendet</small></span>`, `<button class="g" data-a="unpend" data-u="${f.uid}">✖</button>`)).join('');
+  $('frList').innerHTML = h;
+}
+function frTap(e) {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const u = b.dataset.u, a = b.dataset.a; A.init(); A.play('click');
+  if (a === 'join') { const v = (frBox.inv || {})[u]; if (v) frJoin(u, v); }
+  else if (a === 'noinv') { FR.clearInvite(u).catch(() => {}); delete frBox.inv[u]; frRender(); }
+  else if (a === 'ok') {
+    const v = frBox.req[u];
+    FR.accept(u, save.name).then(() => { frAddFriend(u, (v && v.name) || '?'); frRender(); toastMsg(`✔ ${(v && v.name) || ''} ist jetzt dein Freund!`); }).catch(err => { $('frMsg').innerHTML = mpErrMsg(err); });
+  }
+  else if (a === 'no') { FR.decline(u).catch(() => {}); delete frBox.req[u]; frRender(); }
+  else if (a === 'inv') { const f = save.friends.find(x => x.uid === u); if (f) frInvite(f, b); }
+  else if (a === 'del') { const f = save.friends.find(x => x.uid === u); if (f && confirm(`${f.name} aus deinen Freunden entfernen?`)) { save.friends = save.friends.filter(x => x.uid !== u); storeSave(); frWatch(); frRender(); } }
+  else if (a === 'unpend') { save.frPending = save.frPending.filter(x => x.uid !== u); storeSave(); frRender(); }
+}
+['frInv', 'frReq', 'frList'].forEach(id => $(id).addEventListener('click', frTap));
+function openFriends(from = 'menu') {
+  if (!save.name) { openName(() => openFriends(from), 'menu', 'Für Freunde brauchst du einen Namen.'); return; }
+  frFrom = from; $('frMsg').innerHTML = ''; show('friendScr'); $('friendScr').scrollTop = 0;
+  $('frBack').style.display = from === 'mpScr' ? 'block' : '';
+  if (from === 'mpScr') { document.body.classList.remove('tabs'); $('tabbar').classList.add('hidden'); }
+  frRender(); frStart();
+}
+$('frAddBtn').onclick = () => { A.init(); frAdd(); };
+$('frName').addEventListener('keydown', e => { if (e.key === 'Enter') frAdd(); });
+$('frBack').onclick = () => { A.play('click'); if (frFrom === 'mpScr') openMp(); else { refreshMenu(); show('menu'); } };
+$('mpFriends').onclick = () => { A.init(); A.play('click'); openFriends('mpScr'); };
+document.addEventListener('visibilitychange', () => { // im Hintergrund nicht als „online“ zeigen
+  if (!FR || !frOnlineName) return;
+  if (document.hidden) FR.goOffline(); else FR.goOnline(save.name).catch(() => {});
+});
+
 // ---------- AUTOMATISCHE UPDATE-PRÜFUNG ----------
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-06.2'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.1'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
