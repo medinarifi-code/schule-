@@ -3202,11 +3202,13 @@ $('codeOk').onclick = async () => {
     const O = await loadOnline();
     const r = await O.redeemCode(raw);
     save.coins += r.coins;
-    const sk = r.skin && SKINS.find(x => x.id === r.skin);
-    if (sk && !save.ownedIds.includes(sk.id)) save.ownedIds.push(sk.id);
+    const all = r.skin === '*alle*'; // Admin-Geschenk: alle Skins auf einmal
+    const sk = !all && r.skin && SKINS.find(x => x.id === r.skin);
+    let newSkins = 0;
+    for (const x of all ? SKINS : sk ? [sk] : []) if (!save.ownedIds.includes(x.id)) { save.ownedIds.push(x.id); newSkins++; }
     storeSave(); refreshMenu();
     msg.style.color = '#7dff8a';
-    msg.textContent = '🎉 ' + [r.coins ? `+${r.coins} Münzen` : '', sk ? `Skin „${sk.name}“` : ''].filter(Boolean).join(' und ') + ' bekommen!';
+    msg.textContent = '🎉 ' + [r.coins ? `+${r.coins} Münzen` : '', all ? `ALLE ${SKINS.length} Skins (${newSkins} neu)` : sk ? `Skin „${sk.name}“` : ''].filter(Boolean).join(' und ') + ' bekommen!';
     $('codeIn').value = ''; A.play('buy'); setTimeout(() => A.play('milestone'), 250); vib([30, 40, 60]); confettiCss(60);
   } catch (e) {
     msg.innerHTML = CODE_ERR[e && e.code] ? escapeText(CODE_ERR[e.code]) : errMsg(e);
@@ -3789,7 +3791,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ptFlu
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.5'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.6'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();

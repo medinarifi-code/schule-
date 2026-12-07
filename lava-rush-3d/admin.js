@@ -18,7 +18,8 @@ const SKINS = [
   ["gift", "Giftschleim", "#5ad02a"], ["roboter", "Roboter", "#9aa2b4"], ["phoenix", "Phönix", "#ff6a1f"],
   ["dion", "Dion (mythisch)", "#c03bff"], ["drache", "Drache (mythisch)", "#c0202a"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
 ];
-const skinName = (id) => (SKINS.find((s) => s[0] === id) || [id, id])[1];
+const ALL_SKINS = "*alle*"; // Code schenkt alle Skins auf einmal
+const skinName = (id) => id === ALL_SKINS ? "ALLE Skins" : (SKINS.find((s) => s[0] === id) || [id, id])[1];
 const skinCss = (id) => (SKINS.find((s) => s[0] === id) || [0, 0, "#999"])[2];
 const nameKey = (name) => String(name).toLowerCase().replace(/ /g, ""); // wie in online.js
 
@@ -176,6 +177,7 @@ setInterval(() => { if (playtime.length) renderPlaytime(); }, 30000); // „onli
 for (const [id, name] of SKINS) {
   const o = document.createElement("option"); o.value = id; o.textContent = name; $("code-skin").append(o);
 }
+{ const o = document.createElement("option"); o.value = ALL_SKINS; o.textContent = "🌈 ALLE Skins auf einmal"; $("code-skin").insertBefore(o, $("code-skin").options[1]); }
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 $("code-random").addEventListener("click", () => {
   let c = ""; for (let i = 0; i < 8; i++) c += CHARS[Math.floor(Math.random() * CHARS.length)];
