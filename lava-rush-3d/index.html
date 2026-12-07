@@ -775,6 +775,7 @@ const SKINS = [
   { id: 'drache', name: 'Drache', rar: 'm', price: 6000, body: 0x5a0c10, dark: 0x220406, rough: 0.45, metal: 0.2, veins: '#ff7a1a', pulse: true, hat: 'dragon', trail: 0xff4a10, glowTrail: true, css: '#c0202a' },
   { id: 'neymar14', name: 'Neymar 2014', rar: 'l', price: 2500, body: 0xffffff, dark: 0xff3a8a, rough: 0.75, kit: 'barca', trail: 0xa50044, css: 'linear-gradient(90deg,#a50044 0 25%,#004d98 25% 50%,#a50044 50% 75%,#004d98 75%)' },
   { id: 'ronaldo17', name: 'Ronaldo 2017', rar: 'l', price: 2500, body: 0xffffff, dark: 0xf4f4f4, rough: 0.7, kit: 'real', trail: 0xd4af37, glowTrail: true, css: 'linear-gradient(135deg,#ffffff 55%,#d4af37)' },
+  { id: 'messi18', name: 'Messi 2018', rar: 'l', price: 2500, body: 0xffffff, dark: 0xff6a1f, rough: 0.75, kit: 'barca18', trail: 0x004d98, css: 'linear-gradient(90deg,#004d98 0 25%,#a50044 25% 50%,#004d98 50% 75%,#a50044 75%)' },
   { id: 'nebula', name: 'Nebula', rar: 'm', price: 8000, body: 0xffffff, dark: 0x200a40, rough: 0.25, galaxy: true, rainbow: true, hat: 'halo', trail: 'rainbow', glowTrail: true, css: 'linear-gradient(135deg,#2a1060,#c040ff,#40c0ff)' },
   { id: 'lavakoenig', name: 'Lavakönig', rar: 'm', price: 0, unlock: 'lvl10', body: 0x4a160a, dark: 0x1a0603, rough: 0.5, veins: '#ffd040', pulse: true, hat: 'crown', trail: 0xffd040, glowTrail: true, css: '#ffb020' },
 ];
@@ -1105,8 +1106,10 @@ function stripeTex() { // Regenbogen-Streifen für den Dion-Skin (alle Farben gl
 }
 // ---------- Fußballer-Skins (runde Figur mit Trikot, Haaren und Gesicht) ----------
 const KIT = {
-  barca: { skin: '#b97a52', name: 'NEYMAR JR', num: '11', numC: '#ffd23f', numS: '#141030', gold: '#ffd23f', shorts: '#0a2a6a',
+  barca: { stripes: true, skin: '#b97a52', name: 'NEYMAR JR', num: '11', numC: '#ffd23f', numS: '#141030', gold: '#ffd23f', shorts: '#0a2a6a',
     sleeve: [0xa50044, 0x004d98], cuff: 0xffd23f, sock: 0x0a2a6a, sockTop: 0xa50044, sole: 0x2a1a30, brow: 0x1a100a, iris: 0x3a2214 },
+  barca18: { stripes: true, beard: '#2e1f14', skin: '#d9a582', name: 'MESSI', num: '10', numC: '#ffd23f', numS: '#141030', gold: '#ffd23f', shorts: '#0a2a6a',
+    sleeve: [0xa50044, 0x004d98], cuff: 0xffd23f, sock: 0x0a2a6a, sockTop: 0xa50044, sole: 0x1a1a2a, brow: 0x2a1a10, iris: 0x3a2214 },
   real: { skin: '#dba57f', name: 'RONALDO', num: '7', numC: '#c9a227', numS: '#1a1a2a', gold: '#d4af37', shorts: '#ffffff',
     sleeve: [0xffffff, 0xffffff], cuff: 0xd4af37, sock: 0xffffff, sockTop: 0xd4af37, sole: 0xd4af37, brow: 0x24170f, iris: 0x2a1a10 },
 };
@@ -1117,10 +1120,25 @@ function kitTex(kind) { // oben Haut (Gesicht), dann Trikot, unten Hose; Name + 
   const t = makeTex((x, s) => {
     const neck = s * 0.54, hem = s * 0.86, fu = 0.25 * s, bu = 0.75 * s; // vorne = u 0.25, Rücken = u 0.75
     x.fillStyle = K.skin; x.fillRect(0, 0, s, s);
-    if (kind === 'barca') { const n = 8, w = s / n; for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? '#004d98' : '#a50044'; x.fillRect(i * w, neck, w, hem - neck); } }
+    if (K.stripes) { const n = 8, w = s / n; for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? '#004d98' : '#a50044'; x.fillRect(i * w, neck, w, hem - neck); } }
     else {
       x.fillStyle = '#ffffff'; x.fillRect(0, neck, s, hem - neck);
       for (const u of [0.5, 0, 1]) { x.fillStyle = '#1a1a2a'; x.fillRect(u * s - s * 0.016, neck, s * 0.032, hem - neck); x.fillStyle = K.gold; x.fillRect(u * s - s * 0.01, neck, s * 0.02, hem - neck); }
+    }
+    if (K.beard) { // Vollbart um Kinn, Wangen und Mund (Mund bleibt frei)
+      const P = (u, y) => [(0.25 + u) * s, y * s];
+      x.save(); x.beginPath();
+      x.moveTo(...P(-0.13, 0.44)); x.quadraticCurveTo(...P(-0.115, 0.425), ...P(-0.1, 0.445));
+      x.quadraticCurveTo(...P(-0.07, 0.49), ...P(-0.035, 0.478)); x.quadraticCurveTo(...P(0, 0.468), ...P(0.035, 0.478));
+      x.quadraticCurveTo(...P(0.07, 0.49), ...P(0.1, 0.445)); x.quadraticCurveTo(...P(0.115, 0.425), ...P(0.13, 0.44));
+      x.lineTo(...P(0.135, 0.56)); x.lineTo(...P(-0.135, 0.56)); x.closePath(); x.clip();
+      x.fillStyle = K.beard; x.fillRect(0, 0.4 * s, s, 0.2 * s);
+      for (let i = 0; i < 500; i++) { // Bartstoppeln für Struktur
+        x.fillStyle = Math.random() < 0.5 ? 'rgba(15,9,4,.45)' : 'rgba(95,65,40,.35)';
+        x.fillRect((0.11 + Math.random() * 0.28) * s, (0.42 + Math.random() * 0.14) * s, 2, 3);
+      }
+      x.restore();
+      x.fillStyle = K.skin; x.beginPath(); x.ellipse(0.25 * s, 0.497 * s, 0.028 * s, 0.011 * s, 0, 0, Math.PI * 2); x.fill(); // Mund frei
     }
     // V-Ausschnitt + Kragen
     x.fillStyle = K.skin; x.beginPath(); x.moveTo(fu - s * 0.07, neck - 1); x.lineTo(fu + s * 0.07, neck - 1); x.lineTo(fu, neck + s * 0.07); x.fill();
@@ -1188,6 +1206,19 @@ function footballerExtras(skin, M, G, mesh, spin, footL, footR) { // Augenbrauen
       L.push({ p: [base[0] + d[0] * len * 0.5, base[1] + d[1] * len * 0.5, base[2] + d[2] * len * 0.5], d, w: 0.045, l: len * 0.75, c: i % 2 ? 0xe2b864 : 0xcf9e48 });
     }
     strandHair(M, G, spin, L);
+  } else if (skin.kit === 'barca18') { // Messi 2018: kurze dunkle Haare nach vorne (Bart ist in der Textur)
+    const hc = 0x2e1f14;
+    mesh(G(new THREE.SphereGeometry(0.35, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.35)), M({ color: hc, roughness: 0.7 }), spin, [0, 0.13, -0.003]);
+    const L = []; let k = 0;
+    for (let j = 0; j < 13; j++) {
+      const ph = (j / 12 - 0.5) * 1.7;
+      for (let q = 0; q < 3; q++, k++) {
+        const th = -0.45 + q * 0.38;
+        const n = [Math.sin(ph) * Math.cos(th), Math.cos(ph) * Math.cos(th), -Math.sin(th)];
+        L.push({ p: [n[0] * 0.347, 0.13 + n[1] * 0.347, n[2] * 0.347], n, d: [Math.sin(ph) * 0.6, 0, 1], w: 0.045, l: 0.15, t: 0.012, c: k % 3 ? hc : 0x3d2a1b });
+      }
+    }
+    strandHair(M, G, spin, L, true);
   } else { // Ronaldo 2017: kurz, glatt nach hinten gestylt, mit blonden Strähnen und Tolle
     mesh(G(new THREE.SphereGeometry(0.35, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.35)), M({ color: 0x2b1d14, roughness: 0.5 }), spin, [0, 0.13, -0.003]);
     const L = []; let k = 0;
@@ -3896,7 +3927,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ptFlu
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.9'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.10'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();

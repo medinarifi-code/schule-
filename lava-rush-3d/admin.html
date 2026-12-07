@@ -47,6 +47,11 @@
     .pt-sort { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
     .pt-sort .btn.on { outline: 2px solid currentColor; }
     .pt-time { font-weight: 800; white-space: nowrap; }
+    .pt-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 12px; }
+    .pt-sum:empty { display: none; }
+    .pt-sum div { padding: 10px 8px; border-radius: 14px; background: rgba(127,127,127,.12); text-align: center; }
+    .pt-sum b { display: block; font-size: 1.15em; font-weight: 900; }
+    .pt-sum small { opacity: .7; font-size: .8em; }
     .back-link { display: inline-block; margin: 14px auto 0; color: var(--muted); font-weight: 700; }
   </style>
 </head>
@@ -134,6 +139,7 @@
           <span id="pt-online" class="badge"></span>
         </div>
         <p class="note">Wie lange jemand das Spiel offen hatte. 🟢 = gerade online (in den letzten 2 Minuten).</p>
+        <div id="pt-sum" class="pt-sum"></div>
         <div class="pt-sort">
           <button type="button" class="btn btn-soft btn-small on" data-sort="last">🕒 Zuletzt online</button>
           <button type="button" class="btn btn-soft btn-small" data-sort="total">⏱️ Meiste Zeit</button>
@@ -163,7 +169,7 @@
 
   <!-- ADMIN_VERSION bei jeder Änderung an admin.js erhöhen: dann lädt der Browser garantiert die neue Datei -->
   <script>
-    window.ADMIN_VERSION = "2026-12-07.8";
+    window.ADMIN_VERSION = "2026-12-07.9";
     // Auto-Update: Ist online eine neuere Admin-Seite, sofort neu laden (Safari hält alte Dateien sonst ~10 Minuten fest)
     fetch("admin.html?nocache=" + Date.now(), { cache: "no-store" }).then((r) => r.text()).then((t) => {
       const m = t.match(/ADMIN_VERSION = "([^"]+)"/);

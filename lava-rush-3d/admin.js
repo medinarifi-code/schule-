@@ -16,7 +16,7 @@ const SKINS = [
   ["ninja", "Ninja", "#2a2a35"], ["gold", "Goldstein", "#ffd23f"], ["galaxie", "Galaxie", "#3a2a8a"], ["regenbogen", "Regenbogen", "#ff8fd0"],
   ["sand", "Sandstein", "#e2c48a"], ["wolke", "Wolke", "#f4f6ff"], ["eiszapfen", "Eiszapfen", "#d8f6ff"], ["pirat", "Pirat", "#b07a4a"],
   ["gift", "Giftschleim", "#5ad02a"], ["roboter", "Roboter", "#9aa2b4"], ["phoenix", "Phönix", "#ff6a1f"],
-  ["dion", "Dion (mythisch)", "#c03bff"], ["drache", "Drache (mythisch)", "#c0202a"], ["neymar14", "Neymar 2014 (legendär)", "#a50044"], ["ronaldo17", "Ronaldo 2017 (legendär)", "#d4af37"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
+  ["dion", "Dion (mythisch)", "#c03bff"], ["drache", "Drache (mythisch)", "#c0202a"], ["neymar14", "Neymar 2014 (legendär)", "#a50044"], ["ronaldo17", "Ronaldo 2017 (legendär)", "#d4af37"], ["messi18", "Messi 2018 (legendär)", "#004d98"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
 ];
 const ALL_SKINS = "*alle*"; // Code schenkt alle Skins auf einmal
 const skinName = (id) => id === ALL_SKINS ? "ALLE Skins" : (SKINS.find((s) => s[0] === id) || [id, id])[1];
@@ -152,6 +152,15 @@ function renderPlaytime() {
   rows.forEach((p) => { p.online = now - p.last < 120000; });
   rows.sort((a, b) => ptSort === "total" ? b.total - a.total : ptSort === "today" ? b.todayS - a.todayS : b.last - a.last);
   $("pt-online").textContent = `🟢 ${rows.filter((p) => p.online).length} online`;
+  // Summe über alle Spieler
+  const sum = $("pt-sum"); sum.innerHTML = "";
+  if (rows.length) {
+    const tot = rows.reduce((a, p) => a + (p.total | 0), 0), today = rows.reduce((a, p) => a + p.todayS, 0);
+    for (const [label, val] of [["⏱️ Gesamt", fmtDur(tot)], ["📅 Heute", fmtDur(today)], ["👥 Spieler", String(rows.length)]]) {
+      const d = document.createElement("div"), b = document.createElement("b"), sm = document.createElement("small");
+      b.textContent = val; sm.textContent = label; d.append(b, sm); sum.append(d);
+    }
+  }
   if (!rows.length) { list.append(emptyLi("Noch keine Spielzeit gemeldet.")); return; }
   for (const p of rows) {
     const li = document.createElement("li");
