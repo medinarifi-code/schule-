@@ -44,6 +44,9 @@
       box-shadow: 0 20px 60px rgba(0,0,0,.35); animation: rise .25s var(--ease) both; }
     .cbox-card p { margin: 0 0 18px; font-weight: 600; line-height: 1.45; }
     .cbox-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .pt-sort { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
+    .pt-sort .btn.on { outline: 2px solid currentColor; }
+    .pt-time { font-weight: 800; white-space: nowrap; }
     .back-link { display: inline-block; margin: 14px auto 0; color: var(--muted); font-weight: 700; }
   </style>
 </head>
@@ -122,6 +125,21 @@
           <b>Sperren</b> löscht den Eintrag und die Person kann nie wieder in die Bestenliste.</p>
         <ul id="player-list" class="admin-list"></ul>
         <button id="reset-board" class="btn btn-danger btn-block"><span>🔄 Bestenliste zurücksetzen</span></button>
+      </section>
+
+      <!-- Spielzeit -->
+      <section class="card appear" style="--delay: 100ms">
+        <div class="card-head">
+          <h2>⏱️ Spielzeit</h2>
+          <span id="pt-online" class="badge"></span>
+        </div>
+        <p class="note">Wie lange jemand das Spiel offen hatte. 🟢 = gerade online (in den letzten 2 Minuten).</p>
+        <div class="pt-sort">
+          <button type="button" class="btn btn-soft btn-small on" data-sort="last">🕒 Zuletzt online</button>
+          <button type="button" class="btn btn-soft btn-small" data-sort="total">⏱️ Meiste Zeit</button>
+          <button type="button" class="btn btn-soft btn-small" data-sort="today">📅 Heute</button>
+        </div>
+        <ul id="pt-list" class="admin-list"></ul>
       </section>
 
       <!-- Gesperrte -->

@@ -1,6 +1,6 @@
 // ============================================================
 //  LAVA RUSH 3D – Admin-Seite
-//  Geschenk-Codes anlegen, Bestenliste zurücksetzen, Spieler entfernen/sperren.
+//  Geschenk-Codes anlegen, Bestenliste zurücksetzen, Spieler entfernen/sperren, Spielzeit ansehen.
 //  Login mit demselben Admin-Konto wie die Schul-App (siehe firestore.rules → isAdmin()).
 // ============================================================
 import { auth, db, animateNumber, toast } from "../js/firebase.js";
@@ -113,12 +113,64 @@ function start() {
       players = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderPlayers();
     }, denied),
+    onSnapshot(query(collection(db, "lavaPlaytime"), orderBy("lastSeen", "desc"), limit(500)), (snap) => {
+      playtime = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderPlaytime();
+    }, denied),
     onSnapshot(collection(db, "lavaBans"), (snap) => {
       bannedIds = new Set(snap.docs.map((d) => d.id));
       renderBans(snap.docs); renderPlayers();
     }, denied),
   );
 }
+
+// ---------- Spielzeit ----------
+let playtime = [], ptSort = "last";
+const fmtDur = (s) => {
+  s = s | 0;
+  if (s < 60) return s + " s";
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+};
+const fmtAgo = (ms) => {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 120) return "gerade eben";
+  if (s < 3600) return `vor ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `vor ${Math.floor(s / 3600)} h`;
+  const d = Math.floor(s / 86400);
+  return d === 1 ? "gestern" : `vor ${d} Tagen`;
+};
+function renderPlaytime() {
+  const list = $("pt-list"); list.innerHTML = "";
+  const now = Date.now(), day = new Date().toLocaleDateString("sv-SE");
+  const rows = playtime.map((p) => ({
+    ...p,
+    last: p.lastSeen && p.lastSeen.toMillis ? p.lastSeen.toMillis() : 0,
+    todayS: p.day === day ? p.today | 0 : 0,
+  }));
+  rows.forEach((p) => { p.online = now - p.last < 120000; });
+  rows.sort((a, b) => ptSort === "total" ? b.total - a.total : ptSort === "today" ? b.todayS - a.todayS : b.last - a.last);
+  $("pt-online").textContent = `🟢 ${rows.filter((p) => p.online).length} online`;
+  if (!rows.length) { list.append(emptyLi("Noch keine Spielzeit gemeldet.")); return; }
+  for (const p of rows) {
+    const li = document.createElement("li");
+    const text = document.createElement("span"); text.className = "li-text";
+    const nm = document.createElement("b"); nm.textContent = (p.online ? "🟢 " : "⚪ ") + (p.name || "(ohne Namen)");
+    const info = document.createElement("small"); info.className = "muted";
+    info.textContent = `Heute ${fmtDur(p.todayS)} · ${p.sessions | 0}× gespielt · zuletzt ${p.last ? fmtAgo(p.last) : "?"}`;
+    text.append(nm, document.createElement("br"), info);
+    const t = document.createElement("span"); t.className = "pt-time"; t.textContent = fmtDur(p.total); t.title = "Spielzeit insgesamt";
+    li.append(text, t); list.append(li);
+  }
+}
+for (const b of document.querySelectorAll(".pt-sort .btn")) {
+  b.addEventListener("click", () => {
+    ptSort = b.dataset.sort;
+    for (const x of document.querySelectorAll(".pt-sort .btn")) x.classList.toggle("on", x === b);
+    renderPlaytime();
+  });
+}
+setInterval(() => { if (playtime.length) renderPlaytime(); }, 30000); // „online“ / „vor x min“ aktuell halten
 
 // ---------- Geschenk-Codes ----------
 for (const [id, name] of SKINS) {

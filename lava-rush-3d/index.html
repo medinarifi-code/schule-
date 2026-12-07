@@ -3771,11 +3771,25 @@ document.addEventListener('visibilitychange', () => { // im Hintergrund nicht al
   if (document.hidden) FR.goOffline(); else FR.goOnline(save.name).catch(() => {});
 });
 
+// ---------- SPIELZEIT (für die Admin-Seite) ----------
+// Gezählt wird nur, solange das Spiel sichtbar offen ist. Jede Minute (und beim Verlassen) wird die Zeit gemeldet.
+let ptSecs = 0, ptLast = Date.now(), ptBusy = false;
+setInterval(() => { const now = Date.now(); if (!document.hidden) ptSecs += Math.min(5, (now - ptLast) / 1000); ptLast = now; }, 1000);
+async function ptFlush() {
+  if (ptBusy || ptSecs < 5 || !navigator.onLine) return;
+  const add = Math.min(900, Math.round(ptSecs)); ptSecs -= add; ptBusy = true;
+  try { const O = await loadOnline(); await O.addPlaytime(save.name || '', add); }
+  catch (e) { ptSecs += add; }
+  finally { ptBusy = false; }
+}
+setInterval(ptFlush, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) ptFlush(); else ptLast = Date.now(); });
+
 // ---------- AUTOMATISCHE UPDATE-PRÜFUNG ----------
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.4'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.5'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
