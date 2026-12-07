@@ -16,7 +16,7 @@ const SKINS = [
   ["ninja", "Ninja", "#2a2a35"], ["gold", "Goldstein", "#ffd23f"], ["galaxie", "Galaxie", "#3a2a8a"], ["regenbogen", "Regenbogen", "#ff8fd0"],
   ["sand", "Sandstein", "#e2c48a"], ["wolke", "Wolke", "#f4f6ff"], ["eiszapfen", "Eiszapfen", "#d8f6ff"], ["pirat", "Pirat", "#b07a4a"],
   ["gift", "Giftschleim", "#5ad02a"], ["roboter", "Roboter", "#9aa2b4"], ["phoenix", "Phönix", "#ff6a1f"],
-  ["dion", "Dion (mythisch)", "#c03bff"], ["drache", "Drache (mythisch)", "#c0202a"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
+  ["dion", "Dion (mythisch)", "#c03bff"], ["drache", "Drache (mythisch)", "#c0202a"], ["neymar14", "Neymar 2014 (legendär)", "#a50044"], ["ronaldo17", "Ronaldo 2017 (legendär)", "#d4af37"], ["nebula", "Nebula (mythisch)", "#8a40ff"], ["lavakoenig", "Lavakönig (mythisch)", "#ffb020"],
 ];
 const ALL_SKINS = "*alle*"; // Code schenkt alle Skins auf einmal
 const skinName = (id) => id === ALL_SKINS ? "ALLE Skins" : (SKINS.find((s) => s[0] === id) || [id, id])[1];
