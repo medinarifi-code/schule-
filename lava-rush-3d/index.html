@@ -2820,9 +2820,8 @@ $('lvStart').onclick = () => startGame();
 
 // ---------- RESPAWN MIT LEBEN ----------
 function livesHtml(n, using = false) {
-  const total = Math.max(g.startLives, n);
-  let h = '';
-  for (let i = 0; i < total; i++) h += `<span class="${i < n ? (using && i === n - 1 ? 'use' : '') : 'lost'}">❤</span>`;
+  let h = ''; // nur die Herzen, die man noch hat
+  for (let i = 0; i < n; i++) h += `<span class="${using && i === n - 1 ? 'use' : ''}">❤</span>`;
   return h;
 }
 // Nach der Todes-Animation: noch Leben übrig -> fragen, sonst Game Over
@@ -3897,7 +3896,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ptFlu
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.8'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.9'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
