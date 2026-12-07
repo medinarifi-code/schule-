@@ -26,6 +26,7 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
+    position: fixed; inset: 0; /* iPhone: Seite darf nach der Tastatur nicht verrutschen (sonst landen Tipps daneben) */
     width: 100%; height: 100%; overflow: hidden; background: #000;
     touch-action: none; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none; overscroll-behavior: none;
@@ -367,7 +368,8 @@
   .frEmpty { font-size: 14px; opacity: .7; padding: 6px 10px; line-height: 1.4; }
   .frOk { color: #8dff9a; }
   body.tabs #frBack { display: none; }
-  #tabbar button { position: relative; }
+  #tabbar button { position: relative; touch-action: manipulation; min-height: 54px; }
+  .tip.covered { pointer-events: none; visibility: hidden; }
   #tabbar .tb { position: absolute; top: 2px; right: calc(50% - 24px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff2d55;
     color: #fff; font: 900 11px/18px system-ui, sans-serif; box-shadow: 0 0 8px #ff2d55; }
   #invBanner { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 60; width: min(380px, calc(100vw - 24px));
@@ -2459,6 +2461,7 @@ function show(id) {
   if (tabs) for (const b of $('tabbar').children) b.classList.toggle('on', b.dataset.tab === (id === 'levels' ? 'menu' : id));
   if (id === 'menu' && updWaiting) setTimeout(applyUpdate, 300); // wartendes Update einspielen
   if (id) setTimeout(frBannerCheck, 0);
+  fixViewport(); if (id === 'menu') setTimeout(tipCheck, 0);
 }
 function setPlayUI(on) {
   $('touch').style.display = on ? 'block' : 'none';
@@ -2594,7 +2597,32 @@ function goTab(t) {
   else if (t === 'friendScr') openFriends('menu');
   else { refreshMenu(); show('more'); $('more').scrollTop = 0; }
 }
-for (const b of $('tabbar').children) b.addEventListener('click', () => goTab(b.dataset.tab));
+// Tabs reagieren schon beim Loslassen des Fingers (zuverlässiger auf dem iPhone); der folgende click wird ignoriert
+let tabUpT = 0;
+for (const b of $('tabbar').children) {
+  b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; tabUpT = Date.now(); goTab(b.dataset.tab); });
+  b.addEventListener('click', () => { if (Date.now() - tabUpT < 600) return; goTab(b.dataset.tab); });
+}
+// iPhone-Fehler: Nach dem Schließen der Tastatur bleibt die Seite verschoben -> zurücksetzen
+function fixViewport() {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+  if (document.body.scrollTop) document.body.scrollTop = 0;
+}
+const fixSoon = () => { fixViewport(); setTimeout(fixViewport, 100); setTimeout(fixViewport, 400); };
+document.addEventListener('focusout', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) fixSoon(); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (!document.activeElement || !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) fixSoon(); });
+window.addEventListener('orientationchange', fixSoon);
+window.addEventListener('resize', () => { fixViewport(); tipCheck(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fixSoon(); });
+// Der 💡-Tipp darf nie unter der Tab-Leiste liegen (sonst löst ein Tipp auf die Leiste ihn aus)
+function tipCheck() {
+  const t = $('mTip'), bar = $('tabbar');
+  t.classList.remove('covered');
+  if (uiScreen !== 'menu' || bar.classList.contains('hidden')) return;
+  const a = t.getBoundingClientRect(), b = bar.getBoundingClientRect();
+  if (a.height && a.bottom > b.top - 4) t.classList.add('covered');
+}
 $('mNameBtn').onclick = () => { A.init(); A.play('click'); openName(() => { refreshMenu(); show('more'); }, 'more'); };
 $('mHelpBtn').onclick = () => { A.init(); A.play('click'); show('help'); $('help').scrollTop = 0; };
 $('helpBack').onclick = $('helpBack2').onclick = () => { A.play('click'); show('more'); };
@@ -3711,7 +3739,7 @@ document.addEventListener('visibilitychange', () => { // im Hintergrund nicht al
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.1'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.2'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
