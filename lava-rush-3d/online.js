@@ -258,4 +258,28 @@ export async function saveCloud(data, t) {
   await withTimeout(setDoc(doc(db, SAVES, auth.currentUser.uid), { data: JSON.stringify(data), t: Math.floor(t), updatedAt: serverTimestamp() }));
   return true;
 }
+// Spielzeit (für die Admin-Seite): wie lange jemand das Spiel offen hatte
+const PLAY = "lavaPlaytime";
+let ptDoc = null;
+export async function addPlaytime(name, add) {
+  const id = await ready();
+  const ref = doc(db, PLAY, id);
+  const day = new Date().toLocaleDateString("sv-SE"); // JJJJ-MM-TT
+  if (!ptDoc || ptDoc.id !== id) {
+    const s = await withTimeout(getDoc(ref));
+    const d = s.exists() ? s.data() : {};
+    ptDoc = { id, total: d.total | 0, today: d.today | 0, day: d.day || day, sessions: (d.sessions | 0) + 1 };
+  }
+  add = Math.min(900, Math.max(0, add | 0));
+  const data = {
+    name: String(name || "").slice(0, 16),
+    total: ptDoc.total + add,
+    today: Math.min(86400, (ptDoc.day === day ? ptDoc.today : 0) + add),
+    day, sessions: ptDoc.sessions, lastSeen: serverTimestamp(),
+  };
+  try { await withTimeout(setDoc(ref, data)); }
+  catch (e) { ptDoc = null; throw e; } // z. B. anderes Gerät war schneller -> beim nächsten Mal neu lesen
+  Object.assign(ptDoc, { total: data.total, today: data.today, day });
+}
+
 export const ensureAuth = ready; // auch für den Online-Modus (multi.js)

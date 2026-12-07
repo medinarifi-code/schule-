@@ -104,6 +104,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Spielzeit pro Spieler (nur der Admin sieht die Liste). Die Zeit kann nur wachsen, höchstens 15 Minuten pro Meldung.
+    match /lavaPlaytime/{uid} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow list, delete: if isAdmin();
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'total', 'today', 'day', 'sessions', 'lastSeen'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 16
+        && request.resource.data.total is int
+        && request.resource.data.total >= (resource == null ? 0 : resource.data.total)
+        && request.resource.data.total <= (resource == null ? 0 : resource.data.total) + 900
+        && request.resource.data.today is int
+        && request.resource.data.today >= 0
+        && request.resource.data.today <= 86400
+        && request.resource.data.day is string
+        && request.resource.data.day.size() == 10
+        && request.resource.data.sessions is int
+        && request.resource.data.sessions >= 0
+        && request.resource.data.sessions <= 1000000
+        && request.resource.data.lastSeen == request.time;
+    }
+
     // Reservierte Namen: Dokument-ID = Name klein geschrieben ohne Leerzeichen. Jeder Name nur einmal.
     match /lavaNames/{key} {
       allow read: if true;
