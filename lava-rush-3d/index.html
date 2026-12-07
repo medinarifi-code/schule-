@@ -3480,6 +3480,7 @@ function startWatch() {
   const al = mpAlive(); if (!al.length) { stopWatch(); return; }
   if (!al.some(p => p.id === watchId)) watchId = al[0].id;
   state = 'watch'; show(null); setPlayUI(false);
+  const gh = ghosts.get(watchId); rebuildTowerAt(gh ? gh.y : (al.find(p => p.id === watchId).y || 0));
   $('hud').classList.remove('hidden'); $('hud').classList.add('watch'); $('mpHud').classList.remove('hidden');
   $('watchBar').classList.remove('hidden'); refreshMpHud(); refreshWatch();
 }
@@ -3501,6 +3502,7 @@ function watchStep(d) {
   const al = mpAlive(); if (!al.length) return;
   const i = al.findIndex(p => p.id === watchId);
   watchId = al[((i < 0 ? 0 : i) + d + al.length) % al.length].id; A.play('click'); refreshWatch();
+  if (state === 'watch') { const gh = ghosts.get(watchId); if (gh) rebuildTowerAt(gh.y); }
 }
 function watchTick(dt) {
   g.t += dt; PS.update(dt); GS.update(dt); updateRings(dt);
@@ -3510,7 +3512,38 @@ function watchTick(dt) {
     snapI(pl, pl.x, pl.top - pl.topOff + pl.offY, pl.z); // ohne Interpolation (render zeichnet mit alpha = 1)
   }
   const gh = ghosts.get(watchId);
-  if (gh) { gen(gh.y + 16); g.lava.y = Math.max(g.lava.y, g.lava.y + (gh.y - 7 - g.lava.y) * Math.min(1, dt * 1.5)); } // Turm weiterbauen, Lava optisch darunter
+  if (!gh) return;
+  if (gh.y < (g.watchFloor ?? Infinity) + 4) rebuildTowerAt(gh.y); // tiefer als der aufgebaute Teil -> dort neu aufbauen
+  gen(gh.y + 16); // Turm nach oben weiterbauen
+  g.lava.y += (gh.y - 7 - g.lava.y) * Math.min(1, dt * 1.5); // Lava optisch immer UNTER dem Spieler (auch wenn meine eigene höher stand)
+  if ((g.watchCut = (g.watchCut || 0) + dt) > 3) { // ab und zu aufräumen, was weit unter ihm liegt
+    g.watchCut = 0; g.watchFloor = Math.max(g.watchFloor, gh.y - 20); cutY = g.watchFloor;
+    compact(g.plats, keepPlat); compact(g.coins, keepCoin); compact(g.pows, keepPow); compact(g.ens, keepEnemy);
+  }
+}
+// Zuschauen: Der Online-Turm ist durch den Startwert eindeutig. Wir bauen ihn um den beobachteten Spieler herum frisch auf –
+// so fehlen keine Plattformen, die meine eigene Lava (sie stand beim Tod viel höher) schon gelöscht hatte,
+// und bröckelnde Steine, die nur ich zerstört hatte, sind wieder da.
+function rebuildTowerAt(y) {
+  if (!g.multi) return;
+  for (const pl of g.plats) disposePlat(pl);
+  for (const c of g.coins) releaseCoin(c);
+  for (const pw of g.pows) releasePow(pw);
+  for (const e of g.ens) releaseEnemy(e);
+  for (const d of g.deco) { removeObj(d); if (d.userData.own) { d.geometry.dispose(); d.material.dispose(); } }
+  g.plats.length = g.coins.length = g.pows.length = g.ens.length = g.deco.length = 0; g.recordRing = null;
+  g.p.ground = null;
+  // Generator auf den Anfang der Runde zurücksetzen (wie in newGame)
+  g.rng = seededRng(mpSeed);
+  g.nextY = 0; g.lastX = 0; g.lastZ = 0; g.lastR = 3.6; g.lastTop = 0; g.nextDeco = MILESTONE;
+  g.plats.push(mkPlat(0, 0, 0, 3.6, 'floor'));
+  const keepAll = () => { compact(g.plats, keepPlat); compact(g.coins, keepCoin); compact(g.pows, keepPow); compact(g.ens, keepEnemy); };
+  // in Stücken bauen und gleich wieder aufräumen -> die Pools bleiben klein, es werden kaum neue Objekte gebaut
+  for (let t = 14; t < y + 16; t += 12) { gen(t); cutY = Math.min(y - 20, t - 30); keepAll(); }
+  gen(Math.max(14, y + 16));
+  g.watchFloor = y - 20; cutY = g.watchFloor; g.watchCut = 0; keepAll();
+  for (const d of g.deco) if (d.position.y < cutY) removeObj(d);
+  g.lava.y = Math.min(g.lava.y, y - 7);
 }
 $('wPrev').onclick = () => watchStep(-1);
 $('wNext').onclick = () => watchStep(1);
@@ -3742,7 +3775,7 @@ document.addEventListener('visibilitychange', () => { // im Hintergrund nicht al
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.3'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.4'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
