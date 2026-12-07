@@ -886,11 +886,11 @@ catch (e) { $('err').style.display = 'flex'; throw e; }
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x2a0a0a);
 scene.fog = new THREE.Fog(0x2a0a0a, 14, 46);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 52); // weiter als der Nebel (46) muss nichts gezeichnet werden
 let baseFov = 62;
 // PERFORMANCE: dynamische Auflösung. Wird das Handy zu langsam, rendern wir mit etwas weniger Pixeln.
 let dprScale = 1;
-const maxDpr = () => Math.min(window.devicePixelRatio || 1, save.lowfx ? 1 : 1.75);
+const maxDpr = () => Math.min(window.devicePixelRatio || 1, save.lowfx ? 1 : 1.5);
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setPixelRatio(Math.max(0.6, maxDpr() * dprScale));
@@ -1329,7 +1329,9 @@ shieldMesh.scale.setScalar(0.78); shieldMesh.position.y = 0.47; playerObj.add(sh
 const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 10), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
 flame.rotation.x = Math.PI; flame.position.y = -0.35; playerObj.add(flame);
 const pShadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), shadowMat); pShadow.rotation.x = -Math.PI / 2; scene.add(pShadow);
-const pGlow = new THREE.PointLight(0xffffff, 0, 4, 1.5); pGlow.position.y = 0.6; playerObj.add(pGlow);
+// Licht der Rakete hängt NICHT an der Figur: blinkt die Figur (unsichtbar), würde sich sonst die Zahl der Lichter ändern
+// und alle Shader müssten neu umschalten -> Ruckler genau beim Treffer
+const pGlow = new THREE.PointLight(0xffffff, 0, 4, 1.5); scene.add(pGlow);
 
 function applySkin() {
   if (char && char.skin.id === save.skinId) return;
@@ -2323,7 +2325,7 @@ function render(dt) {
   const ix = p._px + (p._x - p._px) * a, iy = p._py + (p._y - p._py) * a, iz = p._pz + (p._z - p._pz) * a;
   // Spielfigur
   if (!p.dead) {
-    playerObj.position.set(ix, iy, iz);
+    playerObj.position.set(ix, iy, iz); pGlow.position.set(ix, iy + 0.6, iz);
     playerObj.rotation.y = p.face;
     char.squash.scale.set(p.sx, p.sy, p.sx);
     char.spin.rotation.x = p.spin;
@@ -2392,15 +2394,16 @@ function render(dt) {
 //    zwischen dem letzten und dem aktuellen Physik-Zustand (alpha = Interpolation) -> kein Ruckeln
 let last = performance.now(), acc = 0, alpha = 1;
 // Dynamische Auflösung: misst die Bildzeit und passt die Pixeldichte an
-const perf = { t: 0, n: 0, good: 0 };
+const perf = { t: 0, n: 0, good: 0, bad: 0 };
 function adaptQuality(dt) {
   if (state !== 'play') { perf.t = perf.n = 0; return; }
   perf.t += dt; perf.n++;
   if (perf.t < 2) return;
   const fps = perf.n / perf.t; perf.t = perf.n = 0;
-  if (fps < 48 && dprScale > 0.55) { dprScale = Math.max(0.55, dprScale - 0.15); perf.good = 0; resize(); }
-  else if (fps > 57 && dprScale < 1) { if (++perf.good >= 4) { dprScale = Math.min(1, dprScale + 0.15); perf.good = 0; resize(); } }
-  else perf.good = 0;
+  // erst nach zwei schlechten Messungen hintereinander runter, erst nach ~20 s guter Werte wieder hoch -> kein Hin und Her
+  if (fps < 50) { perf.good = 0; if (++perf.bad >= 2 && dprScale > 0.55) { dprScale = Math.max(0.55, dprScale - 0.15); perf.bad = 0; resize(); } }
+  else if (fps > 57 && dprScale < 1) { perf.bad = 0; if (++perf.good >= 10) { dprScale = Math.min(1, dprScale + 0.15); perf.good = 0; resize(); } }
+  else { perf.good = 0; perf.bad = 0; }
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -3739,7 +3742,7 @@ document.addEventListener('visibilitychange', () => { // im Hintergrund nicht al
 // Die Home-Bildschirm-App hält alte Versionen gern fest. Beim Öffnen (und wenn man zur App zurückkehrt) holen wir
 // die aktuelle Seite ohne Zwischenspeicher und vergleichen die BUILD-Nummer. Ist sie neuer, lädt sich das Spiel neu –
 // aber nie mitten in einer Runde (dann erst, wenn man wieder im Menü ist).
-const BUILD = '2026-12-07.2'; // bei jeder Änderung am Spiel erhöhen
+const BUILD = '2026-12-07.3'; // bei jeder Änderung am Spiel erhöhen
 async function checkUpdate(force) {
   if (updChecking || (!force && Date.now() - updLastCheck < 20000) || !navigator.onLine) return;
   updChecking = true; updLastCheck = Date.now();
@@ -3760,9 +3763,32 @@ function applyUpdate() {
 setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000); // auch wenn die App lange offen bleibt
 
 // Zum Testen in der Konsole
-window.LR = { get g() { return g; }, get state() { return state; }, startGame, mpTest: sd => { mode = 'multi'; mpSeed = sd; }, checkUpdate, toMenu, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
+window.LR = { get g() { return g; }, get state() { return state; }, startGame, mpTest: sd => { mode = 'multi'; mpSeed = sd; }, checkUpdate, toMenu, respawn, findSafeSpot, mkBat, update, render, get dpr() { return renderer.getPixelRatio(); }, get renderer() { return renderer; }, get scene() { return scene; }, pools: () => ({ coins: coinPool.length, bats: batPool.length, fire: firePool.length, plats: Object.values(platPool).reduce((a, b) => a + b.length, 0), texts: textPool.length }) };
 
 unlockSkins(); newGame(); refreshMenu(); joyHome(); show('menu');
+// FLÜSSIGER: Alle Grafik-Shader und Texturen schon beim Start vorbereiten. Sonst entstehen sie erst, wenn z. B. die erste
+// Fledermaus, der erste Feuerball oder das erste Power-up auftaucht – und das gibt auf dem Handy jedes Mal einen kleinen Ruckler.
+(function warmUp() {
+  try {
+    const grp = new THREE.Group(), back = [];
+    const plats = [...Object.keys(ROCK), 'cloud'].map(t => { const pl = buildPlatObj(t); grp.add(pl.obj); return pl; });
+    const fire = buildFire(); grp.add(fire.obj, fire.warnObj);
+    const bat = buildBat(); grp.add(bat.obj);
+    const ice = { obj: new THREE.Mesh(icicleGeo, icicleMat), warnObj: new THREE.Mesh(ringGeo, iceWarnMat) }; grp.add(ice.obj, ice.warnObj);
+    for (const k in POW) { const M = powMats(k); grp.add(new THREE.Mesh(sphereGeo, M.bub), new THREE.Sprite(M.icon), new THREE.Sprite(M.glow)); }
+    const coin = new THREE.Mesh(coinGeo, coinMat); grp.add(coin);
+    grp.add(new THREE.Mesh(decoRingGeo, decoRingMat), new THREE.Mesh(sphereGeo, shadowMat), new THREE.Mesh(sphereGeo, eyeGlowMat));
+    grp.traverse(o => { o.frustumCulled = false; });
+    scene.add(grp);
+    renderer.compile(scene, camera);
+    for (const t of [glowTex, warnTex, ...Object.values(POW_TEX)]) renderer.initTexture(t);
+    grp.traverse(o => { o.frustumCulled = true; });
+    scene.remove(grp);
+    // die gebauten Objekte gleich als Vorrat in die Pools legen
+    for (const pl of plats) { pl.obj.removeFromParent(); (platPool[pl.type] = platPool[pl.type] || []).push(pl); }
+    firePool.push(fire); batPool.push(bat); icePool.push(ice); coinPool.push(coin);
+  } catch (e) { console.warn('warmUp', e); }
+})();
 // Startbildschirm: nach dem Laden „Tippe zum Starten“ (oder automatisch nach 4 s / beim Neuladen in derselben Sitzung)
 (() => {
   const sp = $('splash'); if (!sp) return;
