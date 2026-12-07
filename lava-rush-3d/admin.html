@@ -161,6 +161,18 @@
     </div>
   </div>
 
-  <script type="module" src="admin.js"></script>
+  <!-- ADMIN_VERSION bei jeder Änderung an admin.js erhöhen: dann lädt der Browser garantiert die neue Datei -->
+  <script>
+    window.ADMIN_VERSION = "2026-12-07.7";
+    // Auto-Update: Ist online eine neuere Admin-Seite, sofort neu laden (Safari hält alte Dateien sonst ~10 Minuten fest)
+    fetch("admin.html?nocache=" + Date.now(), { cache: "no-store" }).then((r) => r.text()).then((t) => {
+      const m = t.match(/ADMIN_VERSION = "([^"]+)"/);
+      if (m && m[1] !== window.ADMIN_VERSION && !sessionStorage.getItem("adminReloaded" + m[1])) {
+        sessionStorage.setItem("adminReloaded" + m[1], "1");
+        const q = new URLSearchParams(location.search); q.set("v", m[1]); location.replace(location.pathname + "?" + q + location.hash);
+      }
+    }).catch(() => {});
+    const s = document.createElement("script"); s.type = "module"; s.src = "admin.js?v=" + window.ADMIN_VERSION; document.body.append(s);
+  </script>
 </body>
 </html>
