@@ -82,3 +82,15 @@ Der Online-Modus nutzt die **Firebase Realtime Database**, weil sie schnell genu
 2. Standort **Belgien (europe-west1)** wählen → **Im gesperrten Modus starten**.
 3. Reiter **Regeln** → alles ersetzen durch den Inhalt von **`database.rules.json`** → **Veröffentlichen**.
 4. Steht oben eine andere Adresse als `https://schule-c9c4f-default-rtdb.europe-west1.firebasedatabase.app`, trage sie in **`lava-rush-3d/multi.js`** bei `DB_URL` ein.
+
+## 🍜 Letzte Bestellung – 3D-Horrorspiel
+Liegt in `restaurant-horror/` (öffnen: `…/schule-/restaurant-horror/`). Braucht kein Firebase.
+
+- **Story:** Du hast die Schule geschafft (Prolog) und übernimmst das Restaurant „Sonne“ deiner Eltern.
+  Erst ein kleiner Restaurant-Simulator (Gäste bedienen, kochen, kassieren, putzen, abends Upgrades kaufen) –
+  ab Tag 3 hilft dir der Koch **Dion**, und es wird von Tag zu Tag gruseliger. 8 Tage + Finale (ca. 1–1,5 Stunden).
+- **Figur:** Junge (Medin) oder Mädchen (Lina), Haut, Haare, Frisur und Pulli im Startbildschirm einstellbar.
+- **Steuerung PC:** WASD laufen, Maus umsehen, E / Klick benutzen, Shift rennen, Esc Pause.
+- **Steuerung Handy (Querformat):** links Joystick, rechts wischen zum Umsehen, Knopf „Benutzen“.
+- Der Spielstand wird automatisch im Browser gespeichert (Weiterspielen ab dem letzten Tag).
+- Test-Abkürzung: `restaurant-horror/?day=5` startet direkt an Tag 5.

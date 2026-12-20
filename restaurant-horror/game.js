@@ -1,0 +1,1621 @@
+// =====================================================================
+//  LETZTE BESTELLUNG – 3D-Restaurant-Horror
+//  Du hast die Schule geschafft und übernimmst das Restaurant deiner Eltern.
+//  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
+// =====================================================================
+import * as THREE from '../lava-rush-3d/three.min.js';
+import { Snd } from './audio.js';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const isMobile = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isMobile) document.body.classList.add('mobile');
+const params = new URLSearchParams(location.search);
+
+// ---------- Aussehen ----------
+const SKINS = ['#f1c9a5', '#d9a77e', '#b07a52', '#7a4a2e'];
+const HAIRS = ['#1a120c', '#4a2a14', '#8a5a2a', '#d9b46a', '#7a1a1a'];
+const STYLES = { m: ['short', 'buzz', 'curly'], f: ['long', 'ponytail', 'bun'] };
+const STYLE_NAMES = { short: 'KURZ', buzz: 'RASPEL', curly: 'LOCKEN', long: 'LANG', ponytail: 'ZOPF', bun: 'DUTT' };
+const SHIRTS = ['#3a5a7a', '#7a2a2a', '#2a5a3a', '#5a5a5a', '#d9d9cf', '#5a3a7a'];
+const PRICES = { Suppe: 6, Burger: 9, Pommes: 5, Pizza: 12 };
+const SHORT = { Suppe: 'SUPPE', Burger: 'BURGER', Pommes: 'POMMES', Pizza: 'PIZZA' };
+
+// ---------- Spielstand ----------
+const SAVE_KEY = 'letzteBestellung_v1';
+function freshState(char) {
+  return { day: 0, money: 20, char, anbau: false, dion: false, done: false, earned: 0, served: 0,
+    upg: { tables: 2, fryer: false, oven: false, decor: false, juke: false, lamps: false, shoes: false, neon: false } };
+}
+let S = freshState({ g: 'm', skin: 1, hair: 0, style: 0, shirt: 0 });
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.char) return s; } catch (e) {} return null; }
+const NAME = () => S.char.g === 'f' ? 'Lina' : 'Medin';
+const ME = () => NAME().toUpperCase();
+const CHEF = () => S.char.g === 'f' ? 'Chefin' : 'Chef';
+const lookOf = (c) => ({ skin: SKINS[c.skin], hair: HAIRS[c.hair], hairStyle: STYLES[c.g][c.style] || STYLES[c.g][0], shirt: SHIRTS[c.shirt],
+  pants: '#2a2f3a', face: 'normal', faceOpts: c.g === 'f' ? { lash: true } : {}, scale: c.g === 'f' ? 0.95 : 1 });
+
+// ---------- Renderer & Pixel-Look ----------
+const canvas = $('game');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+catch (e) { $('err').style.display = 'flex'; throw e; }
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0a120c');
+scene.fog = new THREE.Fog('#0a120c', 5, 20);
+const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 60);
+camera.layers.enable(2);
+scene.add(camera);
+const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, fear: { value: 0 }, warm: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fear, warm; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+    void main(){
+      vec2 uv = vUv;
+      uv.x += sin(uv.y*36.0 + time*5.0) * 0.004 * fear;
+      float ca = 0.006 * fear;
+      vec3 c = vec3(texture2D(tDiffuse, uv + vec2(ca,0.)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(ca,0.)).b);
+      c = pow(max(c, 0.0), vec3(1.0/2.2));
+      float l = dot(c, vec3(.299,.587,.114));
+      vec3 g = mix(c, l*vec3(0.80,1.0,0.74), 0.42 * (1.0 - warm));
+      g = mix(g, vec3(l)*vec3(1.05,0.62,0.6), fear*0.35);
+      g = mix(g, c*vec3(1.08,1.0,0.86), warm*0.5);
+      vec2 d = vUv - 0.5; g *= 1.0 - dot(d,d) * (1.25 + fear);
+      g += (hash(floor(vUv*res) + fract(time)*91.0) - 0.5) * (0.045 + fear*0.06);
+      vec2 px = floor(vUv*res);
+      float b = B[int(mod(px.y,4.0))*4 + int(mod(px.x,4.0))]/16.0 - 0.5;
+      g = floor(g*22.0 + b + 0.5)/22.0;
+      gl_FragColor = vec4(g, 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+}));
+const postScene = new THREE.Scene(); postScene.add(post);
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+let IH = isMobile ? 240 : 300;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  const ih = IH, iw = Math.round(ih * w / h);
+  renderer.setSize(iw, ih, false);
+  rt.setSize(iw, ih);
+  post.material.uniforms.res.value.set(iw, ih);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ---------- Welt bauen ----------
+const W = new World(scene);
+const R = buildRestaurant(W);
+const SCH = buildSchool(W);
+const TABLES = R.tables, APP = R.appliances;
+const LIGHTS = R.lights;
+// Taschenlampe (Handylicht)
+const flash = new THREE.SpotLight('#e8ffe0', 0, 14, 0.5, 0.5, 1.2);
+flash.position.set(0, 0, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, 0, -1);
+// Schild „Koch gesucht“
+const helpSign = textPlane(0.5, 0.32, ['KOCH', 'GESUCHT'], { bg: '#efe8c8', fg: '#7a1a1a', fs: 13 });
+helpSign.rotation.x = -Math.PI / 2; helpSign.position.set(-2.0, 1.065, 0.95); R.R.add(helpSign); helpSign.visible = false;
+
+// ---------- Hände (nur in der eigenen Kamera sichtbar) ----------
+const hands = new THREE.Group(); camera.add(hands);
+const handHold = new THREE.Group(); handHold.position.set(0.12, -0.33, -0.5); hands.add(handHold);
+let armL, armR;
+function buildHands() {
+  hands.children.filter(c => c !== handHold).forEach(c => hands.remove(c));
+  const sleeve = new THREE.MeshLambertMaterial({ color: SHIRTS[S.char.shirt] }), skin = new THREE.MeshLambertMaterial({ color: SKINS[S.char.skin] });
+  const arm = (s) => {
+    const g = new THREE.Group();
+    const a = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.42), sleeve); a.position.z = 0.1; g.add(a);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.07, 0.11), skin); h.position.z = -0.14; g.add(h);
+    g.position.set(s * 0.24, -0.36, -0.42); hands.add(g); return g;
+  };
+  armL = arm(-1); armR = arm(1);
+  hands.traverse(o => o.layers.set(2));
+}
+const setLayer = (o, n) => o.traverse(c => c.layers.set(n));
+
+// Spiegelbild des Spielers (nur Ebene 1 = nur im Spiegel)
+let avatar = null;
+function buildAvatar() {
+  if (avatar) scene.remove(avatar);
+  avatar = makePerson(lookOf(S.char)); setLayer(avatar, 1); scene.add(avatar);
+}
+const mirrorGhost = makePerson({ skin: '#cfc8b8', hair: '#111', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'dark' });
+setLayer(mirrorGhost, 1); mirrorGhost.visible = false; scene.add(mirrorGhost);
+
+// ---------- Eingabe ----------
+const keys = {};
+let locked = false, useDown = false, usePressed = false;
+const look = { dx: 0, dy: 0 };
+const joy = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
+addEventListener('keydown', e => {
+  if (e.repeat) { keys[e.code] = true; return; }
+  keys[e.code] = true;
+  if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
+    if (modal === 'note') { closeNote(); return; }
+    if (modal === 'phone') { $('phoneBtn').click(); return; }
+    if (!modal) { useDown = true; usePressed = true; }
+  }
+  if (e.code === 'Escape' && mode === 'play' && !modal) openPause();
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') useDown = false; });
+canvas.addEventListener('mousedown', e => {
+  if (mode !== 'play' || modal || isMobile) return;
+  if (!locked) { canvas.requestPointerLock?.(); return; }
+  if (e.button === 0) { useDown = true; usePressed = true; }
+});
+addEventListener('mouseup', () => { if (!isMobile) useDown = false; });
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (!locked && mode === 'play' && !modal && !suppressPause) openPause();
+  suppressPause = false;
+});
+let suppressPause = false;
+function unlock() { if (locked) { suppressPause = true; document.exitPointerLock?.(); } }
+addEventListener('mousemove', e => { if (locked) { look.dx += e.movementX; look.dy += e.movementY; } });
+// Touch
+const touchEl = $('touch'), useBtn = $('useBtn'), joyEl = $('joy'), joyK = $('joyK');
+const lookTouches = new Map();
+touchEl.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) {
+    if (t.target === useBtn) continue;
+    if (t.clientX < innerWidth * 0.42 && joy.id === null) {
+      joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY; joy.x = joy.y = 0;
+      joyEl.style.left = t.clientX + 'px'; joyEl.style.top = t.clientY + 'px'; joyEl.style.bottom = 'auto';
+    } else lookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+  }
+  e.preventDefault();
+}, { passive: false });
+touchEl.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) {
+      let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy; const l = Math.hypot(dx, dy), m = 50;
+      if (l > m) { dx *= m / l; dy *= m / l; }
+      joy.x = dx / m; joy.y = dy / m; joyK.style.transform = `translate(${dx}px,${dy}px)`;
+    } else if (lookTouches.has(t.identifier)) {
+      const p = lookTouches.get(t.identifier);
+      look.dx += (t.clientX - p.x) * 1.6; look.dy += (t.clientY - p.y) * 1.6;
+      p.x = t.clientX; p.y = t.clientY;
+    }
+  }
+  e.preventDefault();
+}, { passive: false });
+const touchEnd = e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; joyK.style.transform = ''; joyEl.style.left = '110px'; joyEl.style.top = 'auto'; joyEl.style.bottom = '60px'; }
+    lookTouches.delete(t.identifier);
+  }
+};
+touchEl.addEventListener('touchend', touchEnd); touchEl.addEventListener('touchcancel', touchEnd);
+useBtn.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (!modal) { useDown = true; usePressed = true; } }, { passive: false });
+useBtn.addEventListener('touchend', e => { e.preventDefault(); useDown = false; });
+
+addEventListener('pointerdown', () => Snd.init());
+addEventListener('keydown', () => Snd.init());
+
+// ---------- Spieler ----------
+const P = { x: 0, z: 6.8, yaw: 0, pitch: 0, r: 0.28, eye: 1.6, bob: 0, stepT: 0, speed: 0, hand: null, lockMove: false };
+function placePlayer(x, z, yaw) { P.x = x; P.z = z; P.yaw = yaw; P.pitch = 0; }
+function collide(axis) {
+  for (const c of W.colliders) {
+    if (!c.on) continue;
+    if (P.x > c.x0 - P.r && P.x < c.x1 + P.r && P.z > c.z0 - P.r && P.z < c.z1 + P.r) {
+      if (axis === 'x') { const l = P.x - (c.x0 - P.r), r = (c.x1 + P.r) - P.x; P.x += l < r ? -l : r; }
+      else { const l = P.z - (c.z0 - P.r), r = (c.z1 + P.r) - P.z; P.z += l < r ? -l : r; }
+    }
+  }
+}
+function updatePlayer(dt) {
+  const sens = isMobile ? 0.0042 : 0.0024;
+  P.yaw -= look.dx * sens; P.pitch = clamp(P.pitch - look.dy * sens, -1.35, 1.35);
+  look.dx = look.dy = 0;
+  let f = 0, s = 0;
+  if (!P.lockMove) {
+    if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
+    if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
+    f -= joy.y; s += joy.x;
+  }
+  const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
+  const sp = (S.upg.shoes ? 3.1 : 2.7) * (keys.ShiftLeft ? 1.25 : 1);
+  const vx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * s) * sp, vz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * s) * sp;
+  P.x += vx * dt; collide('x'); P.z += vz * dt; collide('z');
+  P.speed = Math.hypot(vx, vz);
+  if (P.speed > 0.3) {
+    P.bob += dt * P.speed * 3.2; P.stepT -= dt * P.speed;
+    if (P.stepT <= 0) { P.stepT = 1.45; Snd.step(); }
+  }
+  camera.position.set(P.x, P.eye + Math.sin(P.bob) * 0.035, P.z);
+  camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+  hands.position.set(Math.cos(P.bob * 0.5) * 0.012, Math.abs(Math.sin(P.bob * 0.5)) * 0.012, 0);
+  // Arme: halten etwas oder hängen
+  const holding = !!P.hand;
+  armL.position.set(holding ? -0.12 : -0.24, holding ? -0.36 : -0.5, holding ? -0.42 : -0.3);
+  armR.position.set(holding ? 0.12 : 0.24, holding ? -0.36 : -0.5, holding ? -0.42 : -0.3);
+  if (avatar) {
+    avatar.position.set(P.x, 0, P.z); avatar.rotation.y = P.yaw + Math.PI;
+    animPerson(avatar, dt, P.speed);
+    avatar.userData.headG.rotation.x = -P.pitch * 0.5;
+  }
+}
+
+// ---------- Hand-Gegenstände ----------
+function setHand(item) {
+  handHold.clear();
+  P.hand = item;
+  if (item && item.mesh) { item.mesh.position.set(0, 0, 0); item.mesh.rotation.set(0, 0, 0); handHold.add(item.mesh); setLayer(item.mesh, 2); }
+  if (item && item.type === 'mop') {
+    const m = new THREE.Group();
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 1.1), new THREE.MeshLambertMaterial({ color: '#7a5434' })); st.position.set(0.1, 0.05, -0.2); st.rotation.x = 0.9; m.add(st);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.1), new THREE.MeshLambertMaterial({ color: '#c9c4a0' })); hd.position.set(0.1, -0.38, -0.55); m.add(hd);
+    handHold.add(m); setLayer(m, 2);
+  }
+  updateHandHUD();
+}
+function updateHandHUD() {
+  const h = P.hand; let t = '';
+  if (h) t = 'IN DER HAND: ' + (h.type === 'plate' ? (h.order.dish + (h.order.table ? ' (T' + h.order.table.name + ')' : h.order.t7 ? ' (T7?)' : '')) : h.type === 'dirty' ? 'Schmutziger Teller' : h.type === 'mop' ? 'Mopp' : h.name);
+  if (inv.size) t += (t ? ' · ' : '') + 'TASCHE: ' + [...inv].join(', ');
+  $('hand').textContent = t;
+}
+const inv = new Set();
+
+// ---------- UI ----------
+let modal = null, mode = 'menu';
+const hud = $('hud');
+let objs = [];
+function addObj(id, text) { objs = objs.filter(o => o.id !== id); objs.push({ id, text, done: false, isNew: true }); renderObjs(); }
+function doneObj(id) { const o = objs.find(o => o.id === id); if (o && !o.done) { o.done = true; Snd.click(); renderObjs(); } }
+function objText(id, text) { const o = objs.find(o => o.id === id); if (o && o.text !== text) { o.text = text; renderObjs(); } }
+function renderObjs() {
+  // nur die letzten 6 zeigen
+  const list = objs.slice(-6);
+  $('objectives').innerHTML = list.map(o => `<div class="obj${o.done ? ' done' : ''}${o.isNew ? ' new' : ''}">${o.text}</div>`).join('');
+  objs.forEach(o => o.isNew = false);
+}
+let subT = 0;
+function say(name, text, dur) {
+  dur = dur || 1.4 + text.length * 0.055;
+  $('subName').textContent = name || ''; $('subText').textContent = text; $('sub').classList.remove('hidden');
+  subT = GT + dur;
+  return sleep(dur);
+}
+let toastTO = 0;
+function toast(t, color = '#ffe27a') { const el = $('toast'); el.textContent = t; el.style.color = color; el.style.opacity = 1; clearTimeout(toastTO); toastTO = setTimeout(() => el.style.opacity = 0, 1600); }
+function updateMoney() { $('money').textContent = S.money + ' €'; }
+function fade(to, ms = 800) { const f = $('fade'); f.style.transition = `opacity ${ms}ms`; f.style.opacity = to; return new Promise(r => setTimeout(r, ms)); }
+function redFlash() { const f = $('redflash'); f.style.opacity = 0.6; setTimeout(() => f.style.opacity = 0, 150); }
+function openModal(m) { modal = m; unlock(); useDown = false; }
+function closeModal() { modal = null; if (mode === 'play' && !isMobile) canvas.requestPointerLock?.(); }
+let noteRes = null;
+function showNote(html, cls = '') {
+  const p = $('paper'); p.className = cls; p.innerHTML = html; $('note').classList.remove('hidden'); openModal('note');
+  Snd.plate();
+  return new Promise(r => noteRes = r);
+}
+function closeNote() { $('note').classList.add('hidden'); closeModal(); const r = noteRes; noteRes = null; r && r(); }
+$('note').addEventListener('click', closeNote);
+function showPhone(head, msgs) {
+  return new Promise(res => {
+    $('phoneHead').textContent = head; const box = $('phoneMsgs'); box.innerHTML = '';
+    $('phone').classList.remove('hidden'); openModal('phone');
+    let i = 0; const btn = $('phoneBtn');
+    const next = () => {
+      if (i < msgs.length) { const d = document.createElement('div'); d.className = 'msg'; d.textContent = msgs[i++]; box.appendChild(d); box.scrollTop = 1e5; Snd.pop(); btn.textContent = i < msgs.length ? 'Weiter ▸' : 'OK'; }
+      else { $('phone').classList.add('hidden'); btn.onclick = null; closeModal(); res(); }
+    };
+    btn.onclick = next; next();
+  });
+}
+function showChoice(opts) {
+  return new Promise(res => {
+    const el = $('choice'); el.innerHTML = ''; el.classList.remove('hidden'); openModal('choice');
+    opts.forEach((o, i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = o; b.onclick = () => { el.classList.add('hidden'); closeModal(); res(i); }; el.appendChild(b); });
+  });
+}
+function dayCard(num, name) {
+  const g = gen;
+  return new Promise(res => {
+    $('dayNum').textContent = num; $('dayName').textContent = name; $('dayCard').classList.remove('hidden'); openModal('card');
+    $('fade').style.opacity = 0;
+    Snd.sting && num.includes('NACHT') && Snd.sting();
+    setTimeout(() => { if (g !== gen) return; $('dayCard').classList.add('hidden'); modal = null; res(); }, params.has('fast') ? 300 : 3200);
+  });
+}
+$('soundBtn').onclick = () => { const on = Snd.toggle(); $('soundBtn').textContent = on ? '♪ TON AN' : '♪ TON AUS'; };
+$('pauseBtn').onclick = () => { if (mode === 'play' && !modal) openPause(); };
+function openPause() { $('pause').classList.remove('hidden'); openModal('pause'); }
+$('resumeBtn').onclick = () => { $('pause').classList.add('hidden'); closeModal(); };
+$('restartDayBtn').onclick = () => { $('pause').classList.add('hidden'); modal = null; const sv = loadSave(); if (sv) S = sv; startDay(S.day); };
+$('menuBtn').onclick = () => { $('pause').classList.add('hidden'); modal = null; gen++; openMenu(); };
+
+// ---------- Skript-Werkzeuge (laufen in Spielzeit) ----------
+let GT = 0, gen = 0, waiters = [];
+function waitFor(fn) { const g = gen; return new Promise(res => waiters.push({ fn, res, g })); }
+function sleep(s) { const t = GT + s; return waitFor(() => GT >= t); }
+function runWaiters() {
+  for (let i = waiters.length - 1; i >= 0; i--) {
+    const w = waiters[i];
+    if (w.g !== gen) { waiters.splice(i, 1); continue; }
+    if (w.fn()) { waiters.splice(i, 1); w.res(); }
+  }
+}
+let flags = {}, allow = {};
+const fire = n => { flags[n] = true; };
+async function task(id, text, cond) { addObj(id, text); await waitFor(cond); doneObj(id); }
+async function taskEv(id, text, ev) { await task(id, text, () => flags[ev]); }
+
+// ---------- Licht ----------
+let power = true, lightMult = 1, ambBase = 0.5;
+const groupOn = { main: true, kitchen: true, bath: true, anbau: false, cold: true, street: true };
+let flickerRate = 0;
+function setGroup(g, on) { groupOn[g] = on; }
+function flicker(group, dur = 1.2) { LIGHTS.forEach(l => { if (!group || l.group === group) l.flick = dur; }); Snd.buzz(); }
+function updateLights(dt) {
+  if (flickerRate > 0 && Math.random() < flickerRate * dt) flicker(pick(['main', 'kitchen', 'bath', 'anbau']), rand(0.3, 1.2));
+  let anyNear = 0;
+  for (const l of LIGHTS) {
+    let on = groupOn[l.group] && (power || l.group === 'street');
+    if (l.flick > 0) { l.flick -= dt; if (Math.random() < 0.45) on = false; }
+    const inten = on ? l.base * (l.group === 'street' ? 1 : lightMult) : 0;
+    l.light.intensity = inten;
+    l.tubes.forEach(t => t.material.color.set(on ? '#f4ffe8' : '#2a302a'));
+    if (on && l.group !== 'street' && dist2(P.x, P.z, l.light.position.x, l.light.position.z) < 6) anyNear = 1;
+  }
+  const lit = power && (groupOn.main || groupOn.kitchen);
+  R.amb.intensity = (lit ? ambBase : 0.1);
+  R.hemi.intensity = lit ? 0.35 : 0.06;
+  flash.intensity = flashOn ? 12 : 0;
+  Snd.hum(anyNear && power ? 1 : 0);
+}
+let flashOn = false;
+
+// ---------- Bestellungen, Kochen, Gäste ----------
+let orders = [], custs = [], passPlates = [], spills = [], ghosts = [];
+let nextOrderId = 1;
+const menuDishes = () => ['Suppe', 'Burger', ...(S.upg.fryer ? ['Pommes'] : []), ...(S.upg.oven ? ['Pizza'] : [])];
+function drawMenuBoard() { R.menuBoard.userData.draw(['SPEISEKARTE', ...menuDishes().map(d => (d + '         ').slice(0, 8) + PRICES[d] + ' €')]); }
+function renderOrders() {
+  const st = { new: 'NEU', dion: 'BEI DION', cooking: 'KOCHT', ready: 'FERTIG', carried: 'UNTERWEGS' };
+  const html = orders.filter(o => !o.void && o.status !== 'served' && o.table).map(o => `T${o.table.name} ${o.dish.toUpperCase()} – ${st[o.status] || ''}`).join('<br>');
+  const el = $('orders'); if (el.innerHTML !== html) el.innerHTML = html;
+}
+function linkIA(obj, ia) { obj.traverse(o => { o.userData.ia = ia; }); }
+
+// Geräte
+for (const k in APP) {
+  const a = APP[k];
+  a.ia = W.addIA(a.g, () => appLabel(a), () => appUse(a));
+}
+function appLabel(a) {
+  if (!a.on) return null;
+  const st = a.state;
+  if (st) {
+    if (st.by === 'dion') return '!Dion kocht hier';
+    if (st.t >= st.cook && !st.burnt) return P.hand ? '!Hände voll' : 'Teller nehmen: ' + st.order.dish;
+    if (st.burnt) return P.hand ? '!Hände voll' : 'Verbrannt! Wegwerfen';
+    return '!' + st.order.dish + ' kocht …';
+  }
+  if (P.hand) return '!Hände voll';
+  if (finale.active) {
+    if (a.key !== 'stove') return null;
+    if (finale.cooked) return null;
+    return inv.size >= 3 ? 'Dions Suppe kochen' : '!Dir fehlen noch Zutaten';
+  }
+  const o = orders.find(o => o.status === 'new' && !o.void && a.dishes.includes(o.dish));
+  if (o) return `${o.dish} kochen (T${o.table.name})`;
+  const other = orders.find(o => o.status === 'new' && !o.void);
+  if (other) return `!${other.dish} wird woanders gekocht`;
+  return '!' + a.label;
+}
+function appUse(a) {
+  const st = a.state;
+  if (st && st.by === 'player') {
+    if (st.burnt) { st.order.status = 'new'; a.state = null; a.smoke.visible = false; a.prog.userData.set(''); Snd.error(); toast('Angebrannt – nochmal kochen!', '#ff8d80'); clearAppDish(a); return; }
+    if (st.t >= st.cook) {
+      clearAppDish(a); a.state = null; a.prog.userData.set('');
+      st.order.status = 'carried';
+      setHand({ type: 'plate', order: st.order, mesh: makeDish(st.order.dish) }); Snd.plate();
+      if (st.order.special) fire('soupTaken');
+      return;
+    }
+    return;
+  }
+  if (P.hand) return;
+  if (finale.active) {
+    if (a.key === 'stove' && inv.size >= 3 && !finale.cooked) {
+      finale.cooked = true;
+      a.state = { order: { dish: 'Dions Suppe', special: true }, t: 0, cook: 18, by: 'player', noBurn: true }; Snd.click(); fire('cookStart');
+    }
+    return;
+  }
+  const o = orders.find(o => o.status === 'new' && !o.void && a.dishes.includes(o.dish));
+  if (!o) return;
+  o.status = 'cooking';
+  a.state = { order: o, t: 0, cook: o.dish === 'Pizza' ? 9 : o.dish === 'Suppe' ? 6 : 7, by: 'player' };
+  Snd.click();
+}
+function clearAppDish(a) { if (a.dishMesh) { scene.remove(a.dishMesh); a.dishMesh = null; } }
+function updateApps(dt) {
+  let siz = 0;
+  for (const k in APP) {
+    const a = APP[k], st = a.state; if (!st) continue;
+    st.t += dt;
+    const d = dist2(P.x, P.z, a.x, -5.6); if (st.t < st.cook + 0.2) siz = Math.max(siz, clamp(1 - d / 6, 0, 1));
+    if (st.t < st.cook) {
+      const n = clamp(Math.round(st.t / st.cook * 5), 0, 5); a.prog.userData.set('#'.repeat(n) + '-'.repeat(5 - n));
+    } else {
+      if (!a.dishMesh) { a.dishMesh = makeDish(st.order.dish); a.dishMesh.position.copy(a.dishSpot); scene.add(a.dishMesh); linkIA(a.dishMesh, a.ia); if (st.by === 'player') Snd.ding(); }
+      if (st.by === 'player' && !st.noBurn && st.t > st.cook + 14 && !st.burnt) { st.burnt = true; scene.remove(a.dishMesh); a.dishMesh = makeDish('burnt'); a.dishMesh.position.copy(a.dishSpot); scene.add(a.dishMesh); linkIA(a.dishMesh, a.ia); a.smoke.visible = true; toast('Es brennt an!', '#ff8d80'); }
+      a.prog.userData.set(st.burnt ? 'BRENNT' : st.by === 'player' && st.t > st.cook + 8 ? 'SCHNELL' : 'FERTIG', st.burnt ? '#ff5a4a' : '#9aff7a');
+    }
+    if (a.smoke.visible) a.smoke.children.forEach((s, i) => { s.position.set(Math.sin(GT * 2 + i) * 0.15, ((GT * 0.5 + i * 0.2) % 1) * 0.8, Math.cos(GT * 1.7 + i) * 0.1); });
+  }
+  Snd.sizzle(siz);
+}
+
+// Durchreiche
+const passIA = W.addIA(R.passZone, () => {
+  if (!P.hand && passPlates.length) { const p = passPlates[0]; return 'Teller nehmen: ' + p.order.dish + (p.order.table ? ' (T' + p.order.table.name + ')' : ' (T7)'); }
+  if (S.dion && dion.mode === 'work') {
+    const n = orders.filter(o => o.status === 'new' && !o.void).length;
+    if (n) return `Bestellungen an Dion geben (${n})`;
+  }
+  if (P.hand && P.hand.type === 'plate') return '!Durchreiche';
+  return null;
+}, () => {
+  if (!P.hand && passPlates.length) {
+    const p = passPlates.shift(); scene.remove(p.mesh);
+    p.order.status = 'carried';
+    setHand({ type: 'plate', order: p.order, mesh: makeDish(p.order.dish) }); Snd.plate();
+    if (p.order.t7) fire('t7taken');
+    passPlates.forEach((pp, i) => pp.mesh.position.copy(R.passSpots[i]));
+    return;
+  }
+  if (S.dion && dion.mode === 'work') {
+    const list = orders.filter(o => o.status === 'new' && !o.void);
+    if (list.length) { list.forEach(o => o.status = 'dion'); Snd.bell(); if (Math.random() < 0.5) say('DION', pick(['Kommt sofort!', 'Alles klar, ' + CHEF() + '.', 'Bin dran.', 'Mach ich.'])); }
+  }
+});
+function addPassPlate(order) {
+  const mesh = makeDish(order.dish); mesh.position.copy(R.passSpots[passPlates.length]); scene.add(mesh); linkIA(mesh, passIA);
+  passPlates.push({ order, mesh }); order.status = 'ready'; Snd.bell();
+}
+
+// Spüle, Mülleimer, Mopp, Kasse
+W.addIA(R.sink, () => P.hand && P.hand.type === 'dirty' ? 'Teller spülen' : null, () => { setHand(null); Snd.water(); }, 1.2);
+W.addIA(R.bin, () => {
+  if (!P.hand) return null;
+  if (P.hand.type === 'plate' && P.hand.order.special) return '!Die Suppe brauchst du noch!';
+  if (P.hand.type === 'plate' || P.hand.type === 'dirty') return 'Wegwerfen';
+  return null;
+}, () => {
+  const h = P.hand;
+  if (h.type === 'plate' && h.order && !h.order.void && !h.order.t7 && !h.order.special && h.order.cust && h.order.cust.state === 'waitFood') h.order.status = 'new';
+  if (h.type === 'plate' && h.order.special) return;
+  setHand(null); Snd.plate();
+});
+W.addIA(R.mop, () => !P.hand ? 'Mopp nehmen' : P.hand.type === 'mop' ? 'Mopp zurückstellen' : null, () => {
+  if (!P.hand) { setHand({ type: 'mop' }); R.mop.visible = true; R.mop.children[0].visible = false; R.mop.children[1].visible = false; }
+  else { setHand(null); R.mop.children[0].visible = true; R.mop.children[1].visible = true; }
+  Snd.click();
+});
+const payQueue = [];
+const PAY_SPOTS = [[-3.3, 2.0], [-2.4, 2.15], [-1.5, 2.3]];
+W.addIA(R.register, () => {
+  const c = payQueue.find(q => q.state === 'waitPay');
+  if (c) return `Kassieren (${c.price + c.tip} €)`;
+  if (payQueue.length) return '!Gast kommt gleich zur Kasse';
+  return '!Kasse';
+}, () => {
+  const c = payQueue.find(q => q.state === 'waitPay'); if (!c) return;
+  payQueue.splice(payQueue.indexOf(c), 1);
+  const sum = c.price + c.tip;
+  S.money += sum; S.earned += sum; day.earned += sum; S.served++;
+  R.regScreen.userData.draw([sum.toFixed(2)]);
+  Snd.cash(); toast(`+${sum} €` + (c.tip ? ` (Trinkgeld ${c.tip} €)` : ''));
+  updateMoney();
+  c.sayLine(c.kind === 'faceless' ? pick(['…', 'Danke.']) : pick(['Hat super geschmeckt!', 'Stimmt so.', 'Gerne wieder!', 'Lecker war\'s.', 'Danke, tschüss!']));
+  c.leave([[-1.0, 2.0], [0, 7.0], [0, 9.6], [0, 13]]);
+  day.served++;
+  payQueue.forEach((q, i) => { if (q.state === 'waitPay') q.queueTo(i); });
+});
+
+// Tische
+TABLES.forEach(t => {
+  t.ia = W.addIA(t.g, () => {
+    if (t.dirty && !P.hand) return 'Abräumen';
+    if (t.dirty) return '!Erst Hände frei machen';
+    return null;
+  }, () => {
+    if (!t.dirty || P.hand) return;
+    scene.remove(t.dirty); t.dirty = null; setHand({ type: 'dirty', mesh: makeDish('', true) }); Snd.plate();
+  });
+});
+function setupTables() {
+  TABLES.forEach((t, i) => {
+    const active = i < 5 ? i < S.upg.tables : S.anbau;
+    t.active = active; t.g.visible = active; t.col.on = active;
+  });
+}
+function freeTable() {
+  const free = TABLES.filter(t => t.active && !t.cust && !t.dirty && !t.reserved);
+  return free.length ? pick(free) : null;
+}
+
+// Flecken
+function addSpill(x, z) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(rand(0.25, 0.4), 7), new THREE.MeshLambertMaterial({ color: '#3a2a12', transparent: true, opacity: 0.85 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z); scene.add(m);
+  const sp = { m };
+  sp.ia = W.addIA(m, () => P.hand && P.hand.type === 'mop' ? 'Wischen' : '!Fleck – hol den Mopp (Küche)', () => {
+    if (!P.hand || P.hand.type !== 'mop') return;
+    scene.remove(m); const i = spills.indexOf(sp); if (i >= 0) spills.splice(i, 1); W.removeIA(sp.ia); Snd.mop();
+  }, 1.4);
+  spills.push(sp);
+}
+
+// ---------- Gäste ----------
+const GREET = ['Morgen.', 'Hallo!', 'Ist hier noch frei?', 'Riecht gut hier.', 'Na, neu hier?', 'Hi!'];
+const ORDER_LINES = ['Einmal {d}, bitte.', 'Ich nehm {d}.', '{d}. Und schnell bitte.', 'Habt ihr {d}? Dann das.', 'Für mich {d}.'];
+const CREEPY = ['Ist es hier immer so kalt?', 'Der Koch … kommt mir bekannt vor.', 'Mein Opa hat hier früher gegessen. Damals, bevor das passiert ist.', 'Hört ihr das Klopfen auch?', 'Warum gibt es keinen Tisch 7?', 'Früher hieß der Laden auch schon Sonne, oder?'];
+const FACELESS = ['Tisch sieben ist reserviert.', 'Er wartet schon so lange.', 'Es ist so kalt hier.', 'Mach die Bestellung fertig.', 'Wir sind wegen ihm hier.'];
+class Customer {
+  constructor(table, kind = 'normal') {
+    this.kind = kind; this.table = table; table.cust = this;
+    const fem = Math.random() < 0.5;
+    let look;
+    if (kind === 'mantel') look = { skin: '#b8b4a8', hair: '#555', hairStyle: 'buzz', coat: '#26221e', pants: '#1a1a1a', hat: 'fedora', face: 'sad', faceOpts: { eye: '#000' } };
+    else if (kind === 'faceless') look = { skin: '#c8c0b0', hair: pick(HAIRS), hairStyle: pick(fem ? ['long', 'bun'] : ['short', 'buzz']), shirt: pick(['#3a3a3a', '#4a4a44', '#2a2a30']), pants: '#1a1a1a', face: 'blank' };
+    else look = { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: pick(fem ? ['long', 'ponytail', 'bun'] : ['short', 'buzz', 'curly', 'none']),
+      shirt: pick(['#7a3a2a', '#2a4a6a', '#4a6a2a', '#6a5a2a', '#5a2a5a', '#8a8a7a', '#2a6a6a']), pants: pick(['#2a2f3a', '#3a3020', '#1a1a1a']),
+      face: pick(['normal', 'smile']), faceOpts: fem ? { lash: true } : {}, scale: rand(0.92, 1.06), ...(Math.random() < 0.15 ? { hat: 'cap', hatColor: pick(['#7a1a1a', '#1a3a7a', '#2a2a2a']) } : {}) };
+    this.who = kind === 'mantel' ? 'MANN IM MANTEL' : fem ? 'KUNDIN' : 'GAST';
+    this.g = makePerson(look); this.g.position.set(rand(-0.4, 0.4), 0, 12); scene.add(this.g);
+    this.dish = kind === 'mantel' ? 'Suppe' : pick(menuDishes());
+    this.price = PRICES[this.dish]; this.tip = 0;
+    this.bubble = textSprite('', '#ffe27a'); this.bubble.visible = false; this.g.add(this.bubble); this.bubble.position.y = 2.05;
+    this.state = 'walk'; this.path = []; this.sitting = false; this.pat = 0; this.patMax = 1; this.t = 0;
+    const toSeat = table.x > 5 ? [[5.7, 7.0], [table.x, 7.0], [table.seat.x, table.seat.z]] : [[table.x, 7.0], [table.seat.x, table.seat.z]];
+    this.go([[this.g.position.x, 9.6], [0, 7.0], ...toSeat], () => this.sit());
+    this.ia = W.addIA(this.g, () => this.label(), () => this.use());
+    custs.push(this);
+  }
+  go(path, then) { this.path = path.map(p => new THREE.Vector3(p[0], 0, p[1])); this.then = then; this.state = this.state === 'leave' ? 'leave' : 'walk'; this.sitting = false; }
+  sayLine(t) { say(this.who, t); }
+  sit() {
+    this.sitting = true; this.g.position.set(this.table.seat.x, 0, this.table.seat.z + 0.02); this.g.rotation.y = Math.PI;
+    this.state = 'waitOrder'; this.pat = this.patMax = 45 * (S.upg.juke ? 1.25 : 1);
+    if (dist2(P.x, P.z, this.g.position.x, this.g.position.z) < 7) {
+      if (this.kind === 'faceless') this.sayLine('…');
+      else if (this.kind === 'mantel') this.sayLine('…');
+      else this.sayLine(S.day >= 5 && Math.random() < 0.35 ? pick(CREEPY) : pick(GREET));
+    }
+  }
+  label() {
+    switch (this.state) {
+      case 'waitOrder': return 'Bestellung aufnehmen';
+      case 'waitFood':
+        if (P.hand && P.hand.type === 'plate') return P.hand.order.cust === this ? 'Servieren: ' + this.dish : `!Falsch – das ist für ${P.hand.order.table ? 'T' + P.hand.order.table.name : '???'}`;
+        return '!Wartet auf: ' + this.dish;
+      case 'eat': return '!Isst gerade';
+      case 'waitPay': case 'toRegister': return '!Wartet an der Kasse';
+    }
+    return null;
+  }
+  use() {
+    if (this.state === 'waitOrder') {
+      const o = { id: nextOrderId++, cust: this, table: this.table, dish: this.dish, status: 'new' };
+      orders.push(o); this.order = o;
+      if (this.kind === 'mantel') { this.sayLine('Die Suppe. Wie immer. Die von Dion.'); fire('mantelOrdered'); }
+      else if (this.kind === 'faceless') this.sayLine(Math.random() < 0.5 ? pick(FACELESS) : this.dish + '.');
+      else this.sayLine(pick(ORDER_LINES).replace('{d}', this.dish === 'Pommes' ? 'Pommes' : this.dish === 'Suppe' ? 'die Suppe' : 'einen ' + this.dish).replace('einen Pizza', 'eine Pizza'));
+      this.state = 'waitFood'; this.pat = this.patMax = (S.dion ? 120 : 110) * (S.upg.juke ? 1.25 : 1);
+      Snd.click();
+      if (!S.dion && S.day <= 2 && !flags.cookHint) { flags.cookHint = true; toast('Koch das Essen in der Küche am Herd!'); }
+    } else if (this.state === 'waitFood' && P.hand && P.hand.type === 'plate' && P.hand.order.cust === this) {
+      const o = P.hand.order; o.status = 'served'; setHand(null); Snd.plate();
+      this.plate = makeDish(this.dish); this.plate.position.set(this.table.x, 0.775, this.table.z + 0.22); scene.add(this.plate); linkIA(this.plate, this.ia);
+      const frac = this.pat / this.patMax;
+      const dirt = spills.length;
+      this.tip = Math.max(0, Math.round(this.price * (0.05 + 0.4 * frac) * (S.upg.decor ? 1.3 : 1) - dirt));
+      if (this.kind === 'mantel') { fire('mantelServed'); this.sayLine('Er hat sich kein bisschen verändert.'); this.state = 'vanish'; this.t = 0; return; }
+      if (this.kind !== 'faceless') this.sayLine(pick(['Danke!', 'Sieht lecker aus.', 'Endlich.', 'Mmh!', 'Super, danke.']));
+      this.state = 'eat'; this.t = rand(7, 10);
+    }
+  }
+  queueTo(i) {
+    const [x, z] = PAY_SPOTS[Math.min(i, PAY_SPOTS.length - 1)];
+    const st = this.state;
+    const keep = this.pat;
+    this.go([[x, z]], () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = keep; });
+    this.state = 'toRegister';
+  }
+  finishEating() {
+    scene.remove(this.plate); this.plate = null;
+    const dp = makeDish('', true); dp.position.set(this.table.x, 0.775, this.table.z + 0.22); scene.add(dp); linkIA(dp, this.table.ia);
+    this.table.dirty = dp;
+    if (Math.random() < 0.4) addSpill(this.table.x + rand(-0.6, 0.6), this.table.z + rand(1.0, 1.3));
+    this.freeSeat();
+    const t = this.table; const idx = payQueue.length; payQueue.push(this);
+    const [qx, qz] = PAY_SPOTS[Math.min(idx, PAY_SPOTS.length - 1)];
+    const path = [[t.x, 7.0], ...(t.x > 5 ? [[5.7, 7.0]] : []), [-4.3, 7.0], [-4.3, qz], [qx, qz]];
+    this.go(path, () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = this.patMax = 70; });
+    this.state = 'toRegister';
+  }
+  freeSeat() { if (this.table.cust === this) this.table.cust = null; }
+  leave(path) { this.freeSeat(); this.bubble.visible = false; this.state = 'leave'; this.path = path.map(p => new THREE.Vector3(p[0], 0, p[1])); this.sitting = false; this.then = () => this.remove(); }
+  angry() {
+    if (this.order) this.order.void = true;
+    this.sayLine(this.kind === 'faceless' ? '…' : pick(['Das dauert mir zu lange!', 'Ich geh woanders hin.', 'Unglaublich …', 'Na toll.']));
+    const i = payQueue.indexOf(this); if (i >= 0) payQueue.splice(i, 1);
+    const t = this.table;
+    this.leave(this.state === 'waitPay' ? [[-1.0, 2.0], [0, 7.0], [0, 9.6], [0, 13]] : [[t.x, 7.0], ...(t.x > 5 ? [[5.7, 7.0]] : []), [0, 7.0], [0, 9.6], [0, 13]]);
+    day.lost++; Snd.error();
+    payQueue.forEach((q, j) => { if (q.state === 'waitPay') q.queueTo(j); });
+  }
+  remove() { scene.remove(this.g); if (this.plate) scene.remove(this.plate); const i = custs.indexOf(this); if (i >= 0) custs.splice(i, 1); this.freeSeat(); W.removeIA(this.ia); }
+  update(dt) {
+    const g = this.g;
+    if (this.path.length) {
+      const tgt = this.path[0]; const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz);
+      const sp = this.kind === 'faceless' ? 0.9 : 1.25;
+      if (d < 0.05) { this.path.shift(); if (!this.path.length && this.then) { const f = this.then; this.then = null; f(); } }
+      else {
+        g.position.x += dx / d * Math.min(d, sp * dt); g.position.z += dz / d * Math.min(d, sp * dt);
+        const ty = Math.atan2(dx, dz); let dy = ty - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 8);
+      }
+      animPerson(g, dt, this.path.length ? sp : 0);
+    } else animPerson(g, dt, 0, this.sitting);
+    // Kopf schaut zum Spieler
+    const hg = g.userData.headG;
+    if (dist2(P.x, P.z, g.position.x, g.position.z) < 4) {
+      const ang = Math.atan2(P.x - g.position.x, P.z - g.position.z) - g.rotation.y;
+      hg.rotation.y += (clamp(Math.atan2(Math.sin(ang), Math.cos(ang)), -1, 1) - hg.rotation.y) * Math.min(1, dt * 4);
+    } else hg.rotation.y *= 0.95;
+    // Zustände
+    const b = this.bubble; b.position.y = this.sitting ? 1.75 : 2.05;
+    if (this.state === 'waitOrder' || this.state === 'waitFood' || this.state === 'waitPay') {
+      if (this.kind !== 'mantel' || this.state !== 'waitFood') this.pat -= dt;
+      const f = clamp(this.pat / this.patMax, 0, 1), col = f > 0.5 ? '#9aff7a' : f > 0.2 ? '#ffe27a' : '#ff5a4a';
+      b.visible = true;
+      const txt = this.state === 'waitOrder' ? '!' : this.state === 'waitFood' ? SHORT[this.dish] : '€';
+      if (b.userData.last !== txt + col) { b.userData.set(txt, col); b.userData.last = txt + col; }
+      if (this.pat <= 0 && this.kind !== 'mantel') this.angry();
+    } else b.visible = false;
+    if (this.state === 'eat') { this.t -= dt; g.userData.arms[1].rotation.x = -1.2 + Math.sin(GT * 6) * 0.3; if (this.t <= 0) this.finishEating(); }
+    if (this.state === 'vanish') {
+      this.t += dt;
+      if (this.t > 2.5 && !this.gone) {
+        this.gone = true; flicker(null, 1.0); Snd.sting();
+        setTimeout(() => {
+          scene.remove(this.plate); this.plate = null;
+          R.newspaper.position.set(this.table.x, 0.78, this.table.z + 0.15); R.newspaper.visible = true;
+          if (custs.indexOf(this) < 0) return;
+          this.remove();
+          day.served++; S.money += 2; updateMoney(); fire('mantelGone');
+        }, 450);
+      }
+    }
+  }
+}
+function updateCustomers(dt) {
+  // neue Gäste
+  if (day.open && day.spawned < day.toServe) {
+    day.spawnT -= dt;
+    if (day.spawnT <= 0) {
+      const special = day.specials[day.spawned];
+      const t = freeTable();
+      if (t) { new Customer(t, special || day.kind || 'normal'); day.spawned++; day.spawnT = day.gap * rand(0.75, 1.25) * (S.upg.neon ? 0.8 : 1); Snd.bell(); }
+      else day.spawnT = 2;
+    }
+  }
+  for (let i = custs.length - 1; i >= 0; i--) custs[i] && custs[i].update(dt);
+  // Eingangstür öffnet sich
+  let near = custs.some(c => Math.abs(c.g.position.x) < 1.6 && Math.abs(c.g.position.z - 8) < 1.6) || (dion.root.visible && Math.abs(dion.root.position.x) < 1.6 && Math.abs(dion.root.position.z - 8) < 1.6) || flags.doorOpen;
+  const tgt = near ? -1.3 : 0; R.door.rotation.y += (tgt - R.door.rotation.y) * Math.min(1, dt * 5);
+}
+
+// ---------- DION ----------
+const dion = { root: new THREE.Group(), model: null, mode: 'off', look: '', task: null, path: [], speed: 1.5, t: 0, headLock: false, chatIdx: 0 };
+scene.add(dion.root); dion.root.visible = false;
+function dionLook(kind) {
+  if (dion.look === kind) return; dion.look = kind;
+  if (dion.model) dion.root.remove(dion.model);
+  const base = { skin: '#d9b08a', hair: '#1a1410', hairStyle: 'short', pants: '#2a2a2a', faceOpts: { brows: '#1a1410' } };
+  const L = kind === 'hoodie' ? { ...base, shirt: '#3a3a4a', face: 'smile' }
+    : kind === 'dark' ? { ...base, skin: '#bdb8aa', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'dark' }
+    : kind === 'pale' ? { ...base, skin: '#cfc4b0', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'sad' }
+    : { ...base, shirt: '#e9e9df', apron: true, hat: 'chef', face: 'smile' };
+  dion.model = makePerson(L); dion.root.add(dion.model);
+  linkIA(dion.root, dionIA);
+}
+const dionIA = W.addIA(dion.root, () => dionLabel(), () => dionUse());
+function dionLabel() {
+  if (dion.mode === 'arrive') return allow.talkDion ? 'Mit dem Fremden reden' : null;
+  if (dion.mode === 'stare') return allow.talkDion ? 'Dion?' : null;
+  if (dion.mode === 'work') return dion.task ? '!Dion kocht' : 'Mit Dion reden';
+  return null;
+}
+const DION_CHAT = {
+  3: ['Ich liebe diese Küche. Fühlt sich an wie zu Hause.', 'Gib mir einfach die Bestellungen an der Durchreiche, ich mach den Rest.'],
+  4: ['Kennst du das Lied? Das lief hier früher immer.', 'Tisch 7? Keine Ahnung, ' + 'Chef.'],
+  5: ['Halt dich vom Kühlraum fern. Bitte.', 'Der Anbau ist schön. Damals war hier nur eine Wand.'],
+  6: ['Wer war der Mann im Mantel?', 'Mir ist kalt. Dir nicht?'],
+  7: ['Ich hab heute Nacht hier geschlafen. Glaub ich.', 'Welcher Tag ist heute? Ist noch März?'],
+};
+function dionUse() {
+  if (dion.mode === 'arrive' || dion.mode === 'stare') { fire('talkDion'); return; }
+  if (dion.mode === 'work') { const l = DION_CHAT[Math.min(7, S.day)] || DION_CHAT[3]; say('DION', l[dion.chatIdx++ % l.length]); }
+}
+const DION_IDLE = new THREE.Vector3(1.2, 0, -0.9);
+function dionTo(x, z, then, speed) { dion.path = [new THREE.Vector3(x, 0, z)]; dion.then = then; if (speed) dion.speed = speed; }
+function dionFace(yaw) { dion.faceYaw = yaw; }
+function updateDion(dt) {
+  if (!dion.root.visible || !dion.model) return;
+  const g = dion.root, m = dion.model;
+  let moving = false;
+  if (dion.mode === 'stalk') { updateStalk(dt); return; }
+  if (dion.path.length) {
+    const tgt = dion.path[0]; const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.05) { dion.path.shift(); if (!dion.path.length && dion.then) { const f = dion.then; dion.then = null; f(); } }
+    else { g.position.x += dx / d * Math.min(d, dion.speed * dt); g.position.z += dz / d * Math.min(d, dion.speed * dt); dion.faceYaw = Math.atan2(dx, dz); moving = true; }
+  }
+  if (dion.faceYaw !== undefined) { let dy = dion.faceYaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 7); }
+  animPerson(m, dt, moving ? dion.speed : 0, dion.sitting);
+  // Kopf
+  const hg = m.userData.headG;
+  if (!dion.headLock) {
+    const d = dist2(P.x, P.z, g.position.x, g.position.z);
+    const lim = dion.creepyHead ? Math.PI : 1.1;
+    if (d < 5 || dion.creepyHead) {
+      const ang = Math.atan2(P.x - g.position.x, P.z - g.position.z) - g.rotation.y;
+      hg.rotation.y += (clamp(Math.atan2(Math.sin(ang), Math.cos(ang)), -lim, lim) - hg.rotation.y) * Math.min(1, dt * (dion.creepyHead ? 1.5 : 4));
+    } else hg.rotation.y *= 0.95;
+  }
+  if (dion.mode !== 'work') return;
+  // Arbeit
+  if (!dion.task) {
+    const o = orders.find(o => o.status === 'dion' && !o.void);
+    const vo = orders.find(o => o.status === 'dion' && o.void); if (vo) vo.status = 'served';
+    if (o) {
+      const a = Object.values(APP).find(a => a.on && !a.state && a.dishes.includes(o.dish));
+      if (a) { o.status = 'cooking'; dion.task = { o, a, phase: 'go' }; a.state = { order: o, t: -99, cook: 1, by: 'dion' }; dionTo(a.front.x, a.front.z, () => { dion.task.phase = 'cook'; a.state.t = 0; a.state.cook = (o.dish === 'Pizza' ? 8 : 6) * 0.9; dionFace(Math.PI); }); }
+    } else if (dion.extraT7 > 0 && passPlates.length < 3 && day.served >= 1 + (2 - dion.extraT7) * 2) {
+      dion.extraT7--; const a = APP.stove;
+      if (!a.state) { const o = { id: nextOrderId++, dish: 'Suppe', t7: true, status: 'cooking' }; dion.task = { o, a, phase: 'go' }; a.state = { order: o, t: -99, cook: 1, by: 'dion' }; dionTo(a.front.x, a.front.z, () => { dion.task.phase = 'cook'; a.state.t = 0; a.state.cook = 6; dionFace(Math.PI); }); }
+    } else if (!dion.path.length && dist2(g.position.x, g.position.z, DION_IDLE.x, DION_IDLE.z) > 0.1) dionTo(DION_IDLE.x, DION_IDLE.z, () => dionFace(0));
+    else if (!dion.path.length) dionFace(0);
+  } else {
+    const tk = dion.task;
+    if (tk.phase === 'cook' && tk.a.state && tk.a.state.t >= tk.a.state.cook) {
+      tk.phase = 'carry'; clearAppDish(tk.a); tk.a.state = null; tk.a.prog.userData.set('');
+      const carry = makeDish(tk.o.dish); carry.position.set(0, 1.0, 0.35); g.add(carry); tk.carry = carry;
+      m.userData.armsFixed = true; m.userData.arms.forEach(a => a.rotation.x = -1.3);
+      const spot = R.passSpots[Math.min(passPlates.length, 2)];
+      dionTo(spot.x, -0.6, () => { tk.phase = 'place'; dionFace(0); });
+    }
+    if (tk.phase === 'place') {
+      if (passPlates.length < 3) {
+        g.remove(tk.carry); m.userData.armsFixed = false;
+        addPassPlate(tk.o); dion.task = null;
+        if (tk.o.t7) { say('DION', 'Tisch 7 ist fertig.'); }
+      }
+    }
+  }
+}
+
+// ---------- Verfolgung (Finale) ----------
+const NODES = [[0, 6.8], [-4.3, 6.8], [-4.3, 2.0], [-1.2, 2.3], [2.6, 2.3], [4.1, 1.2], [4.1, 6.8], [4.1, -0.7], [2.5, -1.6], [-1, -1.4], [-1.2, -4.3], [1.5, -4.3],
+  [4.3, -4.0], [-4.2, -4.1], [-4.3, -1.0], [5.8, -4.0], [6.6, -2.8], [-4.4, 5.1], [-6.3, 5.3], [-6.6, 7.0], [5.7, 7.0], [8.6, 7.2], [11.2, 7.0], [8.6, 1.8], [5.8, 1.8]].map(([x, z]) => ({ x, z, e: [] }));
+function buildGraph() {
+  NODES.forEach(n => n.e = []);
+  for (let i = 0; i < NODES.length; i++) for (let j = i + 1; j < NODES.length; j++) {
+    const a = NODES[i], b = NODES[j], d = dist2(a.x, a.z, b.x, b.z);
+    if (d < 9 && W.los(a.x, a.z, b.x, b.z)) { a.e.push([j, d]); b.e.push([i, d]); }
+  }
+}
+function nearestNode(x, z) {
+  let best = -1, bd = 1e9;
+  NODES.forEach((n, i) => { const d = dist2(x, z, n.x, n.z); if (d < bd && W.los(x, z, n.x, n.z)) { bd = d; best = i; } });
+  return best;
+}
+function findPath(a, b) {
+  const D = NODES.map(() => 1e9), prev = NODES.map(() => -1), done = NODES.map(() => false); D[a] = 0;
+  for (;;) {
+    let u = -1; for (let i = 0; i < NODES.length; i++) if (!done[i] && (u < 0 || D[i] < D[u])) u = i;
+    if (u < 0 || D[u] >= 1e9) break; if (u === b) break; done[u] = true;
+    for (const [v, w] of NODES[u].e) if (D[u] + w < D[v]) { D[v] = D[u] + w; prev[v] = u; }
+  }
+  const p = []; for (let u = b; u >= 0; u = prev[u]) p.unshift(u);
+  return p[0] === a ? p : [];
+}
+const stalk = { repath: 0, route: [], caughtCD: 0 };
+function updateStalk(dt) {
+  const g = dion.root, m = dion.model;
+  stalk.caughtCD -= dt;
+  const d = dist2(P.x, P.z, g.position.x, g.position.z);
+  const see = W.los(g.position.x, g.position.z, P.x, P.z);
+  let tx, tz;
+  if (see) { tx = P.x; tz = P.z; stalk.route = []; }
+  else {
+    stalk.repath -= dt;
+    if (stalk.repath <= 0 || !stalk.route.length) {
+      stalk.repath = 0.5;
+      const a = nearestNode(g.position.x, g.position.z), b = nearestNode(P.x, P.z);
+      stalk.route = a >= 0 && b >= 0 ? findPath(a, b) : [];
+    }
+    while (stalk.route.length && dist2(g.position.x, g.position.z, NODES[stalk.route[0]].x, NODES[stalk.route[0]].z) < 0.3) stalk.route.shift();
+    if (stalk.route.length) { tx = NODES[stalk.route[0]].x; tz = NODES[stalk.route[0]].z; } else { tx = P.x; tz = P.z; }
+  }
+  const sp = finale.calm ? 0 : see ? 2.2 : 1.7;
+  const dx = tx - g.position.x, dz = tz - g.position.z, l = Math.hypot(dx, dz);
+  if (l > 0.01) { g.position.x += dx / l * Math.min(l, sp * dt); g.position.z += dz / l * Math.min(l, sp * dt); g.rotation.y = Math.atan2(dx, dz); }
+  animPerson(m, dt, sp);
+  m.userData.headG.rotation.y = 0;
+  m.userData.arms.forEach(a => a.rotation.x = -1.4);
+  m.userData.armsFixed = true;
+  fearTarget = 0.15 + clamp(1 - d / 9, 0, 1) * 0.85;
+  Snd.heart(clamp(1 - d / 10, 0, 1));
+  if (d < 0.75 && stalk.caughtCD <= 0 && !finale.calm) caught();
+}
+async function caught() {
+  stalk.caughtCD = 5; P.lockMove = true;
+  const c = $('jumpImg'), g = c.getContext('2d');
+  g.fillStyle = '#bdb8aa'; g.fillRect(0, 0, 48, 48); g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, 48, 8);
+  g.fillStyle = '#000'; g.fillRect(9, 16, 11, 11); g.fillRect(28, 16, 11, 11); g.fillRect(14, 33, 20, 11);
+  g.fillStyle = '#e6ffd0'; g.fillRect(13, 20, 3, 3); g.fillRect(33, 20, 3, 3);
+  $('jump').classList.remove('hidden'); modal = 'jump'; Snd.scream(); redFlash();
+  await new Promise(r => setTimeout(r, 1100));
+  $('jump').classList.add('hidden'); $('fade').style.opacity = 1;
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  let far = 0, fd = 0; NODES.forEach((n, i) => { const d = dist2(n.x, n.z, P.x, P.z); if (d > fd) { fd = d; far = i; } });
+  dion.root.position.set(NODES[far].x, 0, NODES[far].z);
+  modal = null; P.lockMove = false;
+  await fade(0, 900);
+  say(ME(), 'Was … war das? Ich muss es zu Ende bringen.');
+}
+
+// ---------- Interaktion (Fadenkreuz) ----------
+const ray = new THREE.Raycaster(); ray.far = 2.4;
+let cur = null, holdT = 0;
+function visibleChain(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+function updateInteract(dt) {
+  ray.setFromCamera({ x: 0, y: 0 }, camera);
+  const hits = ray.intersectObjects(scene.children, true);
+  let ia = null, label = null;
+  for (const h of hits) {
+    if (!visibleChain(h.object)) continue;
+    if (h.object === post) continue;
+    const a = h.object.userData.ia;
+    if (a && a.on) { const l = a.label(); if (l) { ia = a; label = l; } }
+    break;
+  }
+  if (ia !== cur) { cur = ia; holdT = 0; }
+  const pr = $('prompt');
+  if (label) {
+    const info = label[0] === '!';
+    $('promptTxt').textContent = info ? label.slice(1) : (isMobile ? '' : '[E] ') + label;
+    pr.classList.remove('hidden'); pr.style.borderColor = info ? 'rgba(232,238,221,.35)' : '#e8eedd';
+    $('cross').classList.toggle('on', !info); useBtn.classList.toggle('on', !info);
+    if (!info) {
+      if (ia.hold) {
+        if (useDown) { holdT += dt; if (holdT >= ia.hold) { holdT = 0; useDown = false; ia.use(); } }
+        else holdT = 0;
+        $('holdBar').style.width = (holdT / ia.hold * 100) + '%';
+      } else { $('holdBar').style.width = 0; if (usePressed) ia.use(); }
+    } else $('holdBar').style.width = 0;
+  } else { pr.classList.add('hidden'); $('cross').classList.remove('on'); useBtn.classList.remove('on'); }
+  usePressed = false;
+}
+
+// ---------- Weitere Objekte ----------
+W.addIA(R.lightSwitch, () => !power ? '!Kein Strom' : (groupOn.main ? 'Licht aus' : 'Licht an'), () => {
+  if (!power) return;
+  const on = !groupOn.main; setGroup('main', on); setGroup('kitchen', on); if (S.anbau) setGroup('anbau', on); setGroup('bath', on);
+  Snd.click(); if (on) fire('light');
+});
+W.addIA(R.door, () => allow.frontDoor ? 'Tür öffnen' : null, () => { allow.frontDoor = false; flags.doorOpen = true; Snd.door(); fire('frontDoor'); });
+W.addIA(R.sign, () => {
+  if (!day.open) return allow.open ? 'Schild auf OPEN drehen' : '!CLOSED';
+  if (!allow.close) return '!OPEN';
+  if (custs.length) return '!Es sind noch Gäste da';
+  return 'Schild auf CLOSED drehen';
+}, () => {
+  if (!day.open && allow.open) { day.open = true; allow.open = false; R.sign.userData.draw(['OPEN'], { fg: '#6aff7a' }); Snd.click(); fire('open'); }
+  else if (day.open && allow.close && !custs.length) { day.open = false; allow.close = false; R.sign.userData.draw(['CLOSED'], { fg: '#ff5a4a' }); Snd.click(); fire('close'); }
+});
+W.addIA(R.note, () => 'Papas Zettel lesen', () => { showNote(papaNote()).then(() => fire('note')); });
+W.addIA(R.backDoor, () => allow.back ? 'Feierabend machen' : '!Noch nicht Feierabend', () => { if (allow.back) { allow.back = false; Snd.door(); fire('back'); } });
+W.addIA(R.coldDoor, () => {
+  if (flags.coldOpen) return null;
+  if (allow.cold) return 'Kühlraum aufschließen';
+  return '!Die Tür klemmt';
+}, () => {
+  if (allow.cold) { allow.cold = false; flags.coldOpen = true; R.coldCol.on = false; Snd.creak(); fire('cold'); }
+  else Snd.error();
+});
+W.addIA(R.fuse, () => allow.fuse ? 'Sicherung wieder einschalten' : '!Sicherungskasten', () => { if (allow.fuse) { allow.fuse = false; fire('fuse'); } }, 2);
+W.addIA(R.toilet, () => 'Spülen', () => Snd.flush());
+W.addIA(R.radio, () => 'Radio ' + (flags.radio ? 'aus' : 'an'), () => {
+  flags.radio = !flags.radio; Snd.click();
+  if (flags.radio) {
+    if (S.day >= 7 || finale.active) { Snd.radio(3); say('RADIO', '… heute, am Samstag, den 14. März 1998 … Sturmwarnung … bleiben Sie zu Hause …', 4); flags.radio = false; }
+    else Snd.music(true, 0);
+  } else Snd.music(S.upg.juke && musicJuke, 0);
+});
+let musicJuke = false;
+W.addIA(R.juke, () => 'Musik ' + (musicJuke ? 'aus' : 'an'), () => { musicJuke = !musicJuke; Snd.music(musicJuke, S.day >= 6 ? 0.06 : 0); Snd.click(); });
+W.addIA(R.jacket, () => allow.jacket ? 'Dions Jacke durchsuchen' : '!Dions Jacke', () => { if (allow.jacket) { allow.jacket = false; fire('jacket'); } });
+W.addIA(R.diary, () => flags.coldOpen ? 'Notizbuch lesen' : null, () => { showNote(diaryNote(), 'diary').then(() => fire('diary')); });
+W.addIA(R.newspaper, () => 'Zeitung lesen', () => { showNote(newsNote(), 'news').then(() => fire('news')); });
+W.addIA(R.menuBoard, () => '!Speisekarte: ' + menuDishes().join(', '), () => {});
+W.addIA(helpSign, () => allow.helpSign ? 'Schild „Koch gesucht“ ins Fenster hängen' : null, () => {
+  allow.helpSign = false; helpSign.rotation.set(0, Math.PI, 0); helpSign.position.set(-3.2, 1.5, 7.85); Snd.click(); fire('helpSign');
+});
+// Finale-Zutaten
+const ingredient = (obj, name, label) => W.addIA(obj, () => finale.active && !inv.has(name) && obj.visible ? label : null, () => {
+  inv.add(name); obj.visible = false; Snd.coin(); updateHandHUD(); fire('item');
+  if (name === 'Kartoffeln') R.potatoes.visible = true;
+});
+ingredient(R.herbs, 'Kräuter', 'Kräuter nehmen');
+ingredient(R.recipe, 'Rezept', 'Dions Rezeptkarte nehmen');
+const potIA = W.addIA(R.potatoes, () => finale.active && !inv.has('Kartoffeln') ? 'Kartoffeln nehmen' : null, () => { inv.add('Kartoffeln'); Snd.coin(); updateHandHUD(); fire('item'); });
+W.addIA(R.table7, () => finale.active && P.hand && P.hand.type === 'plate' && P.hand.order.special ? 'Dions Suppe servieren' : (finale.active ? '!Tisch 7' : null), () => {
+  if (P.hand && P.hand.order.special) { const m = P.hand.mesh; setHand(null); m.position.set(0, 0.78, 5.75); setLayer(m, 0); R.table7.parent.add(m); m.position.set(0, 0.78, 5.75); finale.soup = m; fire('served7'); }
+});
+
+// ---------- Texte ----------
+function papaNote() {
+  return `<h3>Für ${NAME()} ❤</h3>Herzlichen Glückwunsch zum Abschluss! Ab heute gehört der Laden dir.
+
+<b>So geht's:</b>
+1. Schild an der Tür auf <b>OPEN</b> drehen.
+2. Gäste setzen sich → hingehen und <b>Bestellung aufnehmen</b>.
+3. In der Küche am <b>HERD</b> kochen. Nicht anbrennen lassen!
+4. Teller zum richtigen Tisch bringen.
+5. Nach dem Essen kommen sie zur <b>KASSE</b>.
+6. Schmutzige Teller → <b>Spüle</b>. Flecken → <b>Mopp</b> (Küche, rechts).
+7. Abends Schild auf <b>CLOSED</b>, aufräumen, Hintertür.
+
+Mit dem Geld kannst du den Laden jeden Abend verbessern.
+
+Und bitte: <b>Geh nicht in den Kühlraum.</b> Die Tür klemmt seit Jahren, wir benutzen ihn nicht.
+
+Papa`;
+}
+function dionPhoto() {
+  const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d');
+  g.fillStyle = '#9a9a90'; g.fillRect(0, 0, 24, 24); g.fillStyle = '#d9b08a'; g.fillRect(6, 5, 12, 13); g.fillStyle = '#1a1410'; g.fillRect(6, 3, 12, 4);
+  g.fillStyle = '#111'; g.fillRect(8, 10, 2, 2); g.fillRect(14, 10, 2, 2); g.fillStyle = '#7a3a2a'; g.fillRect(9, 14, 6, 1);
+  g.fillStyle = '#e9e9df'; g.fillRect(3, 18, 18, 6);
+  const d = g.getImageData(0, 0, 24, 24); for (let i = 0; i < d.data.length; i += 4) { const l = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3; d.data[i] = d.data[i + 1] = d.data[i + 2] = l; } g.putImageData(d, 0, 0);
+  return c.toDataURL();
+}
+function newsNote() {
+  return `<h3>STADTANZEIGER · 16. März 1998</h3><img src="${dionPhoto()}"><b>JUNGER KOCH SPURLOS VERSCHWUNDEN</b>
+
+Der 17-jährige <b>Dion K.</b>, Aushilfskoch im Restaurant <b>SONNE</b>, wird seit Samstagnacht vermisst. Er wurde zuletzt beim Abschließen der Küche gesehen.
+
+In der Nacht zog ein schwerer Sturm über die Stadt. Die Polizei bittet um Hinweise.
+
+Das Restaurant bleibt bis auf Weiteres geschlossen.`;
+}
+function diaryNote() {
+  return `<h3>14. März 1998</h3>Der Chef ist schon weg. Ich mach noch die letzte Bestellung fertig – Tisch 7, meine Suppe. Draußen stürmt es.
+
+Ich hol nur schnell Kartoffeln aus dem Kühlraum.
+
+…
+
+Die Tür ist zugefallen. Sie klemmt. Ich klopfe und klopfe, aber keiner hört mich.
+
+Es ist so kalt.
+
+Wenn das hier jemand findet: Bitte mach meine letzte Bestellung fertig. Kartoffeln, Kräuter, mein Rezept. Tisch 7.
+
+Ich will doch nur, dass meine Schicht endlich vorbei ist.
+
+– Dion`;
+}
+
+// ---------- Tagesablauf ----------
+let day = {};
+let fear = 0, fearTarget = 0, warm = 0;
+const finale = { active: false };
+function resetDay() {
+  gen++; waiters = [];
+  custs.slice().forEach(c => c.remove()); custs = [];
+  orders = []; payQueue.length = 0;
+  passPlates.forEach(p => scene.remove(p.mesh)); passPlates = [];
+  spills.forEach(s => { scene.remove(s.m); W.removeIA(s.ia); }); spills = [];
+  ghosts.forEach(g => { if (g.parent) g.parent.remove(g); if (g.userData.ia) W.removeIA(g.userData.ia); }); ghosts = [];
+  TABLES.forEach(t => { if (t.dirty) scene.remove(t.dirty); t.dirty = null; t.cust = null; t.reserved = false; });
+  for (const k in APP) { const a = APP[k]; a.state = null; clearAppDish(a); a.smoke.visible = false; a.prog.userData.set(''); }
+  setHand(null); inv.clear(); R.mop.children.forEach(c => c.visible = true);
+  allow = {}; flags = {}; objs = []; renderObjs();
+  power = true; flashOn = false; flickerRate = 0; fear = fearTarget = 0; warm = 0;
+  Object.assign(groupOn, { main: true, kitchen: true, bath: true, anbau: S.anbau, cold: true, street: true });
+  LIGHTS.forEach(l => l.flick = 0);
+  day = { open: false, toServe: 0, spawned: 0, served: 0, lost: 0, spawnT: 3, gap: 25, specials: {}, kind: null, earned: 0 };
+  R.sign.userData.draw(['CLOSED'], { fg: '#ff5a4a' }); R.door.rotation.y = 0;
+  R.table7.visible = false; R.newspaper.visible = false; R.jacket.visible = false; R.herbs.visible = false; R.recipe.visible = false; R.potatoes.visible = true;
+  R.coldDoor.rotation.y = 0; R.coldCol.on = true;
+  helpSign.visible = false;
+  mirrorGhost.visible = false;
+  dion.root.visible = false; dion.mode = 'off'; dion.task = null; dion.path = []; dion.then = null; dion.sitting = false; dion.creepyHead = false; dion.headLock = false; dion.extraT7 = 0; dion.look = '';
+  if (dion.model) { dion.root.remove(dion.model); dion.model = null; }
+  finale.active = false; finale.cooked = false; finale.calm = false; finale.soup = null;
+  scene.fog.near = 5; scene.fog.far = 20; scene.background.set('#0a120c'); scene.fog.color.set('#0a120c');
+  ambBase = 0.5; lightMult = S.upg.lamps ? 1.3 : 1;
+  Snd.drone(0); Snd.heart(0); Snd.music(false); musicJuke = false;
+  $('sub').classList.add('hidden'); P.lockMove = false;
+  R.regScreen.userData.draw(['0.00']);
+  // Ausbau-Stufe
+  setupTables();
+  if (S.anbau) openAnbau(W, R);
+  APP.fryer.g.visible = APP.fryer.on = S.upg.fryer;
+  APP.oven.g.visible = APP.oven.on = S.upg.oven;
+  R.decor.visible = S.upg.decor;
+  R.juke.visible = S.upg.juke; R.jukeCol.on = S.upg.juke;
+  R.shopSign.visible = true; SCH.S.visible = false; R.R.visible = true;
+  drawMenuBoard();
+  buildAvatar(); buildHands();
+  updateMoney(); renderOrders();
+  $('dayLbl').textContent = S.day === 0 ? 'PROLOG' : S.day >= 9 ? 'NACHT' : 'TAG ' + S.day;
+}
+async function serveTask(n, opts = {}) {
+  day.toServe = n; day.spawned = 0; day.served = 0; day.lost = 0; day.spawnT = opts.first || 4;
+  day.gap = opts.gap || 24; day.specials = opts.specials || {}; day.kind = opts.kind || null;
+  addObj('serve', `Bediene die Gäste (0/${n})`);
+  await waitFor(() => { objText('serve', `Bediene die Gäste (${day.served + day.lost}/${n})`); return day.served + day.lost >= n && custs.length === 0 && day.spawned >= n; });
+  doneObj('serve');
+}
+function dirtLeft() { return TABLES.filter(t => t.dirty).length + spills.length + (P.hand && (P.hand.type === 'dirty' || P.hand.type === 'plate') ? 1 : 0) + passPlates.length; }
+async function cleanTask() {
+  addObj('clean', `Räum auf (${dirtLeft()} übrig)`);
+  await waitFor(() => { const n = dirtLeft(); objText('clean', `Räum auf: Teller, Flecken (${n} übrig)`); return n === 0; });
+  doneObj('clean');
+}
+async function openClose(n, opts) {
+  allow.open = true; await taskEv('open', 'Dreh das Türschild auf OPEN', 'open');
+  await serveTask(n, opts);
+  allow.close = true; await taskEv('close', 'Dreh das Schild auf CLOSED', 'close');
+}
+async function goHome(text = 'Feierabend: Hintertür in der Küche') {
+  allow.back = true; await taskEv('back', text, 'back');
+}
+function startDay(d) {
+  S.day = d; save();
+  mode = 'play'; hud.classList.remove('hidden'); $('menu').classList.add('hidden');
+  document.body.classList.add('playing');
+  resetDay();
+  const fn = DAYS[d] || DAYS[1];
+  const g = gen;
+  fn().catch(e => { if (g === gen) console.error(e); });
+}
+function endDay() {
+  const g = gen;
+  fade(1, 700).then(() => {
+    if (g !== gen) return;
+    openShop();
+  });
+}
+
+// ---------- Die Tage ----------
+const DAYS = {};
+DAYS[0] = async () => { // Prolog: Schule
+  const ox = SCH.ox;
+  SCH.S.visible = true; R.R.visible = false;
+  placePlayer(ox - 3.5, 10.6, Math.PI / 2 + 0.3);
+  R.shopSign.visible = false;
+  scene.background.set('#c8d8c0'); scene.fog.color.set('#9aa894'); scene.fog.near = 8; scene.fog.far = 40;
+  ambBase = 0.9;
+  // Lehrerin & Mitschüler
+  const teacher = makePerson({ skin: '#e8c4a0', hair: '#8a6a4a', hairStyle: 'bun', shirt: '#6a3a5a', pants: '#2a2a3a', face: 'smile', faceOpts: { lash: true } });
+  teacher.position.set(ox - 8.9, 0, 8); teacher.rotation.y = Math.PI / 2; scene.add(teacher); ghosts.push(teacher);
+  const kids = [[ox + 0.6, 2.5, -Math.PI / 2], [ox - 0.4, 3.1, Math.PI / 2], [ox + 0.5, 15, -Math.PI / 2]].map(([x, z, r]) => {
+    const k = makePerson({ skin: pick(SKINS), hair: pick(HAIRS), hairStyle: pick(['short', 'long', 'ponytail', 'buzz']), shirt: pick(['#7a3a2a', '#2a4a6a', '#4a6a2a', '#8a8a7a']), face: 'smile', scale: 0.95 });
+    k.position.set(x, 0, z); k.rotation.y = r; scene.add(k); ghosts.push(k); return k;
+  });
+  await dayCard('PROLOG', 'Der letzte Schultag');
+  await fade(0, 900);
+  say('FRAU BERGER', `So, ${NAME()}! Komm nach vorne, dein Zeugnis liegt hier.`);
+  await task('report', 'Hol dein Zeugnis bei Frau Berger', () => flags.report);
+  await say('FRAU BERGER', 'Herzlichen Glückwunsch! Du hast die Schule geschafft.');
+  await say('FRAU BERGER', 'Und viel Glück im Restaurant deiner Eltern!');
+  await task('exit', 'Verlass die Schule (Ausgang am Ende vom Flur)', () => flags.exit);
+  await fade(1, 900);
+  await showPhone('Mama ❤️', [
+    'Hast du dein Zeugnis? 🎓 Wir sind sooo stolz auf dich!',
+    'Schatz, wir müssen dir was sagen. Oma geht es nicht gut. Papa und ich fliegen heute Abend zu ihr – für ein paar Wochen.',
+    'Das heißt: DU übernimmst ab morgen unser Restaurant „Sonne“. 😅',
+    'Der Schlüssel liegt unter der Matte. Papa hat dir einen Zettel an die Kasse gelegt.',
+    'Du schaffst das! ❤️ Ach ja, und geh nicht in den Kühlraum. Die Tür klemmt.',
+  ]);
+  S.day = 1; save(); startDay(1);
+};
+W.addIA(SCH.report, () => flags.report ? null : 'Zeugnis nehmen', () => {
+  flags.report = true; SCH.report.visible = false;
+  showNote(`<h3>ABSCHLUSSZEUGNIS</h3>${NAME()} hat die Schule erfolgreich abgeschlossen.\n\nVerhalten: sehr gut\nMathe: gut\nDeutsch: gut\nSport: sehr gut\nKochen (AG): sehr gut\n\n<b>BESTANDEN</b>`);
+});
+W.addIA(SCH.exit, () => flags.report ? 'Nach Hause gehen' : '!Erst das Zeugnis holen', () => { if (flags.report) { Snd.door(); flags.exit = true; } });
+
+DAYS[1] = async () => {
+  setGroup('main', false); setGroup('kitchen', false); setGroup('bath', false);
+  placePlayer(0, 7.2, 0);
+  await dayCard('TAG 1', 'Der erste Tag');
+  await fade(0, 900);
+  say(ME(), 'Okay. Unser Laden. Erst mal Licht.');
+  await task('light', 'Mach das Licht an (Schalter neben der Tür)', () => groupOn.main);
+  await taskEv('note', 'Lies Papas Zettel an der Kasse', 'note');
+  await openClose(2, { gap: 30 });
+  say(ME(), 'Geschafft! Jetzt noch aufräumen.');
+  await cleanTask();
+  await goHome();
+  endDay();
+};
+DAYS[2] = async () => {
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  await dayCard('TAG 2', 'Zu viel Arbeit');
+  await fade(0, 900);
+  say(ME(), 'Gestern war anstrengend. Alleine schaff ich das nicht lange …');
+  await openClose(3, { gap: 26 });
+  await cleanTask();
+  helpSign.visible = true; allow.helpSign = true;
+  say(ME(), 'Ich brauch einen Koch. Ich häng ein Schild ins Fenster.');
+  await taskEv('help', 'Häng das Schild „Koch gesucht“ ins Fenster (liegt an der Kasse)', 'helpSign');
+  await goHome();
+  endDay();
+};
+DAYS[3] = async () => {
+  helpSign.visible = true; helpSign.rotation.set(0, Math.PI, 0); helpSign.position.set(-3.2, 1.5, 7.85);
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  await dayCard('TAG 3', 'Der neue Koch');
+  await fade(0, 900);
+  await sleep(2.5);
+  Snd.knock(); await sleep(0.8);
+  await say(ME(), 'Wer klopft denn so früh?');
+  dionLook('hoodie'); dion.root.visible = true; dion.mode = 'arrive'; dion.root.position.set(0.3, 0, 9.0); dion.root.rotation.y = Math.PI; dionFace(Math.PI);
+  allow.frontDoor = true;
+  await taskEv('door', 'Geh zur Eingangstür', 'frontDoor');
+  dionTo(0, 6.6, () => dionFace(Math.atan2(P.x - dion.root.position.x, P.z - dion.root.position.z)), 1.2);
+  await sleep(2); flags.doorOpen = false;
+  allow.talkDion = true;
+  await taskEv('talk', 'Sprich mit dem Fremden', 'talkDion');
+  allow.talkDion = false;
+  await say('???', 'Hi! Ich bin Dion. Ich hab euer Schild im Fenster gesehen.');
+  await say('DION', 'Ich kann kochen. Richtig gut. Ich hab früher schon mal in so einem Laden gearbeitet.');
+  await say('DION', 'Lange her. Fühlt sich an wie ein anderes Leben.');
+  const c = await showChoice(['Du bist eingestellt!', 'Okay … ein Probetag.']);
+  await say(ME(), c === 0 ? 'Du bist eingestellt!' : 'Okay … ein Probetag.');
+  await say('DION', `Danke, ${CHEF()}. Du wirst es nicht bereuen.`);
+  helpSign.visible = false;
+  S.dion = true; save();
+  dionTo(4.1, 1.0, () => dionTo(4.1, -0.8, () => { dionLook('chef'); dion.mode = 'work'; }), 1.6);
+  toast('Neu: Bestellungen an der Durchreiche an Dion geben!');
+  await say(ME(), 'Ab jetzt: Bestellung aufnehmen und an der Durchreiche an Dion geben.');
+  await openClose(4, { gap: 24 });
+  say('DION', 'Ich mach die Küche, du den Gastraum.');
+  await cleanTask();
+  await say('DION', `Geh ruhig nach Hause, ${CHEF()}. Ich bleib noch ein bisschen.`);
+  await goHome();
+  endDay();
+};
+async function dionArrives() {
+  dionLook('chef'); dion.root.visible = true; dion.mode = 'work'; dion.root.position.copy(DION_IDLE); dionFace(0);
+}
+DAYS[4] = async () => {
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  await dionArrives();
+  await dayCard('TAG 4', 'Tisch 7');
+  await fade(0, 900);
+  say('DION', `Morgen, ${CHEF()}!`);
+  setTimeout(() => Snd.hum2(), 3000);
+  allow.open = true; await taskEv('open', 'Dreh das Türschild auf OPEN', 'open');
+  const sv = serveTask(5, { gap: 22 });
+  // Ein Teller für „Tisch 7“ taucht auf
+  waitFor(() => day.served >= 2).then(async () => {
+    await sleep(3);
+    if (passPlates.length >= 3) return;
+    addPassPlate({ id: nextOrderId++, dish: 'Suppe', t7: true });
+    flicker('kitchen', 0.8);
+    await waitFor(() => flags.t7taken);
+    await say(ME(), 'Tisch 7? Wir haben gar keinen Tisch 7 …');
+    await say('DION', 'Den hab ich nicht gemacht. Ehrlich.');
+    addObj('t7', 'Wirf den Teller für „Tisch 7“ weg (Mülleimer, Küche)');
+    await waitFor(() => !(P.hand && P.hand.order && P.hand.order.t7)); doneObj('t7');
+  });
+  flickerRate = 0.01;
+  await sv;
+  allow.close = true; await taskEv('close', 'Dreh das Schild auf CLOSED', 'close');
+  await cleanTask();
+  await say('DION', 'Bis morgen. Ich mach das Licht aus.');
+  await goHome();
+  endDay();
+};
+DAYS[5] = async () => {
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  await dionArrives();
+  await dayCard('TAG 5', 'Der Anbau');
+  if (!S.anbau) {
+    await showPhone('Mama ❤️', ['Wie läuft es im Restaurant? 😊', 'Papa hat dir Geld überwiesen – die Handwerker waren heute Nacht da. Der ANBAU ist fertig!', 'Jetzt habt ihr 3 Tische mehr. Viel Erfolg! ❤️']);
+    S.anbau = true; save(); openAnbau(W, R); setupTables(); setGroup('anbau', true);
+  }
+  await fade(0, 900);
+  say(ME(), 'Wow, der Anbau ist echt fertig. Über Nacht?');
+  await sleep(4);
+  await say('DION', `${CHEF()} … geh bitte nicht in den Kühlraum. Der Kompressor ist kaputt.`);
+  await say('DION', 'Die Tür klemmt. Man kommt dann nicht mehr raus.');
+  setTimeout(() => { Snd.knock(); }, 9000);
+  flickerRate = 0.02;
+  // Spiegel-Schreck wird scharf
+  flags.mirrorArmed = true;
+  await openClose(6, { gap: 20 });
+  await cleanTask();
+  if (!flags.mirrorSeen) {
+    say(ME(), 'Ein Gast meinte, im Bad stand jemand hinter ihm … Ich schau mal nach.');
+    await task('bath', 'Kontrollier das Bad (Spiegel)', () => flags.mirrorSeen);
+    await sleep(2.2);
+  }
+  await say(ME(), 'Da war … nein. Ich bin einfach müde.');
+  await goHome();
+  endDay();
+};
+DAYS[6] = async () => {
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  await dionArrives();
+  await dayCard('TAG 6', 'Der Mann im Mantel');
+  await fade(0, 900);
+  flickerRate = 0.025; fearTarget = 0.05;
+  say('DION', 'Morgen. Heute wird ein ruhiger Tag. Glaub ich.');
+  allow.open = true; await taskEv('open', 'Dreh das Türschild auf OPEN', 'open');
+  const sv = serveTask(6, { gap: 20, specials: { 3: 'mantel' } });
+  waitFor(() => flags.mantelOrdered).then(async () => {
+    await waitFor(() => orders.some(o => o.cust && o.cust.kind === 'mantel' && o.status === 'dion'));
+    dion.mode = 'still'; dion.headLock = false; dionFace(0);
+    await say('DION', 'Die Suppe … wie immer?');
+    await say('DION', 'Woher … woher kennt der mich?');
+    dion.mode = 'work';
+  });
+  waitFor(() => flags.mantelGone).then(async () => {
+    await say(ME(), 'Wo ist er hin?! Da liegt eine alte Zeitung …');
+    addObj('news', 'Lies die Zeitung auf dem Tisch');
+    await waitFor(() => flags.news); doneObj('news');
+    await say(ME(), 'Das … das ist Dion. Aber das war vor fast 30 Jahren.');
+  });
+  await sv;
+  if (!flags.news) { addObj('news', 'Lies die Zeitung auf dem Tisch'); await waitFor(() => flags.news); doneObj('news'); await say(ME(), 'Das ist Dion … 1998?!'); }
+  allow.close = true; await taskEv('close', 'Dreh das Schild auf CLOSED', 'close');
+  await cleanTask();
+  dion.creepyHead = true;
+  await say('DION', `Bis morgen, ${CHEF()}.`);
+  await goHome();
+  endDay();
+};
+DAYS[7] = async () => {
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  dionLook('pale'); dion.root.visible = true; dion.mode = 'stare'; dion.root.position.set(4.4, 0, -5.55); dion.root.rotation.y = Math.PI; dionFace(Math.PI); dion.headLock = true;
+  await dayCard('TAG 7', 'Stromausfall');
+  await fade(0, 900);
+  flickerRate = 0.03; fearTarget = 0.12;
+  say(ME(), 'Dion? Was macht er da in der Ecke?');
+  allow.talkDion = true;
+  await taskEv('talk', 'Sprich mit Dion', 'talkDion');
+  allow.talkDion = false;
+  // Kopf dreht sich zuerst – ganz herum
+  const hg = dion.model.userData.headG;
+  await waitFor(() => { hg.rotation.y += 0.035; return hg.rotation.y >= Math.PI; });
+  Snd.sting(); fearTarget = 0.4;
+  await sleep(1.2);
+  dion.root.rotation.y = 0; dion.faceYaw = 0; hg.rotation.y = 0; dion.headLock = false; fearTarget = 0.12;
+  await say('DION', `Oh. Morgen, ${CHEF()}. Ich hab dich gar nicht gehört.`);
+  dion.mode = 'work'; dion.extraT7 = 2;
+  await openClose(5, { gap: 20 });
+  addObj('clean', 'Räum auf');
+  await sleep(3);
+  // Stromausfall
+  power = false; Snd.switchOff(); flashOn = true; fearTarget = 0.45; Snd.drone(0.6);
+  dion.root.visible = false; dion.mode = 'off';
+  await say(ME(), 'Stromausfall?! Ich mach mein Handylicht an …');
+  setTimeout(() => Snd.whisper(), 2500); setTimeout(() => Snd.knock(), 7000);
+  allow.fuse = true;
+  await taskEv('fuse', 'Geh zum Sicherungskasten (Küche, linke Wand)', 'fuse');
+  power = true; flashOn = false; Snd.click(); fearTarget = 0.1; Snd.drone(0.1);
+  // Dion steht direkt hinter dir
+  dion.root.visible = true; dion.mode = 'still';
+  dion.root.position.set(P.x + Math.sin(P.yaw) * 1.0, 0, P.z + Math.cos(P.yaw) * 1.0);
+  dion.root.rotation.y = Math.atan2(P.x - dion.root.position.x, P.z - dion.root.position.z); dion.faceYaw = dion.root.rotation.y;
+  await sleep(1.5);
+  await say('DION', `Alles okay, ${CHEF()}? Du siehst blass aus.`);
+  dion.mode = 'work';
+  await cleanTask();
+  await goHome();
+  endDay();
+};
+DAYS[8] = async () => {
+  placePlayer(-4.2, -4.1, -Math.PI / 2);
+  await dayCard('TAG 8', 'Keine Gesichter');
+  await fade(0, 900);
+  flickerRate = 0.035; fearTarget = 0.15; Snd.drone(0.2);
+  setFace(avatar, 'blank');
+  const dn = textPlane(0.25, 0.18, ['Bin heute', 'nicht da.', '– D.'], { bg: '#efe8c8', fg: '#333', fs: 9 });
+  dn.rotation.x = -Math.PI / 2; dn.position.set(1.2, 1.06, 0.15); R.R.add(dn); ghosts.push(dn);
+  W.addIA(dn, () => 'Zettel lesen', () => showNote('<h3>Zettel</h3>Bin heute nicht da. Tut mir leid.\nIch muss etwas zu Ende bringen.\n\n– D.').then(() => fire('dnote')));
+  say(ME(), 'Kein Dion heute? Dann koch ich eben selbst.');
+  await taskEv('dnote', 'Lies den Zettel an der Durchreiche', 'dnote');
+  setTimeout(() => { Snd.radio(3); say('RADIO', '… Samstag, der 14. März 1998 … Sturmwarnung für die ganze Region …', 4); }, 4000);
+  await openClose(5, { gap: 22, kind: 'faceless' });
+  await say(ME(), 'Die hatten keine … Gesichter. Ich will nur noch nach Hause.');
+  await cleanTask();
+  R.jacket.visible = true; allow.jacket = true;
+  await say(ME(), 'Moment. Dions Jacke hängt da am Haken.');
+  await taskEv('jacket', 'Durchsuche Dions Jacke (Küche)', 'jacket');
+  await say(ME(), 'Ein alter Schlüssel. Anhänger: „KÜHLRAUM“.');
+  allow.cold = true;
+  await taskEv('cold', 'Öffne den Kühlraum', 'cold');
+  await waitFor(() => { R.coldDoor.rotation.y += 0.02; return R.coldDoor.rotation.y >= 1.5; });
+  fearTarget = 0.3; Snd.drone(0.5);
+  await taskEv('diary', 'Untersuche den Kühlraum', 'diary');
+  await say(ME(), 'Dion … du bist nie hier rausgekommen.');
+  await sleep(1);
+  // Cliffhanger
+  power = false; Snd.slam(); fearTarget = 0.8; flashOn = false;
+  await sleep(1.2);
+  await say('DION', 'Du hättest nicht reingehen sollen.', 2.6);
+  Snd.scream(); redFlash();
+  await fade(1, 400);
+  S.day = 9; save();
+  setTimeout(() => startDay(9), 1200);
+};
+DAYS[9] = async () => { // FINALE
+  finale.active = true;
+  placePlayer(5.6, -2.6, Math.PI / 2 + 0.6);
+  scene.background.set('#05080a'); scene.fog.color.set('#05080a'); scene.fog.near = 2; scene.fog.far = 13;
+  ambBase = 0.25; lightMult = 0.6; flickerRate = 0.12; power = true; setGroup('anbau', true);
+  R.coldDoor.rotation.y = 1.5; R.coldCol.on = false; flags.coldOpen = true;
+  R.table7.visible = true; R.herbs.visible = true; R.recipe.visible = true;
+  setFace(avatar, 'dark');
+  // Schatten-Gäste an allen Tischen
+  TABLES.filter(t => t.active).forEach(t => {
+    const s = makePerson({ skin: '#111', shirt: '#0a0a0a', pants: '#050505', hair: '#000', face: 'blank', hairStyle: pick(['short', 'long']) });
+    s.position.set(t.seat.x, 0, t.seat.z); s.rotation.y = Math.PI; animPerson(s, 0, 0, true); scene.add(s); ghosts.push(s);
+  });
+  await dayCard('NACHT', 'Die letzte Bestellung');
+  await fade(0, 1200);
+  dionLook('dark'); dion.root.visible = true; dion.root.position.set(8.6, 0, 7.2); dion.mode = 'stalk';
+  buildGraph();
+  Snd.drone(0.7);
+  say('DION', `Bring es zu Ende, ${NAME()} … oder bleib hier. Für immer.`, 4);
+  addObj('i1', 'Hol Kartoffeln (Kühlraum)');
+  addObj('i2', 'Hol Kräuter (Anbau, Tisch 8)');
+  addObj('i3', 'Hol Dions Rezeptkarte (Bad)');
+  await waitFor(() => { if (inv.has('Kartoffeln')) doneObj('i1'); if (inv.has('Kräuter')) doneObj('i2'); if (inv.has('Rezept')) doneObj('i3'); return inv.size >= 3; });
+  await say(ME(), 'Ich hab alles. Jetzt kochen!');
+  await taskEv('cook', 'Koch Dions Suppe am Herd', 'cookStart');
+  addObj('wait', 'Überlebe, bis die Suppe fertig ist');
+  await waitFor(() => APP.stove.state && APP.stove.state.t >= APP.stove.state.cook); doneObj('wait');
+  await taskEv('take', 'Nimm die Suppe vom Herd', 'soupTaken');
+  await taskEv('serve7', 'Servier die Suppe an Tisch 7', 'served7');
+  // Erlösung
+  finale.calm = true; Snd.heart(0); Snd.drone(0); flickerRate = 0; fearTarget = 0;
+  ghosts.forEach(g => { if (g.userData && g.userData.legs) g.visible = false; });
+  await fade(1, 600);
+  dionLook('chef'); dion.mode = 'end'; dion.sitting = true;
+  dion.root.position.set(0, 0, 5.15); dion.root.rotation.y = 0; dion.faceYaw = 0;
+  dion.model.userData.armsFixed = false;
+  placePlayer(0, 7.4, 0); P.pitch = -0.25;
+  lightMult = 1; ambBase = 0.6; warm = 1; scene.fog.near = 6; scene.fog.far = 22;
+  setFace(avatar, 'normal');
+  await fade(0, 1200);
+  Snd.music(true, 0);
+  await say('DION', 'Das … schmeckt genau wie damals.');
+  await say('DION', `Danke, ${NAME()}. Jetzt ist meine Schicht endlich vorbei.`);
+  await say('DION', 'Pass gut auf die Sonne auf.');
+  // Dion verblasst
+  dion.model.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.transparent = true; }); });
+  let op = 1;
+  await waitFor(() => { op -= 0.006; dion.model.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.opacity = Math.max(0, op)); }); return op <= 0; });
+  dion.root.visible = false;
+  await sleep(1.5);
+  await fade(1, 1500);
+  await showPhone('Mama ❤️', ['Guten Morgen, Schatz! ☀️', 'Oma geht es wieder besser. Wir kommen morgen nach Hause!', 'Wie war es im Restaurant? Ist irgendwas passiert? 😊']);
+  S.done = true; save();
+  showEnding();
+};
+function showEnding() {
+  mode = 'end'; hud.classList.add('hidden'); document.body.classList.remove('playing');
+  $('endTitle').textContent = 'ENDE';
+  $('endTxt').textContent = `Dions letzte Bestellung ist serviert.\nDas Restaurant „Sonne“ ist wieder ein ganz normales Restaurant.\n\nVerdient: ${S.earned} €   ·   Gäste bedient: ${S.served}\n\nDanke fürs Spielen, ${NAME()}!`;
+  $('ending').classList.remove('hidden'); Snd.music(false);
+  $('fade').style.opacity = 0;
+}
+$('endBtn').onclick = () => { $('ending').classList.add('hidden'); openMenu(); };
+
+// Spiegel-Schreck (Tag 5)
+function updateMirrorEvent(dt) {
+  if (!flags.mirrorArmed || flags.mirrorSeen) return;
+  if (P.x > -5.2 || P.z < 4) return;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const tx = -7.9 - P.x, tz = 6 - P.z, l = Math.hypot(tx, tz);
+  if ((fx * tx + fz * tz) / l > 0.85 && l < 3) {
+    flags.mirrorSeen = true;
+    mirrorGhost.visible = true;
+    mirrorGhost.position.set(P.x + Math.sin(P.yaw) * 0.9, 0, P.z + Math.cos(P.yaw) * 0.9);
+    mirrorGhost.rotation.y = P.yaw + Math.PI;
+    Snd.sting(); fearTarget = Math.max(fearTarget, 0.5);
+    setTimeout(() => { mirrorGhost.visible = false; fearTarget = 0.05; }, 1400);
+  }
+}
+
+// ---------- Laden-Upgrades ----------
+const UPG = [
+  { id: 'tables', name: 'Neuer Tisch', desc: 'Mehr Platz für mehr Gäste gleichzeitig.', cost: () => [0, 0, 40, 70, 100][S.upg.tables], owned: () => S.upg.tables >= 5, lvl: () => `${S.upg.tables}/5` },
+  { id: 'fryer', name: 'Fritteuse', desc: 'Neues Gericht: Pommes (5 €). Mehr Auswahl.', cost: () => 60 },
+  { id: 'oven', name: 'Pizzaofen', desc: 'Neues Gericht: Pizza (12 €). Bringt viel Geld!', cost: () => 140 },
+  { id: 'decor', name: 'Pflanzen & Deko', desc: 'Gemütlicher. Gäste geben mehr Trinkgeld.', cost: () => 50 },
+  { id: 'juke', name: 'Musikbox', desc: 'Musik! Gäste haben mehr Geduld.', cost: () => 80 },
+  { id: 'lamps', name: 'Neue Lampen', desc: 'Heller. Angeblich weniger gruselig.', cost: () => 45 },
+  { id: 'shoes', name: 'Bequeme Schuhe', desc: 'Du läufst schneller.', cost: () => 35 },
+  { id: 'neon', name: 'Leuchtreklame', desc: 'Gäste kommen öfter.', cost: () => 90 },
+];
+function openShop() {
+  openModal('shop'); hud.classList.add('hidden');
+  $('summary').innerHTML = `TAG ${S.day} GESCHAFFT<br>Verdient heute: <b>${day.earned} €</b> · Gäste bedient: ${day.served} · Gegangen: ${day.lost}`;
+  renderShop();
+  $('shop').classList.remove('hidden');
+  $('fade').style.opacity = 0;
+}
+function renderShop() {
+  $('shopMoney').textContent = 'Kasse: ' + S.money + ' €';
+  $('shopGrid').innerHTML = '';
+  UPG.forEach(u => {
+    const owned = u.owned ? u.owned() : S.upg[u.id];
+    const cost = owned ? 0 : u.cost();
+    const d = document.createElement('div'); d.className = 'card' + (owned ? ' own' : '');
+    d.innerHTML = `<b>${u.name}${u.lvl ? ' · ' + u.lvl() : ''}</b><small>${u.desc}</small>`;
+    const b = document.createElement('button'); b.className = 'btn';
+    b.textContent = owned ? 'GEKAUFT' : `KAUFEN · ${cost} €`; b.disabled = owned || S.money < cost;
+    b.onclick = () => {
+      if (S.money < cost) return;
+      S.money -= cost; if (u.id === 'tables') S.upg.tables++; else S.upg[u.id] = true;
+      Snd.cash(); save(); renderShop();
+    };
+    d.appendChild(b); $('shopGrid').appendChild(d);
+  });
+}
+$('shopNext').onclick = () => {
+  $('shop').classList.add('hidden'); modal = null;
+  S.day++; save();
+  $('fade').style.opacity = 1;
+  startDay(S.day);
+  if (!isMobile) canvas.requestPointerLock?.();
+};
+
+// ---------- Hauptmenü mit Charakter-Vorschau ----------
+let menuAvatar = null, menuDion = null, menuT = 0;
+function buildMenuAvatar() {
+  if (menuAvatar) scene.remove(menuAvatar);
+  menuAvatar = makePerson(lookOf(S.char)); menuAvatar.position.set(1.0, 0, 5.2); scene.add(menuAvatar);
+  $('mnName').textContent = ME();
+}
+function swatches(id, list, key) {
+  const el = $(id); el.innerHTML = '';
+  list.forEach((c, i) => {
+    const b = document.createElement('button'); b.className = 'sw' + (S.char[key] === i ? ' sel' : ''); b.style.background = c;
+    b.onclick = () => { S.char[key] = i; buildMenuUI(); buildMenuAvatar(); Snd.init(); Snd.click(); };
+    el.appendChild(b);
+  });
+}
+function buildMenuUI() {
+  document.querySelectorAll('#pGender .pick').forEach(b => b.classList.toggle('sel', b.dataset.g === S.char.g));
+  swatches('pSkin', SKINS, 'skin'); swatches('pHair', HAIRS, 'hair'); swatches('pShirt', SHIRTS, 'shirt');
+  const st = $('pStyle'); st.innerHTML = '';
+  STYLES[S.char.g].forEach((s, i) => {
+    const b = document.createElement('button'); b.className = 'pick' + (S.char.style === i ? ' sel' : ''); b.textContent = STYLE_NAMES[s];
+    b.onclick = () => { S.char.style = i; buildMenuUI(); buildMenuAvatar(); Snd.init(); Snd.click(); };
+    st.appendChild(b);
+  });
+  const sv = loadSave();
+  const cb = $('contBtn');
+  if (sv && (sv.day >= 1) && !sv.done) { cb.classList.remove('hidden'); cb.textContent = `▶ Weiterspielen (${sv.day >= 9 ? 'Nacht' : 'Tag ' + sv.day})`; }
+  else cb.classList.add('hidden');
+}
+document.querySelectorAll('#pGender .pick').forEach(b => b.onclick = () => { S.char.g = b.dataset.g; S.char.style = 0; buildMenuUI(); buildMenuAvatar(); Snd.init(); Snd.click(); });
+function openMenu() {
+  mode = 'menu'; modal = 'menu'; unlock();
+  hud.classList.add('hidden'); document.body.classList.remove('playing');
+  resetDay();
+  const sv = loadSave(); if (sv) S.char = { ...sv.char };
+  dion.root.visible = false;
+  // dunkle Gestalt in der Durchreiche
+  if (!menuDion) { menuDion = makePerson({ skin: '#bdb8aa', hair: '#111', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'dark' }); scene.add(menuDion); }
+  menuDion.visible = true; menuDion.position.set(1.4, 0, -1.2);
+  setGroup('kitchen', false); flickerRate = 0.05;
+  buildMenuUI(); buildMenuAvatar();
+  $('menu').classList.remove('hidden');
+  $('fade').style.opacity = 0;
+}
+function leaveMenu() {
+  if (menuAvatar) { scene.remove(menuAvatar); menuAvatar = null; }
+  if (menuDion) menuDion.visible = false;
+  modal = null;
+}
+async function startGame(fresh) {
+  Snd.init();
+  if (isMobile) { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) {} }
+  const ch = { ...S.char };
+  if (fresh) { S = freshState(ch); save(); }
+  else { const sv = loadSave(); if (sv) { S = sv; S.char = ch; save(); } }
+  leaveMenu();
+  $('fade').style.opacity = 1;
+  if (!isMobile) canvas.requestPointerLock?.();
+  startDay(S.day);
+}
+$('newBtn').onclick = () => {
+  const sv = loadSave();
+  if (sv && sv.day >= 1 && !sv.done && !confirm('Neues Spiel starten? Dein alter Spielstand wird überschrieben.')) return;
+  startGame(true);
+};
+$('contBtn').onclick = () => startGame(false);
+function menuCam(dt) {
+  menuT += dt;
+  camera.position.set(-0.3 + Math.sin(menuT * 0.15) * 0.2, 1.4, 7.6);
+  camera.lookAt(0.2, 1.1, 4.6);
+  if (menuAvatar) { menuAvatar.rotation.y = 0.35 + Math.sin(menuT * 0.5) * 0.4; animPerson(menuAvatar, dt, 0); }
+  if (menuDion) { menuDion.userData.headG.rotation.y = Math.sin(menuT * 0.3) * 0.2; menuDion.visible = Math.sin(menuT * 0.7) > -0.6; }
+}
+
+// ---------- Hauptschleife ----------
+const SPEED = Math.max(1, +params.get('speed') || 1);
+let lastT = performance.now();
+function loop() {
+  requestAnimationFrame(loop);
+  const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  post.material.uniforms.time.value += dt;
+  hands.visible = mode === 'play';
+  if (mode === 'menu') { menuCam(dt); updateLights(dt); }
+  else if (mode === 'play') {
+    for (let k = 0; k < SPEED; k++) if (!modal) {
+      GT += dt;
+      updatePlayer(dt);
+      updateInteract(dt);
+      updateCustomers(dt);
+      updateDion(dt);
+      updateApps(dt);
+      updateMirrorEvent(dt);
+      runWaiters();
+      if (subT && GT > subT) { $('sub').classList.add('hidden'); subT = 0; }
+      renderOrders();
+    }
+    updateLights(dt);
+  }
+  fear += (fearTarget - fear) * Math.min(1, dt * 2);
+  if (!finale.active) Snd.drone(fear);
+  post.material.uniforms.fear.value = fear;
+  post.material.uniforms.warm.value += (warm - post.material.uniforms.warm.value) * Math.min(1, dt);
+  Snd.update(dt);
+  // Spiegel nur rendern, wenn man im Bad ist
+  if (mode === 'play' && P.x < -4.5 && P.z > 3.5) R.mirror.update(renderer, scene, camera);
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+}
+
+// ---------- Start ----------
+$('loadTxt').textContent = 'BEREIT';
+const sv0 = loadSave(); if (sv0) S = sv0;
+openMenu();
+loop();
+// Testhilfe: ?day=5 springt direkt zu Tag 5
+if (params.has('day')) { const d = +params.get('day'); S = loadSave() || S; S.day = d; if (d >= 3) S.dion = true; if (d >= 5) S.anbau = true; leaveMenu(); startDay(d); }
+window.__game = { get S() { return S; }, P, W, startDay, get day() { return day; }, custs: () => custs, orders: () => orders, fire, flags: () => flags,
+  get modal() { return modal; }, ev: (c) => eval(c), get mode() { return mode; }, objs: () => objs, closeNote, get hand() { return P.hand; }, spills: () => spills, passPlates: () => passPlates, dion, inv };

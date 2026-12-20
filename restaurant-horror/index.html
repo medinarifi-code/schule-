@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050805">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Letzte Bestellung">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Letzte Bestellung</title>
+<meta name="description" content="3D-Horrorspiel: Nach der Schule übernimmst du das Restaurant deiner Eltern. Alles ist normal – bis der neue Koch Dion kommt.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; background: #000;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    font-family: "Courier New", Courier, monospace; color: #e8eedd; overscroll-behavior: none;
+  }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    image-rendering: pixelated; image-rendering: crisp-edges; z-index: 0; }
+  .hidden { display: none !important; }
+  #scan { position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+  #fade { position: fixed; inset: 0; background: #000; z-index: 30; pointer-events: none; opacity: 1; transition: opacity .8s; }
+  #redflash { position: fixed; inset: 0; background: #6a0000; z-index: 29; pointer-events: none; opacity: 0; transition: opacity .25s; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  .txt { text-shadow: 0 1px 0 #000, 1px 0 0 #000, 0 0 4px #000; letter-spacing: .5px; }
+  #topLeft { position: absolute; left: calc(14px + env(safe-area-inset-left)); top: 12px; }
+  #soundBtn { pointer-events: auto; background: none; border: 0; color: #e8eedd; font: inherit; font-size: 13px; font-weight: bold;
+    letter-spacing: 1px; cursor: pointer; padding: 4px 2px; }
+  #objectives { margin-top: 6px; background: rgba(0,0,0,.55); border-left: 4px solid #b3261e; padding: 7px 12px 7px 10px; max-width: 46vw; }
+  #objectives:empty { display: none; }
+  .obj { font-size: 13px; font-weight: bold; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .obj::before { content: "☐ "; }
+  .obj.done { text-decoration: line-through; opacity: .45; }
+  .obj.done::before { content: "☑ "; }
+  .obj.new { animation: objnew 1.2s; }
+  @keyframes objnew { 0%,40% { color: #ffe27a; } 100% { color: inherit; } }
+  #topRight { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: 12px; text-align: right; }
+  #money { font-size: 24px; font-weight: bold; }
+  #dayLbl { font-size: 12px; letter-spacing: 2px; opacity: .8; margin-top: 2px; }
+  #orders { margin-top: 10px; font-size: 12px; font-weight: bold; line-height: 1.6; background: rgba(0,0,0,.45); padding: 4px 8px; display: inline-block; text-align: left; }
+  #orders:empty { display: none; }
+  #pauseBtn { pointer-events: auto; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.4);
+    border: 1px solid rgba(232,238,221,.3); color: #e8eedd; font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; letter-spacing: 1px; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #e8eedd; opacity: .8; box-shadow: 0 0 2px #000; }
+  #cross.on { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: transparent; border: 2px solid #e8eedd; }
+  #prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); background: rgba(0,0,0,.72); border: 2px solid #e8eedd;
+    padding: 6px 14px; font-size: 16px; font-weight: bold; white-space: nowrap; letter-spacing: 1px; }
+  #holdBar { position: absolute; left: 0; bottom: 0; height: 3px; background: #ffe27a; width: 0; }
+  #sub { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; max-width: 80vw; }
+  #subName { color: #d23a2e; font-size: 13px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+  #subText { font-size: 19px; font-weight: bold; line-height: 1.3; }
+  #hint { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: 10px; font-size: 11px; letter-spacing: 1.5px; opacity: .7; font-weight: bold; }
+  #hand { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: 10px; font-size: 12px; font-weight: bold; letter-spacing: 1px; opacity: .85; }
+  #toast { position: absolute; left: 50%; top: 26%; transform: translateX(-50%); font-size: 22px; font-weight: bold; color: #ffe27a; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+
+  /* ---------- Handy-Steuerung ---------- */
+  #touch { position: fixed; inset: 0; z-index: 4; display: none; }
+  body.mobile.playing #touch { display: block; }
+  #joy { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(232,238,221,.35);
+    background: rgba(232,238,221,.06); left: 110px; bottom: 60px; top: auto; pointer-events: none; }
+  #joyK { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(232,238,221,.35); }
+  #useBtn { position: absolute; right: calc(28px + env(safe-area-inset-right)); bottom: 46px; width: 92px; height: 92px; border-radius: 50%;
+    border: 2px solid rgba(232,238,221,.6); background: rgba(0,0,0,.35); color: #e8eedd; font: inherit; font-weight: bold; font-size: 13px; letter-spacing: 1px; }
+  #useBtn.on { background: rgba(255,226,122,.3); border-color: #ffe27a; }
+  body.mobile #hint { display: none; }
+  body.mobile #hand { bottom: 150px; }
+
+  /* ---------- Overlays ---------- */
+  .ov { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }
+  .btn { font: inherit; font-weight: bold; font-size: 15px; letter-spacing: 2px; color: #e8eedd; background: rgba(0,0,0,.6); border: 2px solid #e8eedd;
+    padding: 9px 18px; cursor: pointer; text-transform: uppercase; }
+  .btn:hover, .btn:active { background: #e8eedd; color: #0a0f0a; }
+  .btn.red { border-color: #d23a2e; color: #ff8d80; }
+  .btn:disabled { opacity: .35; cursor: default; }
+
+  /* Hauptmenü / Ladebildschirm */
+  #menu { background: none; justify-content: flex-start; align-items: stretch; z-index: 18; }
+  #menuL { width: min(46vw, 430px); padding: 18px 20px 14px calc(22px + env(safe-area-inset-left)); background: linear-gradient(90deg, rgba(0,0,0,.92) 70%, rgba(0,0,0,0));
+    display: flex; flex-direction: column; overflow-y: auto; touch-action: pan-y; }
+  #title { font-size: clamp(22px, 4.2vw, 40px); font-weight: bold; letter-spacing: 3px; line-height: 1; color: #e8eedd; text-shadow: 3px 3px 0 #3a0806; }
+  #title span { color: #d23a2e; }
+  #subtitle { font-size: 11px; letter-spacing: 2px; opacity: .65; margin: 6px 0 12px; }
+  .lbl { font-size: 11px; letter-spacing: 2px; opacity: .7; margin: 8px 0 4px; text-transform: uppercase; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pick { font: inherit; font-weight: bold; font-size: 13px; padding: 6px 10px; background: rgba(0,0,0,.5); color: #e8eedd; border: 2px solid rgba(232,238,221,.35); cursor: pointer; }
+  .pick.sel { border-color: #ffe27a; color: #ffe27a; }
+  .sw { width: 28px; height: 28px; border: 2px solid rgba(232,238,221,.35); cursor: pointer; padding: 0; }
+  .sw.sel { border-color: #ffe27a; outline: 2px solid #000; }
+  #menuBtns { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  #loadTxt { font-size: 11px; letter-spacing: 2px; opacity: .6; margin-top: 10px; }
+  #menuName { position: absolute; right: 6vw; bottom: 9vh; text-align: right; pointer-events: none; }
+  #menuName b { font-size: 26px; letter-spacing: 3px; display: block; }
+  #menuName small { font-size: 11px; letter-spacing: 2px; opacity: .65; }
+
+  @media (max-height: 520px) {
+    #menuL { padding-top: 10px; padding-bottom: 8px; width: min(56vw, 430px); }
+    #title { font-size: 22px; letter-spacing: 2px; }
+    #subtitle { display: none; }
+    .lbl { margin: 5px 0 3px; font-size: 10px; }
+    .pick { font-size: 11px; padding: 4px 7px; }
+    .sw { width: 22px; height: 22px; }
+    #menuBtns { margin-top: 8px; gap: 6px; }
+    #menuBtns .btn { padding: 6px 12px; font-size: 13px; }
+    #loadTxt { display: none; }
+    #menuName b { font-size: 18px; }
+    .obj { font-size: 11px; }
+    #objectives { max-width: 52vw; }
+    #subText { font-size: 15px; }
+    #prompt { font-size: 13px; top: 58%; }
+    #money { font-size: 18px; }
+  }
+  #dayCard { background: #000; flex-direction: column; z-index: 25; }
+  #dayNum { font-size: 15px; letter-spacing: 6px; color: #d23a2e; font-weight: bold; }
+  #dayName { font-size: clamp(22px, 4vw, 36px); font-weight: bold; letter-spacing: 3px; margin-top: 8px; text-align: center; }
+
+  #note { z-index: 22; flex-direction: column; }
+  #paper { background: #e9e2c8; color: #1c1a14; width: min(560px, 86vw); max-height: 78vh; overflow-y: auto; padding: 22px 26px; font-size: 15px;
+    line-height: 1.5; box-shadow: 0 0 0 4px #0008, 6px 8px 0 #000a; white-space: pre-wrap; transform: rotate(-.6deg); touch-action: pan-y; }
+  #paper.news { background: #d8d4c4; font-family: Georgia, "Times New Roman", serif; }
+  #paper.diary { background: #c9c0a0; font-style: italic; }
+  #paper h3 { font-size: 20px; margin-bottom: 8px; white-space: normal; }
+  #paper img { image-rendering: pixelated; float: right; width: 96px; height: 96px; margin: 0 0 6px 10px; border: 2px solid #222; }
+  #noteHint { margin-top: 12px; font-size: 12px; letter-spacing: 2px; opacity: .8; }
+
+  #phone { z-index: 22; }
+  #phoneBox { width: min(300px, 60vw); height: min(84vh, 480px); background: #0d0d0d; border: 6px solid #222; border-radius: 26px; padding: 30px 12px 14px;
+    display: flex; flex-direction: column; font-family: system-ui, -apple-system, sans-serif; }
+  #phoneHead { font-size: 13px; font-weight: 600; text-align: center; color: #ccc; padding-bottom: 8px; border-bottom: 1px solid #333; }
+  #phoneMsgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 2px; touch-action: pan-y; }
+  .msg { background: #2b2b2e; color: #eee; padding: 7px 10px; border-radius: 14px; font-size: 13px; line-height: 1.35; max-width: 85%; animation: msgIn .3s; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } }
+  #phoneBtn { margin-top: 8px; font-family: inherit; font-size: 14px; padding: 8px; border-radius: 10px; border: 0; background: #2d6cdf; color: #fff; cursor: pointer; }
+
+  #shop { z-index: 21; background: rgba(0,0,0,.85); flex-direction: column; overflow-y: auto; justify-content: flex-start; padding: 16px 0; touch-action: pan-y; }
+  #shop h2 { font-size: 22px; letter-spacing: 4px; }
+  #summary { font-size: 13px; letter-spacing: 1px; opacity: .85; margin: 6px 0 4px; text-align: center; line-height: 1.6; }
+  #shopMoney { font-size: 18px; font-weight: bold; color: #ffe27a; margin-bottom: 8px; }
+  #shopGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; width: min(880px, 92vw); }
+  .card { border: 2px solid rgba(232,238,221,.3); padding: 8px 10px; background: rgba(20,28,20,.8); display: flex; flex-direction: column; gap: 4px; }
+  .card b { font-size: 14px; }
+  .card small { font-size: 11px; opacity: .75; line-height: 1.35; flex: 1; }
+  .card .btn { font-size: 12px; padding: 5px 8px; }
+  .card.own { opacity: .5; }
+  #shopNext { margin-top: 12px; }
+
+  #pause { z-index: 24; flex-direction: column; gap: 10px; }
+  #pause h2 { letter-spacing: 6px; margin-bottom: 6px; }
+  #choice { z-index: 23; background: rgba(0,0,0,.25); align-items: flex-end; padding-bottom: 18vh; gap: 10px; }
+  #jump { z-index: 28; background: #000; }
+  #jumpImg { width: min(70vh, 70vw); height: min(70vh, 70vw); image-rendering: pixelated; animation: shake .08s infinite; }
+  @keyframes shake { 0% { transform: translate(0,0) scale(1.05); } 50% { transform: translate(6px,-4px) scale(1.12); } 100% { transform: translate(-5px,3px) scale(1.08); } }
+  #ending { z-index: 26; background: #000; flex-direction: column; text-align: center; padding: 20px; }
+  #ending h1 { font-size: clamp(24px, 4vw, 40px); letter-spacing: 6px; }
+  #endTxt { font-size: 14px; line-height: 1.7; opacity: .85; margin: 14px 0 18px; max-width: 640px; white-space: pre-wrap; }
+
+  #rotate { position: fixed; inset: 0; z-index: 50; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; }
+  #rotate .ph { width: 46px; height: 80px; border: 4px solid #e8eedd; border-radius: 8px; animation: rot 2s infinite; }
+  @keyframes rot { 0%,30% { transform: rotate(0); } 60%,100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  #err { position: fixed; inset: 0; z-index: 60; background: #000; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="scan"></div>
+
+<div id="hud" class="hidden">
+  <div id="topLeft" class="txt">
+    <button id="soundBtn">♪ TON AN</button>
+    <div id="objectives"></div>
+  </div>
+  <button id="pauseBtn">II PAUSE</button>
+  <div id="topRight" class="txt">
+    <div id="money">0 €</div>
+    <div id="dayLbl">TAG 1</div>
+    <div id="orders"></div>
+  </div>
+  <div id="cross"></div>
+  <div id="prompt" class="txt hidden"><span id="promptTxt"></span><div id="holdBar"></div></div>
+  <div id="toast" class="txt"></div>
+  <div id="sub" class="txt hidden"><div id="subName"></div><div id="subText"></div></div>
+  <div id="hint" class="txt">WASD LAUFEN · MAUS UMSEHEN · E / KLICK BENUTZEN · ESC PAUSE</div>
+  <div id="hand" class="txt"></div>
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="joyK"></div></div>
+  <button id="useBtn">BENUTZEN</button>
+</div>
+
+<!-- Hauptmenü = Ladebildschirm mit Charakterwahl -->
+<div id="menu" class="ov hidden">
+  <div id="menuL">
+    <div id="title">LETZTE<br><span>BESTELLUNG</span></div>
+    <div id="subtitle">EIN RESTAURANT-HORRORSPIEL</div>
+    <div class="lbl">Wer bist du?</div>
+    <div class="row" id="pGender">
+      <button class="pick" data-g="m">JUNGE · MEDIN</button>
+      <button class="pick" data-g="f">MÄDCHEN · LINA</button>
+    </div>
+    <div class="lbl">Hautfarbe</div><div class="row" id="pSkin"></div>
+    <div class="lbl">Haarfarbe</div><div class="row" id="pHair"></div>
+    <div class="lbl">Frisur</div><div class="row" id="pStyle"></div>
+    <div class="lbl">Pulli</div><div class="row" id="pShirt"></div>
+    <div id="menuBtns">
+      <button class="btn" id="contBtn">▶ Weiterspielen</button>
+      <button class="btn" id="newBtn">▶ Neues Spiel</button>
+    </div>
+    <div id="loadTxt">LADE …</div>
+  </div>
+  <div id="menuName" class="txt"><b id="mnName">MEDIN</b><small>HAT DIE SCHULE GESCHAFFT</small></div>
+</div>
+
+<div id="dayCard" class="ov hidden"><div id="dayNum">TAG 1</div><div id="dayName"></div></div>
+
+<div id="note" class="ov hidden"><div id="paper"></div><div id="noteHint" class="txt">[E] / TIPPEN ZUM SCHLIESSEN</div></div>
+
+<div id="phone" class="ov hidden">
+  <div id="phoneBox"><div id="phoneHead">Mama ❤️</div><div id="phoneMsgs"></div><button id="phoneBtn">OK</button></div>
+</div>
+
+<div id="shop" class="ov hidden">
+  <h2>FEIERABEND</h2>
+  <div id="summary"></div>
+  <div id="shopMoney"></div>
+  <div id="shopGrid"></div>
+  <button class="btn" id="shopNext">▶ Nächster Tag</button>
+</div>
+
+<div id="pause" class="ov hidden">
+  <h2>PAUSE</h2>
+  <button class="btn" id="resumeBtn">▶ Weiter</button>
+  <button class="btn" id="restartDayBtn">↻ Tag neu starten</button>
+  <button class="btn red" id="menuBtn">Hauptmenü</button>
+</div>
+
+<div id="choice" class="ov hidden"></div>
+<div id="jump" class="ov hidden"><canvas id="jumpImg" width="48" height="48"></canvas></div>
+<div id="ending" class="ov hidden"><h1 id="endTitle">ENDE</h1><div id="endTxt"></div><button class="btn" id="endBtn">Hauptmenü</button></div>
+<div id="redflash"></div>
+<div id="fade"></div>
+
+<div id="rotate"><div class="ph"></div><b>Bitte dreh dein Handy ins Querformat</b><small>Das Spiel läuft nur quer.</small></div>
+<div id="err">Dein Browser kann leider kein 3D (WebGL). Probiere Chrome oder Safari oder aktualisiere dein Gerät.</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
