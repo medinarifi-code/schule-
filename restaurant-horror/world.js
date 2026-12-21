@@ -600,6 +600,65 @@ export function buildRestaurant(W) {
   W.box(R, 1.8, 0.9, 0.9, mat('#8a8f88'), -3.3, 0, -2.6, true);
   W.box(R, 1.8, 0.05, 0.9, mWood, -3.3, 0.9, -2.6);
   W.box(R, 3.2, 0.5, 0.8, mMetal, -0.5, 2.3, -5.6);
+  // ---- Küche realistischer ----
+  W.box(R, 0.5, 0.2, 0.5, mMetal, -0.5, 2.8, -5.7); // Abluftrohr zur Decke
+  const mCab = mat('#c8ccc0'), mTop = mat('#5a5e58'), mHandle = mat('#2a2a2a');
+  // Arbeitsflächen zwischen den Geräten (Unterschränke mit Griffen)
+  const counter = (x0, x1, extra) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2;
+    W.box(R, w, 0.88, 0.66, mCab, cx, 0, -5.62); W.box(R, w + 0.02, 0.04, 0.7, mTop, cx, 0.88, -5.6); W.col(x0, x1, -5.95, -5.27);
+    for (let i = 0; i < Math.max(1, Math.round(w / 0.5)); i++) W.box(R, 0.18, 0.03, 0.03, mHandle, x0 + (i + 0.5) * w / Math.max(1, Math.round(w / 0.5)), 0.72, -5.28);
+  };
+  counter(-3.95, -2.6); counter(1.5, 2.3); counter(3.7, 4.25);
+  // Hängeschränke
+  const upper = (x0, x1) => { const w = x1 - x0, cx = (x0 + x1) / 2; W.box(R, w, 0.62, 0.36, mCab, cx, 1.68, -5.8); for (let i = 0; i < Math.max(1, Math.round(w / 0.55)); i++) W.box(R, 0.03, 0.14, 0.03, mHandle, x0 + (i + 0.5) * w / Math.max(1, Math.round(w / 0.55)), 1.74, -5.61); };
+  upper(-3.95, -2.6); upper(1.6, 4.25);
+  // Messerleiste + Kochlöffel an der Wand
+  W.box(R, 0.6, 0.04, 0.02, mDark, -3.25, 1.3, -5.97);
+  for (let i = 0; i < 5; i++) W.box(R, 0.025, 0.22, 0.008, mat(i < 3 ? '#d8d8d0' : '#6a4a2a'), -3.48 + i * 0.11, 1.12, -5.955);
+  // Schneidebrett mit Gemüse und Messer
+  W.box(R, 0.5, 0.03, 0.32, mat('#b8915a'), -3.3, 0.92, -5.5);
+  for (const [x, c] of [[-3.42, '#c8321e'], [-3.32, '#c8321e'], [-3.17, '#4a8a2a']]) { const v = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), mat(c)); v.position.set(x, 0.99, -5.5); R.add(v); }
+  W.box(R, 0.22, 0.01, 0.03, mat('#d8d8d0'), -3.5, 0.955, -5.42);
+  // Mikrowelle
+  const mw = new THREE.Group(); mw.position.set(1.9, 0.92, -5.6); R.add(mw);
+  W.box(mw, 0.5, 0.3, 0.36, mat('#e0e0d8'), 0, 0, 0); W.box(mw, 0.32, 0.22, 0.01, mat('#1a2020'), -0.06, 0.04, 0.18); W.box(mw, 0.06, 0.03, 0.01, new THREE.MeshBasicMaterial({ color: '#7aff9a' }), 0.17, 0.22, 0.185);
+  // Teller-Stapel und Abtropfgestell neben der Spüle
+  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.02, 10), mat('#efefe6')); p.position.set(3.98, 0.93 + i * 0.025, -5.55); R.add(p); }
+  W.box(R, 0.5, 0.02, 0.35, mMetal, 3.0, 1.32, -5.82);
+  for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.015, 10), mat('#efefe6')); p.rotation.x = Math.PI / 2 - 0.25; p.position.set(2.82 + i * 0.09, 1.45, -5.8); R.add(p); }
+  // Topf mit Deckel + Pfanne auf dem Herd
+  { const st = refs.appliances.stove.g;
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.18, 10), mMetal); pot.position.set(-0.25, 1.03, -0.15); st.add(pot);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 10), mat('#9aa09a')); lid.position.set(-0.25, 1.13, -0.15); st.add(lid);
+    W.box(st, 0.03, 0.03, 0.03, mDark, -0.25, 1.14, -0.15);
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.04, 10), mat('#2a2a2a')); pan.position.set(0.25, 0.96, -0.15); st.add(pan);
+    W.box(st, 0.26, 0.025, 0.04, mat('#2a2a2a'), 0.5, 0.97, -0.15); }
+  // Töpfe/Pfannen hängen an einer Stange über der Kücheninsel
+  W.box(R, 1.6, 0.03, 0.03, mMetal, -3.3, 2.15, -2.6);
+  for (const ox of [-0.55, -0.15, 0.25, 0.6]) { W.box(R, 0.01, 0.25, 0.01, mDark, -3.3 + ox, 1.9, -2.6); const pn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.05, 8), mat(ox > 0 ? '#8a5a3a' : '#3a3a3a')); pn.rotation.x = Math.PI / 2; pn.position.set(-3.3 + ox, 1.8, -2.6); R.add(pn); }
+  for (let i = 0; i < 2; i++) W.box(R, 0.02, 0.85, 0.02, mMetal, -4.0 + i * 1.4, 2.15, -2.6);
+  // Insel: Schüsseln, Salz & Pfeffer, Ölflasche
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.09, 10), mat('#d8d8d0')); bowl.position.set(-3.8, 0.995, -2.75); R.add(bowl);
+  W.box(R, 0.04, 0.1, 0.04, mat('#efefe6'), -2.75, 0.95, -2.45); W.box(R, 0.04, 0.1, 0.04, mat('#2a2a2a'), -2.68, 0.95, -2.45);
+  W.box(R, 0.06, 0.25, 0.06, mat('#c8a832'), -2.62, 0.95, -2.8);
+  // Wandregal mit Vorräten (West-Wand, über Kopfhöhe)
+  for (const y of [1.75, 2.15]) { W.box(R, 0.28, 0.03, 1.3, mWood, -4.84, y, -2.6);
+    for (let i = 0; i < 5; i++) W.box(R, 0.18, 0.2 + (i % 2) * 0.06, 0.18, mat(['#c8b888', '#8a3a2a', '#e8e0c8', '#4a6a3a', '#b87a3a'][(i + (y > 2 ? 2 : 0)) % 5]), -4.84, y + 0.03, -3.1 + i * 0.25); }
+  // Bestell-Bonschiene über der Durchreiche (Küchenseite) + Wärmelampen
+  W.box(R, 2.0, 0.03, 0.05, mMetal, 1.2, 1.97, -0.14);
+  refs.ticketRail = new THREE.Group(); R.add(refs.ticketRail);
+  for (const x of [0.6, 1.8]) { W.box(R, 0.5, 0.08, 0.16, mDark, x, 1.78, 0.02); W.box(R, 0.44, 0.02, 0.12, new THREE.MeshBasicMaterial({ color: '#ff8a3a' }), x, 1.77, 0.02); }
+  // Gummimatten vor Herd und Spüle, Bodenablauf
+  for (const [x, w] of [[-1.0, 3.4], [3.0, 1.5]]) { const mt = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.7), mat('#1e2220')); mt.rotation.x = -Math.PI / 2; mt.position.set(x, 0.008, -4.85); R.add(mt); }
+  const drain = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), mat('#2a2e2a')); drain.rotation.x = -Math.PI / 2; drain.position.set(1.4, 0.009, -3.4); R.add(drain);
+  // Küchenuhr (Wand zur Gaststube, Küchenseite)
+  { const cg = new THREE.Group(); cg.position.set(-2.0, 2.35, -0.11); cg.rotation.y = Math.PI; R.add(cg); refs.clock = cg;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16), mat('#efefe6')); cg.add(face);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.23, 16), mat('#2a2a2a')); cg.add(rim);
+    for (let i = 0; i < 12; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.015, i % 3 ? 0.03 : 0.05), mat('#2a2a2a')); t.position.set(Math.sin(i * Math.PI / 6) * 0.17, Math.cos(i * Math.PI / 6) * 0.17, 0.002); t.rotation.z = -i * Math.PI / 6; cg.add(t); }
+    const hand = (len, w, z) => { const p = new THREE.Group(); p.position.z = z; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len), mat('#1a1a1a')); m.position.y = len / 2 - 0.02; p.add(m); cg.add(p); return p; };
+    refs.clockH = hand(0.1, 0.02, 0.004); refs.clockM = hand(0.15, 0.012, 0.006); }
   // Mülleimer
   const bin = W.box(R, 0.45, 0.7, 0.45, mat('#2f4a2f'), 4.5, 0, -5.55, true); // in der Ecke neben der Spüle
   refs.bin = bin;

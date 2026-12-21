@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=44';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=44';
+import { Snd } from './audio.js?v=45';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=45';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -405,6 +405,33 @@ function renderOrders() {
   const st = { new: 'NEU', dion: 'BEI DION', cooking: 'KOCHT', ready: 'FERTIG', carried: 'UNTERWEGS', bar: 'AN DER BAR' };
   const html = orders.filter(o => !o.void && o.status !== 'served' && o.table).map(o => `T${o.table.name} ${o.dish.toUpperCase()} – ${st[o.status] || ''}`).join('<br>');
   const el = $('orders'); if (el.innerHTML !== html) el.innerHTML = html;
+  renderTickets();
+}
+// Bons an der Schiene über der Durchreiche (Küchenseite)
+const tickets = [];
+let ticketKey = '';
+function renderTickets() {
+  if (!R.ticketRail) return;
+  const list = orders.filter(o => !o.void && o.table && o.status !== 'served' && o.status !== 'bar' && !DRINKS[o.dish]).slice(0, 8);
+  const key = list.map(o => o.id + o.status).join('|');
+  if (key === ticketKey) return; ticketKey = key;
+  while (tickets.length < list.length) {
+    const t = textPlane(0.2, 0.16, [''], { bg: '#f4f0e0', fg: '#222', fs: 13, px: 360 });
+    t.rotation.y = Math.PI; R.ticketRail.add(t); tickets.push(t);
+  }
+  tickets.forEach((t, i) => {
+    const o = list[i]; t.visible = !!o; if (!o) return;
+    const done = o.status === 'ready' || o.status === 'carried';
+    t.userData.draw(['T' + o.table.name, o.dish.toUpperCase(), done ? 'OK' : ''], { bg: done ? '#cfe8c0' : '#f4f0e0' });
+    t.position.set(2.05 - i * 0.24, 1.88 + (i % 2) * 0.01, -0.17); t.rotation.z = (i % 3 - 1) * 0.04;
+  });
+}
+function updateClock(dt) {
+  if (!R.clock) return;
+  let m = 17 * 60 + GT * 0.5;
+  if (S.day >= 7 && !finale.active) { const p = (GT % 40); if (p > 34) m -= (p - 34) * 120; }
+  R.clockM.rotation.z = -(m % 60) / 60 * Math.PI * 2;
+  R.clockH.rotation.z = -((m / 60) % 12) / 12 * Math.PI * 2;
 }
 function linkIA(obj, ia) { obj.traverse(o => { o.userData.ia = ia; }); }
 
@@ -465,7 +492,7 @@ function clearAppDish(a) { if (a.dishMesh) { scene.remove(a.dishMesh); a.dishMes
 function updateApps(dt) {
   let siz = 0;
   for (const k in APP) {
-    const a = APP[k], st = a.state; if (!st) continue;
+    const a = APP[k], st = a.state; if (!st) { if (a.steam) a.steam.visible = false; continue; }
     st.t += dt;
     const d = dist2(P.x, P.z, a.x, -5.6); if (st.t < st.cook + 0.2) siz = Math.max(siz, clamp(1 - d / 6, 0, 1));
     if (st.t < st.cook) {
@@ -475,6 +502,10 @@ function updateApps(dt) {
       if (st.by === 'player' && !st.noBurn && st.t > st.cook + 14 && !st.burnt) { st.burnt = true; scene.remove(a.dishMesh); a.dishMesh = makeDish('burnt'); a.dishMesh.position.copy(a.dishSpot); scene.add(a.dishMesh); linkIA(a.dishMesh, a.ia); a.smoke.visible = true; toast('Es brennt an!', '#ff8d80'); }
       a.prog.userData.set(st.burnt ? 'BRENNT' : st.by === 'player' && st.t > st.cook + 8 ? 'SCHNELL' : 'FERTIG', st.burnt ? '#ff5a4a' : '#9aff7a');
     }
+    if (!a.steam) { a.steam = new THREE.Group(); a.steam.position.set(a.key === 'stove' ? -0.25 : 0, 1.2, a.key === 'stove' ? -0.15 : 0); a.g.add(a.steam);
+      for (let i = 0; i < 6; i++) a.steam.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: '#eef4ea', transparent: true, opacity: 0.35, depthWrite: false }))); }
+    a.steam.visible = st.t < st.cook + 3 && !st.burnt;
+    if (a.steam.visible) a.steam.children.forEach((s, i) => { const k = (GT * 0.6 + i / 6) % 1; s.position.set(Math.sin(GT * 1.3 + i * 2) * 0.08 * (1 + k), k * 0.9, Math.cos(GT + i) * 0.06); s.scale.setScalar(0.6 + k * 1.6); s.material.opacity = 0.35 * (1 - k); });
     if (a.smoke.visible) a.smoke.children.forEach((s, i) => { s.position.set(Math.sin(GT * 2 + i) * 0.15, ((GT * 0.5 + i * 0.2) % 1) * 0.8, Math.cos(GT * 1.7 + i) * 0.1); });
   }
   Snd.sizzle(siz);
@@ -2161,7 +2192,7 @@ function frame() {
       updateInteract(dt);
       updateCustomers(dt);
       updateDion(dt);
-      updateApps(dt);
+      updateApps(dt); updateClock(dt);
       updateMirrorEvent(dt);
       updateScares(dt);
       runWaiters();
