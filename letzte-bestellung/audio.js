@@ -127,6 +127,14 @@ export const Snd = {
     for (let i = 0; i < 6; i++) tone(400 + Math.random() * 900, 1.2, 'sawtooth', 0.12, 0, -300);
     burst(1.4, 0.7, 'bandpass', 1200, 0, 0.5);
   },
+  // Heftiger Jumpscare: Knall, tiefer Bass, kreischende Stimmen, die nach oben schießen
+  scream2() {
+    if (!ctx) return;
+    tone(55, 1.4, 'sine', 0.5, 0, -40); tone(80, 0.6, 'square', 0.18, 0, -60);
+    burst(0.25, 0.9, 'lowpass', 400, 0, 0.7);
+    for (let i = 0; i < 8; i++) tone(300 + Math.random() * 1400, 1.5, i % 2 ? 'sawtooth' : 'square', 0.09, 0.03, 900 + Math.random() * 900);
+    burst(1.6, 0.8, 'bandpass', 2600, 0.02, 0.6); burst(1.2, 0.5, 'highpass', 5000, 0.1, 0.4);
+  },
   whisper() { for (let i = 0; i < 5; i++) burst(0.18 + Math.random() * 0.2, 0.06, 'bandpass', 2500 + Math.random() * 2500, i * 0.25 + Math.random() * 0.1, 4); },
   hum2() { // Dion summt seine Melodie
     const m = [392, 440, 392, 330, 294, 330, 392];

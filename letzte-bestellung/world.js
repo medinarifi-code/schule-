@@ -137,13 +137,30 @@ function segBox(ax, az, bx, bz, x0, x1, z0, z1) {
 
 // ---------- Gesichter ----------
 export function faceTex(style = 'normal', skin = '#c99a74', opts = {}) {
+  if (style === 'monster') return canvasTex(32, (g) => {
+    g.fillStyle = '#b8b4a4'; g.fillRect(0, 0, 32, 32);
+    // Adern & Flecken
+    g.fillStyle = 'rgba(40,20,30,.45)'; for (const [x, y, l] of [[3, 2, 9], [26, 4, 8], [8, 22, 6], [22, 20, 7], [15, 1, 5]]) for (let i = 0; i < l; i++) g.fillRect(x + ((i * 7) % 3) - 1, y + i, 1, 1);
+    // riesige leere Augenhöhlen
+    g.fillStyle = '#000'; g.fillRect(4, 8, 9, 9); g.fillRect(19, 8, 9, 9); g.fillRect(5, 7, 7, 1); g.fillRect(20, 7, 7, 1); g.fillRect(5, 17, 7, 1); g.fillRect(20, 17, 7, 1);
+    // winzige glühende Pupillen
+    g.fillStyle = '#ff2a1a'; g.fillRect(8, 12, 2, 2); g.fillRect(22, 12, 2, 2); g.fillStyle = '#ffd0c0'; g.fillRect(8, 12, 1, 1); g.fillRect(22, 12, 1, 1);
+    // schwarze Tränen
+    g.fillStyle = '#0a0000'; g.fillRect(6, 18, 1, 6); g.fillRect(10, 18, 1, 4); g.fillRect(21, 18, 1, 5); g.fillRect(26, 18, 1, 7);
+    // Mund bis zu den Ohren
+    g.fillStyle = '#000'; g.fillRect(2, 23, 28, 6); g.fillRect(1, 22, 2, 2); g.fillRect(29, 22, 2, 2);
+    g.fillStyle = '#3a0000'; g.fillRect(4, 25, 24, 3);
+    g.fillStyle = '#e8e0b8'; for (let x = 3; x < 29; x += 2) { g.fillRect(x, 23, 1, 2); g.fillRect(x + 1, 27, 1, 2); }
+    g.fillStyle = '#7a0000'; g.fillRect(9, 29, 1, 3); g.fillRect(20, 29, 1, 2);
+  });
   return canvasTex(16, (g) => {
     g.fillStyle = skin; g.fillRect(0, 0, 16, 16);
     if (style === 'blank') return;
     if (style === 'dark') {
       g.fillStyle = '#000'; g.fillRect(3, 5, 4, 4); g.fillRect(9, 5, 4, 4);
       g.fillStyle = '#e6ffd0'; g.fillRect(4, 6, 1, 1); g.fillRect(11, 6, 1, 1);
-      g.fillStyle = '#000'; g.fillRect(5, 11, 6, 3);
+      g.fillStyle = '#000'; g.fillRect(3, 11, 10, 3); g.fillStyle = '#d8d0b0'; for (let x = 4; x < 12; x += 2) g.fillRect(x, 11, 1, 1);
+      g.fillStyle = '#0a0000'; g.fillRect(4, 9, 1, 3); g.fillRect(11, 9, 1, 3);
       return;
     }
     const eye = opts.eye || '#1a120c';
@@ -212,6 +229,23 @@ export function makePerson(o = {}) {
   if (o.beard) mk(0.26, 0.1, 0.04, mHair, 0, 0.04, 0.15, headG);
   root.userData = { legs, arms, headG, head, fMat, body, torso, walkT: Math.random() * 10, skin };
   return root;
+}
+// Macht aus einer Figur ein Monster: länger, dünner, lange Arme, schwarze Hände
+export function monsterize(p) {
+  const u = p.userData; u.monster = true;
+  u.body.scale.set(0.86, 1.2, 0.86);
+  u.arms.forEach(a => { a.scale.set(0.8, 1.55, 0.8); a.traverse(o => { if (o.isMesh) o.material = new THREE.MeshLambertMaterial({ color: '#0a0a0a' }); }); });
+  u.headG.scale.set(1.08, 1.18, 1.08);
+  p.userData.monsterFace = true;
+  setFace(p, 'monster');
+}
+// Zuckender Kopf & schiefe Haltung
+export function twitch(p, t) {
+  const u = p.userData; if (!u.monster) return;
+  const k = Math.sin(t * 23) > 0.93 ? 1 : 0;
+  u.headG.rotation.z = 0.35 + k * (Math.random() - 0.5) * 0.9;
+  u.headG.rotation.x = -0.15 + k * (Math.random() - 0.5) * 0.5;
+  u.arms.forEach((a, i) => { a.rotation.x = -0.15 + Math.sin(t * 1.3 + i) * 0.08; a.rotation.z = (i ? -1 : 1) * 0.08; });
 }
 export function setFace(p, style, opts) {
   const u = p.userData; u.fMat.map = faceTex(style, u.skin, opts || {}); u.fMat.needsUpdate = true;
