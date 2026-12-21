@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js';
+import { Snd } from './audio.js?v=40';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=40';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -366,7 +366,7 @@ async function task(id, text, cond) { addObj(id, text); await waitFor(cond); don
 async function taskEv(id, text, ev) { await task(id, text, () => flags[ev]); }
 
 // ---------- Licht ----------
-let power = true, lightMult = 1, ambBase = 0.5;
+let power = true, lightMult = 1, ambBase = 0.5, darkAmb = 0.1, darkHemi = 0.06;
 const groupOn = { main: true, kitchen: true, bath: true, anbau: false, cold: true, street: true };
 let flickerRate = 0;
 function setGroup(g, on) { groupOn[g] = on; }
@@ -383,8 +383,8 @@ function updateLights(dt) {
     if (on && l.group !== 'street' && dist2(P.x, P.z, l.light.position.x, l.light.position.z) < 6) anyNear = 1;
   }
   const lit = power && (groupOn.main || groupOn.kitchen);
-  R.amb.intensity = (lit ? ambBase : (S.day === 1 ? 0.22 : 0.1));
-  R.hemi.intensity = lit ? 0.35 : 0.06;
+  R.amb.intensity = (lit ? ambBase : darkAmb);
+  R.hemi.intensity = lit ? 0.35 : darkHemi;
   flash.intensity = flashOn ? 12 : 0;
   Snd.hum(anyNear && power ? 1 : 0);
 }
@@ -1159,7 +1159,7 @@ function resetDay() {
   if (dion.model) { dion.root.remove(dion.model); dion.model = null; }
   finale.active = false; finale.cooked = false; finale.calm = false; finale.soup = null;
   scene.fog.near = 5; scene.fog.far = 20; scene.background.set('#0a120c'); scene.fog.color.set('#0a120c');
-  ambBase = 0.5; lightMult = S.upg.lamps ? 1.3 : 1;
+  ambBase = 0.5; lightMult = S.upg.lamps ? 1.3 : 1; darkAmb = 0.1; darkHemi = 0.06;
   if (S.day >= 4 && S.day <= 8) { const k = S.day - 3; ambBase = 0.5 - k * 0.05; lightMult *= 1 - k * 0.05; scene.fog.far = 20 - k * 1.3; }
   scareT = rand(35, 55); shade.visible = false; scaring = false; fearTarget = baseFear();
   Snd.drone(0); Snd.heart(0); Snd.music(false); musicJuke = false;
@@ -1206,7 +1206,7 @@ function startDay(d) {
   resetDay();
   const fn = DAYS[d] || DAYS[1];
   const g = gen;
-  fn().catch(e => { if (g === gen) console.error(e); });
+  fn().catch(e => { if (g === gen) { console.error(e); $('fade').style.opacity = 0; modal = null; showErr('Fehler in Tag ' + d + ': ' + (e && e.message || e)); } });
 }
 function endDay() {
   const g = gen;
@@ -1239,7 +1239,7 @@ DAYS[0] = async () => { // Prolog: Schule
   await say('FRAU BERGER', 'Herzlichen Glückwunsch! Du hast die Schule geschafft.');
   await say('FRAU BERGER', 'Und viel Glück im Restaurant deiner Eltern!');
   await task('exit', 'Verlass die Schule (Ausgang am Ende vom Flur)', () => flags.exit);
-  await fade(1, 900);
+  await fade(0.55, 700);
   await showPhone('Mama ❤️', [
     'Hast du dein Zeugnis? 🎓 Wir sind sooo stolz auf dich!',
     'Schatz, wir müssen dir was sagen. Oma geht es nicht gut. Papa und ich fliegen heute Abend zu ihr – für ein paar Wochen.',
@@ -1257,6 +1257,7 @@ W.addIA(SCH.exit, () => flags.report ? 'Nach Hause gehen' : '!Erst das Zeugnis h
 
 DAYS[1] = async () => {
   setGroup('main', false); setGroup('kitchen', false); setGroup('bath', false);
+  darkAmb = 0.65; darkHemi = 0.45;
   placePlayer(0, 7.2, 0);
   await dayCard('TAG 1', 'Der erste Tag');
   await fade(0, 900);
@@ -1700,8 +1701,20 @@ function menuCam(dt) {
 // ---------- Hauptschleife ----------
 const SPEED = Math.max(1, +params.get('speed') || 1);
 let lastT = performance.now();
+let errShown = false, blackT = 0;
+function showErr(msg) {
+  if (errShown) return; errShown = true;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:70;background:#3a0000;color:#fff;font:12px monospace;padding:8px;border:1px solid #f55;white-space:pre-wrap';
+  d.textContent = 'Fehler (bitte Screenshot schicken): ' + msg; d.onclick = () => d.remove(); document.body.appendChild(d);
+}
+window.addEventListener('error', e => showErr(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => showErr(String(e.reason && e.reason.message || e.reason)));
 function loop() {
   requestAnimationFrame(loop);
+  try { frame(); } catch (e) { console.error(e); showErr((e && e.message) + ' ' + ((e && e.stack) || '').split('\n')[1]); }
+}
+function frame() {
   const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   post.material.uniforms.time.value += dt;
   hands.visible = mode === 'play';
@@ -1721,6 +1734,8 @@ function loop() {
       renderOrders();
     }
     updateLights(dt);
+    // Sicherheitsnetz: Bildschirm darf im Spiel nicht ewig schwarz bleiben
+    if (!modal && +$('fade').style.opacity >= 0.99) { blackT += dt; if (blackT > 9) { $('fade').style.opacity = 0; blackT = 0; } } else blackT = 0;
   }
   fear += (fearTarget - fear) * Math.min(1, dt * 2);
   if (!finale.active) Snd.drone(fear);
