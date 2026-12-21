@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=53';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, monsterize, twitch, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=53';
+import { Snd } from './audio.js?v=54';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, monsterize, twitch, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=54';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -63,24 +63,44 @@ camera.layers.enable(2);
 scene.add(camera);
 const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, fear: { value: 0 }, warm: { value: 0 }, sharp: { value: 1 } },
+  uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, fear: { value: 0 }, warm: { value: 0 }, sharp: { value: 1 }, dread: { value: 0 }, glitch: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fear, warm, sharp; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fear, warm, sharp, dread, glitch; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
     void main(){
       vec2 uv = vUv;
+      float vhs = dread * (1.0 - warm);
+      // VHS: Bild rollt kurz bei Störungen
+      uv.y = fract(uv.y + glitch * (hash(vec2(floor(time * 20.0), 3.0)) - 0.5) * 0.08);
+      // Zeilen reißen aus
+      float row = floor(uv.y * 90.0);
+      float tear = step(1.0 - (glitch * 0.35 + vhs * 0.012), hash(vec2(row, floor(time * 14.0))));
+      uv.x += tear * (hash(vec2(row, time)) - 0.5) * 0.12;
+      // Tracking-Band läuft langsam nach unten
+      float band = fract(time * 0.07);
+      float inBand = smoothstep(0.04, 0.0, abs(uv.y - band)) * (vhs * 0.6 + glitch);
+      uv.x += inBand * (hash(vec2(floor(uv.y * res.y), time)) - 0.5) * 0.03;
+      // Atmende Verzerrung bei Angst
       uv.x += sin(uv.y*36.0 + time*5.0) * 0.004 * fear;
-      float ca = 0.006 * fear;
+      vec2 cc = uv - 0.5; uv = 0.5 + cc * (1.0 - fear * 0.03 * sin(time * 1.7) - glitch * 0.02);
+      float ca = 0.0012 * vhs + 0.006 * fear + 0.012 * glitch;
       vec3 c = vec3(texture2D(tDiffuse, uv + vec2(ca,0.)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(ca,0.)).b);
       c = pow(max(c, 0.0), vec3(1.0/2.2));
       float l = dot(c, vec3(.299,.587,.114));
       vec3 g = mix(c, l*vec3(0.80,1.0,0.74), mix(0.42, 0.3, sharp) * (1.0 - warm));
       g = mix(g, vec3(l)*vec3(1.05,0.62,0.6), fear*0.35);
       g = mix(g, c*vec3(1.08,1.0,0.86), warm*0.5);
-      vec2 d = vUv - 0.5; g *= 1.0 - dot(d,d) * (mix(1.25, 0.8, sharp) + fear);
-      g += (hash(floor(vUv*res) + fract(time)*91.0) - 0.5) * (mix(0.045, 0.015, sharp) + fear*0.06);
+      // Schatten tiefer, Kontrast härter, je später die Nacht
+      g = mix(g, g * g * 1.35, vhs * 0.45);
+      vec2 d = vUv - 0.5; g *= 1.0 - dot(d,d) * (mix(1.25, 0.8, sharp) + fear + vhs * 1.1);
+      g *= 1.0 - inBand * 0.25 + inBand * hash(vec2(vUv.x * res.x, time)) * 0.5;
+      // Filmkorn (wandert jedes Bild) + Scanlines
+      g += (hash(floor(vUv*res) + fract(time)*91.0) - 0.5) * (mix(0.045, 0.022, sharp) + fear*0.06 + vhs * 0.035 + glitch * 0.25);
+      g *= 1.0 - mod(floor(vUv.y * res.y), 2.0) * 0.06 * (vhs + glitch);
+      // Ganz leichtes Helligkeitsflimmern wie alte Kassette
+      g *= 1.0 - vhs * 0.05 * hash(vec2(floor(time * 24.0), 7.0));
       vec2 px = floor(vUv*res);
       float b = B[int(mod(px.y,4.0))*4 + int(mod(px.x,4.0))]/16.0 - 0.5;
       float lv = mix(22.0, 64.0, sharp); g = floor(g*lv + b*(1.0 - sharp*0.6) + 0.5)/lv;
@@ -321,6 +341,8 @@ let subT = 0;
 function say(name, text, dur) {
   dur = dur || 1.4 + text.length * 0.055;
   $('subName').textContent = name || ''; $('subText').textContent = text; $('sub').classList.remove('hidden');
+  // Untertitel flackert kurz zu etwas anderem – hat man das wirklich gelesen?
+  if (name === 'DION' && LV() >= 5 && !finale.calm && Math.random() < 0.15) setTimeout(() => { const st = $('subText'); if (st.textContent !== text) return; st.textContent = pick(['ICH BIN HINTER DIR', 'DU HAST ES GESEHEN', 'LASS MICH RAUS', 'ER HAT ABGESCHLOSSEN']); st.style.color = '#ff5050'; glitchFx(0.6); Snd.whisper(); setTimeout(() => { st.textContent = text; st.style.color = ''; }, 150); }, 600 + Math.random() * 900);
   subT = GT + dur;
   return sleep(dur);
 }
@@ -427,6 +449,10 @@ const groupOn = { main: true, kitchen: true, bath: true, anbau: false, cold: tru
 let flickerRate = 0;
 function setGroup(g, on) { groupOn[g] = on; }
 function flicker(group, dur = 1.2) { LIGHTS.forEach(l => { if (!group || l.group === group) l.flick = dur; }); Snd.buzz(); }
+// Bildstörung (VHS) – kurzer Ausschlag
+let glitchV = 0;
+function glitchFx(v = 0.8) { glitchV = Math.max(glitchV, v); }
+const dreadLevel = () => finale.calm ? 0 : finale.active ? 1 : clamp(LV() / 8, 0, 1) * 0.85 + fear * 0.3;
 function updateLights(dt) {
   if (flickerRate > 0 && Math.random() < flickerRate * dt) flicker(pick(['main', 'kitchen', 'bath', 'anbau']), rand(0.3, 1.2));
   let anyNear = 0;
@@ -482,6 +508,7 @@ function updateClock(dt) {
   if (!R.clock) return;
   let m = 17 * 60 + GT * 0.5;
   if (LV() >= 7 && !finale.active) { const p = (GT % 40); if (p > 34) m -= (p - 34) * 120; }
+  if (clockFreeze) m = 194 + Math.sin(GT * 9) * 0.3; // bleibt auf 3:14 stehen und zittert
   R.clockM.rotation.z = -(m % 60) / 60 * Math.PI * 2;
   R.clockH.rotation.z = -((m / 60) % 12) / 12 * Math.PI * 2;
 }
@@ -1463,10 +1490,10 @@ async function jumpscare(style = 'dion', ms = 700) {
   scaring = true; modal = 'jump'; lastScare = GT;
   const el = $('jump'), cv = $('jumpImg');
   // 1) kurzer Moment absoluter Schwärze und Stille
-  drawScare(style, 0, 0); cv.style.opacity = 0; el.classList.remove('hidden'); el.style.background = '#000';
+  drawScare(style, 0, 0); cv.style.opacity = 0; el.classList.remove('hidden'); el.style.background = '#000'; Snd.duck(0.5, 0.01);
   await new Promise(r => setTimeout(r, 90 + Math.random() * 120));
   // 2) KNALL
-  cv.style.opacity = 1; Snd.scream2(); redFlash(); fear = 1; shakeCam(0.6, 0.9);
+  cv.style.opacity = 1; Snd.unduck(); Snd.sub(); Snd.scream2(); redFlash(); fear = 1; shakeCam(0.6, 0.9); glitchFx(1);
   const dur = Math.max(ms, 650), t0 = performance.now();
   await new Promise(res => {
     const f = () => {
@@ -1635,6 +1662,7 @@ function updateHorror(dt) {
   }
 }
 function resetHorror() {
+  resetPsycho();
   if (BH.on) endBehind(); closeF.visible = false; stalker.visible = false; lastScare = -99; scareT = rand(12, 75);
   H.freezeT = 0; H.ring = 0; H.sink = false; R.sinkStream.visible = false;
   H.prints.forEach(m => scene.remove(m)); H.prints = []; H.printQ = []; H.printFade = 0;
@@ -1668,7 +1696,7 @@ function updateBehind(dt) {
   stalker.visible = okPos; stalker.position.set(bx, 0, bz); stalker.rotation.y = Math.atan2(P.x - bx, P.z - bz);
   if (okPos && inView(bx, bz, 0.82)) {
     BH.seen += dt;
-    if (BH.seen > 0.05 && !BH.hit) { BH.hit = true; Snd.sting(); Snd.scream2(); redFlash(); fear = 1; shakeCam(0.7, 1); fearTarget = 0.7; setTimeout(() => endBehind(), 320); }
+    if (BH.seen > 0.05 && !BH.hit) { BH.hit = true; glitchFx(1); Snd.sting(); Snd.scream2(); redFlash(); fear = 1; shakeCam(0.7, 1); fearTarget = 0.7; setTimeout(() => endBehind(), 320); }
   }
   if (BH.t > 7 && !BH.hit) { Snd.whisper(); say('???', pick([`${NAME()} …`, 'Ich bin direkt hinter dir.', 'Nicht umdrehen.']), 1.8); endBehind(); }
 }
@@ -1679,9 +1707,9 @@ async function closeFace() {
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), x = P.x + fx * 0.75, z = P.z + fz * 0.75;
   if (!W.los(P.x, P.z, x, z)) return false;
   lastScare = GT;
-  power = false; Snd.switchOff(); await sleep(rand(0.9, 2.2));
+  power = false; Snd.switchOff(); Snd.duck(3, 0.04); await sleep(rand(0.9, 2.2));
   closeF.position.set(x, 0, z); closeF.rotation.y = Math.atan2(P.x - x, P.z - z); closeF.visible = true;
-  power = true; Snd.buzz(); Snd.scream2(); fear = 1; fearTarget = 0.8; redFlash(); shakeCam(0.6, 1);
+  power = true; Snd.unduck(); Snd.buzz(); Snd.scream2(); fear = 1; fearTarget = 0.8; redFlash(); shakeCam(0.6, 1); glitchFx(1);
   await sleep(0.32); closeF.visible = false; flicker(null, 1.0);
   await sleep(1.5); fearTarget = baseFear(); return true;
 }
@@ -1699,7 +1727,7 @@ async function approachScare() {
     const d = steps[i], x = P.x + fx * d, z = P.z + fz * d;
     closeF.position.set(x, 0, z); closeF.rotation.y = Math.atan2(P.x - x, P.z - z); closeF.visible = true;
     if (i === steps.length - 1) { power = true; P.lockMove = false; closeF.visible = false; jumpscare('dion', 900); return true; }
-    power = true; Snd.buzz(); Snd.step(true); fear = 0.5 + i * 0.2; shakeCam(0.15, 0.2 + i * 0.15);
+    power = true; Snd.buzz(); snd3(x, z, () => Snd.step(false)); fear = 0.5 + i * 0.2; shakeCam(0.15, 0.2 + i * 0.15); glitchFx(0.25 + i * 0.15);
     await sleep(rand(0.35, 0.6));
   }
 }
@@ -1714,14 +1742,14 @@ async function silenceScare() {
   lastScare = GT;
   const hadMusic = musicJuke; if (musicJuke) Snd.music(false); Snd.drone(0); Snd.hum(0);
   LIGHTS.forEach(l => { if (l.group !== 'street') l.flick = 0; });
-  fearTarget = 0.35; await sleep(rand(3, 6));
-  Snd.slam(); flicker(null, 1.6); fear = 0.9; fearTarget = 0.6; shakeCam(0.5, 0.8);
+  fearTarget = 0.35; dreadHold = GT + 7; await sleep(rand(3, 6));
+  Snd.slam(); glitchFx(0.7); flicker(null, 1.6); fear = 0.9; fearTarget = 0.6; shakeCam(0.5, 0.8);
   if (Math.random() < 0.6) setTimeout(() => peek(), 300);
   await sleep(2); if (hadMusic && musicJuke) Snd.music(true, 0.06); fearTarget = baseFear(); return true;
 }
 // Das HUD spielt verrückt
 function hudGlitch() {
-  lastScare = GT;
+  lastScare = GT; glitchFx(0.9);
   const m = $('money'), old = m.textContent; m.textContent = pick(['HILF MIR', '14.03.1998', 'ER SIEHT DICH', 'TISCH 7']); m.style.color = '#ff5a4a';
   addObj('ghost', pick(['Dreh dich nicht um', 'Geh in den Kühlraum', 'Lauf', 'Er ist schon da']));
   Snd.radio(0.6); fear = 0.6;
@@ -1789,7 +1817,7 @@ function updateScares(dt) {
   if (LV() >= 5) opts.push('steps', 'peek', 'faucet', 'prints', 'radio', 'writing', 'behind', 'phonewarn', 'close', 'silence');
   if (LV() >= 5) opts.push('approach', 'breath');
   if (LV() >= 6) opts.push('jump', 'freeze', 't7', 't7', 'guest', 'close', 'behind', 'approach');
-  if (LV() >= 7) opts.push('blackout', 'blackout', 'silence', 'close', 'approach', 'jump');
+  if (LV() >= 7) opts.push('blackout', 'blackout', 'silence', 'close', 'approach');
   const e = pick(opts);
   const EV = { door: doorGhost, phone: phoneRing, bottle: bottleFall, turn: headTurn, faucet: faucetOn, prints: footprints, radio: radioGhost, writing: windowWriting, freeze: freezeGuests, t7: table7Ghost,
     behind: behindYou, hud: hudGlitch, approach: approachScare, breath: breathScare, phonewarn: phoneWarn, close: closeFace, silence: silenceScare, guest: () => guestWarn() };
@@ -1800,6 +1828,236 @@ function updateScares(dt) {
   else if (e === 'steps') { for (let i = 0; i < 5; i++) setTimeout(() => Snd.step(true), i * 430); setTimeout(() => { if (Math.random() < 0.5) say(ME(), 'Da ist doch jemand hinter mir …'); else behindYou(); }, 2300); }
   else if (e === 'jump') jumpscare(pick(['dion', 'faceless']), 450);
   else if (e === 'blackout') blackoutScare();
+}
+
+// =====================================================================
+//  PSYCHO-HORROR: Raumklang, Beobachter, unbemerkte Veränderungen,
+//  versteckte Geheimnisse, VHS-Einblendung
+// =====================================================================
+// Geräusch an einer Stelle im Raum (Richtung + Entfernung, gedämpft hinter Wänden)
+function snd3(x, z, fn, muffle) {
+  const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) || 1;
+  const pan = (dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / d;
+  Snd.at(pan * 0.95, d, muffle === undefined ? !W.los(P.x, P.z, x, z) : muffle, fn);
+}
+// Orte, an denen niemand sein sollte
+const AMB_SPOTS = [[6.0, -5.4], [-7.0, 6.6], [10.4, 5.0], [-1.0, -5.6], [0, 10.6], [-4.6, -4.6], [11.2, 7.0], [-6.4, 5.2]];
+let ambT = 25, dreadSent = -1, dreadTick = 0, dreadHold = 0;
+function updateAmbience(dt) {
+  const dv = mode === 'menu' ? 0.35 : mode === 'play' && !finale.calm ? (finale.active ? 0.9 : clamp((LV() - 1) / 7, 0, 1) * 0.9 + fear * 0.3) : 0;
+  const dvv = GT < dreadHold && mode === 'play' ? 0 : dv;
+  dreadTick -= dt; if (dreadTick <= 0 || Math.abs(dvv - dreadSent) > 0.03) { dreadTick = 1; dreadSent = dvv; Snd.dread(dvv); }
+  if (mode !== 'play' || modal || finale.calm || S.day < 2) return;
+  ambT -= dt; if (ambT > 0) return;
+  const lv = LV();
+  ambT = rand(10, 26) / (1 + lv * 0.12);
+  const spots = AMB_SPOTS.filter(([x, z]) => dist2(x, z, P.x, P.z) > 4.5 && (x < 7.5 || S.anbau));
+  if (!spots.length) return;
+  const [x, z] = pick(spots);
+  const opts = ['drip', 'creak', 'pipe'];
+  if (lv >= 2) opts.push('steps', 'knock', 'scrape');
+  if (lv >= 4) opts.push('whisper', 'voices', 'steps', 'upstairs');
+  if (lv >= 5) opts.push('lullaby', 'hum', 'name', 'voices', 'upstairs');
+  if (lv >= 6) opts.push('scrape', 'name', 'breathe');
+  const e = pick(opts);
+  if (e === 'steps') { // Schritte, die sich nähern – und dann aufhören
+    const n = 4 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) setTimeout(() => { if (mode !== 'play' || modal) return; const k = i / n * 0.55; snd3(x + (P.x - x) * k, z + (P.z - z) * k, () => Snd.step(false)); }, i * rand(420, 560));
+  } else if (e === 'upstairs') { // Schritte über dir – oben wohnt niemand
+    for (let i = 0; i < 6; i++) setTimeout(() => { if (mode === 'play' && !modal) Snd.at(Math.sin(i * 0.7) * 0.6, 3, true, () => Snd.step(false)); }, i * 600);
+    if (Math.random() < 0.3) setTimeout(() => { if ($('sub').classList.contains('hidden')) say(ME(), pick(['Oben … ist doch gar keiner.', 'Wer läuft da oben rum?']), 2.4); }, 4200);
+  } else if (e === 'name') { // Jemand flüstert deinen Namen
+    snd3(x, z, () => Snd.whisper());
+    if ($('sub').classList.contains('hidden')) setTimeout(() => { if (mode === 'play' && !modal && $('sub').classList.contains('hidden')) say('', '… ' + NAME().toLowerCase() + ' …', 1.4); }, 400);
+  } else if (e === 'hum') { // Dion summt im Kühlraum – obwohl er in der Küche steht
+    snd3(6.0, -5.4, () => Snd.hum2(), true);
+  } else if (e === 'breathe') Snd.at(rand(-0.3, 0.3), 0.6, false, () => Snd.breath());
+  else snd3(x, z, () => ({ drip: () => { Snd.drip(); setTimeout(() => snd3(x, z, () => Snd.drip()), 700); }, creak: Snd.creak, pipe: Snd.pipe, knock: Snd.knock, scrape: Snd.scrape, whisper: Snd.whisper, voices: Snd.voices, lullaby: Snd.lullaby })[e]());
+}
+
+// ---- Beobachter: Gestalten im Hintergrund, die verschwinden, sobald man genauer hinsieht ----
+const watchers = {
+  shadow: makePerson({ skin: '#070707', hair: '#000', shirt: '#050505', pants: '#030303', face: 'blank', scale: 1.08 }),
+  dion: makePerson({ skin: '#cfc6b4', hair: '#1a120c', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'smile' }),
+  guest: makePerson({ skin: '#bcb4a4', hair: '#2a2420', shirt: '#3a3f46', pants: '#22252a', face: 'blank' }),
+};
+Object.values(watchers).forEach(m => { m.visible = false; scene.add(m); });
+watchers.dion.userData.headG.rotation.z = 0.35;
+// Leuchtende Augen: im Dunkeln sieht man nur zwei helle Punkte
+[['shadow', '#f4f0dc'], ['guest', '#d8d0c0']].forEach(([k, col]) => { const em = new THREE.MeshBasicMaterial({ color: col, fog: false });
+  [-0.065, 0.065].forEach(x => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 0.01), em); e.position.set(x, 0.17, 0.162); watchers[k].userData.headG.add(e); }); });
+const GLASS_SPOTS = [[-2.6, 9.05]];
+const WT = { on: false, m: null, seenT: 0, wasSeen: false, creeps: 0, life: 0, glass: false, timer: 60, flashT: 0 };
+function hideWatcher() { if (WT.m) WT.m.visible = false; WT.on = false; WT.m = null; }
+function watcherSeen(m) {
+  const p = m.position; return inView(p.x, p.z, 0.8) && (WT.glass || W.los(P.x, P.z, p.x, p.z));
+}
+function spawnWatcher(kind) {
+  const lv = LV();
+  const pool = [];
+  NODES.forEach(n => { if (!S.anbau && n.x > 7.5) return; pool.push([n.x + rand(-0.3, 0.3), n.z + rand(-0.3, 0.3), false]); });
+  GLASS_SPOTS.forEach(([x, z]) => pool.push([x, z, true]));
+  const ok = pool.filter(([x, z, g]) => { const d = dist2(x, z, P.x, P.z); return d > 4.5 && d < 12 && (g || W.los(P.x, P.z, x, z)) && !inView(x, z, 0.3); });
+  if (!ok.length) return false;
+  const [x, z, g] = pick(ok);
+  const m = kind === 'dion' ? watchers.dion : kind === 'guest' ? watchers.guest : watchers.shadow;
+  m.position.set(x, 0, z); m.rotation.y = Math.atan2(P.x - x, P.z - z); m.visible = true;
+  Object.assign(WT, { on: true, m, seenT: 0, wasSeen: false, creeps: 0, life: 0, glass: g });
+  return true;
+}
+// Gestalt am Bildrand, nur für einen Wimpernschlag
+function edgeFlash() {
+  const side = Math.random() < 0.5 ? 1 : -1, a = P.yaw + side * 0.72, d = rand(3, 6);
+  const x = P.x - Math.sin(a) * d, z = P.z - Math.cos(a) * d;
+  if (!W.los(P.x, P.z, x, z)) return false;
+  const m = watchers.shadow; m.position.set(x, 0, z); m.rotation.y = Math.atan2(P.x - x, P.z - z); m.visible = true;
+  WT.flashT = 0.09; return true;
+}
+function updateWatcher(dt) {
+  if (WT.flashT > 0) { WT.flashT -= dt; if (WT.flashT <= 0 && !WT.on) watchers.shadow.visible = false; }
+  const lv = LV();
+  if (WT.on) {
+    const m = WT.m, p = m.position; WT.life += dt;
+    const d = dist2(P.x, P.z, p.x, p.z);
+    m.rotation.y = Math.atan2(P.x - p.x, P.z - p.z);
+    const seen = watcherSeen(m);
+    if (seen) {
+      WT.seenT += dt;
+      if (!WT.wasSeen && WT.seenT > 0.15) { // bemerkt – nur ein Stich, kein Schrei
+        WT.wasSeen = true; fearTarget = Math.max(fearTarget, 0.35); setTimeout(() => { if (!finale.active) fearTarget = baseFear(); }, 2500);
+        if (Math.random() < 0.5) snd3(p.x, p.z, () => Snd.whisper());
+        if (Math.random() < 0.3) { flicker(null, 0.35); setTimeout(hideWatcher, 160); } // weg im Flackern
+      }
+    } else if (WT.wasSeen) { // weggeschaut …
+      if (WT.creeps < 2 && d > 3.6 && Math.random() < 0.45) { // … und es steht näher
+        const nx = p.x + (P.x - p.x) * 0.4, nz = p.z + (P.z - p.z) * 0.4;
+        if (WT.glass || W.los(P.x, P.z, nx, nz)) { p.set(nx, 0, nz); WT.creeps++; WT.wasSeen = false; WT.seenT = 0; snd3(nx, nz, () => Snd.step(true)); }
+        else hideWatcher();
+      } else hideWatcher();
+    }
+    if (WT.on && (d < 2.8 || WT.life > 24 || modal || !power)) { if (d < 2.8) { flicker(null, 0.4); Snd.sub(); glitchFx(0.6); } hideWatcher(); }
+    return;
+  }
+  if (lv < 4 || finale.active || modal || scaring || BH.on) return;
+  WT.timer -= dt; if (WT.timer > 0) return;
+  WT.timer = rand(30, 70) / (1 + (lv - 4) * 0.25);
+  const r = Math.random();
+  if (r < 0.22) edgeFlash();
+  else {
+    const kind = dion.root.visible && dion.mode === 'work' && Math.random() < 0.45 ? 'dion' : Math.random() < 0.6 ? 'shadow' : 'guest';
+    spawnWatcher(kind);
+  }
+}
+
+// ---- Kleine Veränderungen, die man erst auf den zweiten Blick bemerkt ----
+let clockFreeze = false;
+const ODD_POS = new THREE.Vector3();
+const ODD = [
+  { id: 'menu', obj: () => R.menuBoard, ok: () => LV() >= 2,
+    apply: () => R.menuBoard.userData.draw(['SPEISEKARTE', pick(['Suppe    14.03.', 'HILF MIR', 'LASS MICH RAUS', 'ER IST HIER']), 'Burger   6 €', pick(['WIE LANGE NOCH', '1998', 'D. WARTET'])]), revert: () => drawMenuBoard() },
+  { id: 'clock', obj: () => R.clock, ok: () => !!R.clock && LV() >= 2, apply: () => { clockFreeze = true; }, revert: () => { clockFreeze = false; } },
+  { id: 'cold', obj: () => R.coldDoor, ok: () => LV() >= 4 && R.coldDoor.rotation.y === 0 && !flags.coldOpen && !allow.cold,
+    apply: () => { R.coldDoor.rotation.y = 0.3; snd3(6, -4.6, () => Snd.creak()); }, revert: () => { if (Math.abs(R.coldDoor.rotation.y - 0.3) < 0.01) R.coldDoor.rotation.y = 0; } },
+  { id: 'bowl', obj: () => ODD.bowlT && ODD.bowlT.g, ok: () => LV() >= 3 && !!(ODD.bowlT = pick(TABLES.filter(t => t.active && !t.cust && !t.dirty && !t.reserved))),
+    apply: () => { const t = ODD.bowlT; const m = makeDish('Suppe'); m.position.set(t.x, 0.78, t.z); scene.add(m); ODD.bowl = m; }, revert: () => { if (ODD.bowl) scene.remove(ODD.bowl); ODD.bowl = null; } },
+  { id: 't7', obj: () => R.table7, ok: () => LV() >= 5 && !R.table7.visible && !finale.active && S.day !== 3,
+    apply: () => { R.table7.visible = true; }, revert: () => { R.table7.visible = false; } },
+  { id: 'juke', obj: () => R.juke, ok: () => LV() >= 4 && R.juke.visible && !musicJuke, onSeen: true,
+    apply: () => Snd.music(true, 0.14), revert: () => { if (!musicJuke) Snd.music(false); } },
+];
+const OS = { timer: 40, act: [] };
+function oddPos(o) { const ob = o.obj(); if (!ob) return null; ob.getWorldPosition(ODD_POS); return ODD_POS; }
+function updateOddities(dt) {
+  for (let i = OS.act.length - 1; i >= 0; i--) {
+    const a = OS.act[i], p = oddPos(a.o); a.life += dt;
+    const seen = p && inView(p.x, p.z, 0.75) && dist2(P.x, P.z, p.x, p.z) < 12;
+    if (seen) { a.seenT += dt; a.away = 0; } else if (a.seenT > 0.6) a.away += dt;
+    if ((a.o.onSeen && a.seenT > 0.5) || a.away > 2.5 || a.life > 90) { a.o.revert(); OS.act.splice(i, 1); }
+  }
+  if (LV() < 2 || finale.active || modal) return;
+  OS.timer -= dt; if (OS.timer > 0) return;
+  OS.timer = rand(22, 50) / (1 + LV() * 0.1);
+  const cands = ODD.filter(o => !OS.act.some(a => a.o === o) && o.ok() && (() => { const p = oddPos(o); return p && !inView(p.x, p.z, 0.15) && dist2(P.x, P.z, p.x, p.z) > 3; })());
+  if (!cands.length) return;
+  const o = pick(cands); o.apply(); OS.act.push({ o, life: 0, seenT: 0, away: 0 });
+}
+function resetPsycho() {
+  OS.act.forEach(a => a.o.revert()); OS.act = []; OS.timer = rand(25, 45);
+  hideWatcher(); watchers.shadow.visible = false; WT.timer = rand(35, 60); WT.flashT = 0; clockFreeze = false; ambT = rand(12, 25);
+  SECRETS.forEach(sc => { sc.mesh.visible = S.day >= sc.day || finale.active; });
+}
+
+// ---- Versteckte Geheimnisse: wer genau hinsieht, erfährt, was 1998 wirklich passiert ist ----
+function secretTex(kind) {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 72; const g = c.getContext('2d');
+  if (kind === 'photo') {
+    g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, 96, 72); g.fillStyle = '#8a7656'; g.fillRect(5, 5, 86, 52);
+    [[25, '#d8d0c0'], [48, '#d8d0c0'], [71, '#d8d0c0']].forEach(([x, col], i) => { g.fillStyle = '#f0f0e8'; g.fillRect(x - 7, 26, 14, 26); g.fillStyle = col; g.fillRect(x - 5, 14, 10, 11); if (i === 2) { g.strokeStyle = '#111'; g.lineWidth = 2; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(x - 6 + Math.random() * 12, 13 + Math.random() * 12); g.lineTo(x - 6 + Math.random() * 12, 13 + Math.random() * 12); g.stroke(); } } });
+    g.fillStyle = '#3a3020'; g.font = 'bold 8px monospace'; g.fillText('TEAM SONNE 3/98', 10, 67);
+  } else if (kind === 'paper') {
+    g.fillStyle = '#d8d4c4'; g.fillRect(0, 0, 96, 72); g.fillStyle = '#222'; g.font = 'bold 9px monospace'; g.fillText('KOCH VERMISST', 6, 14);
+    g.fillStyle = '#555'; for (let y = 22; y < 68; y += 6) g.fillRect(6, y, 40 + Math.random() * 44, 2); g.fillStyle = '#444'; g.fillRect(62, 20, 26, 30);
+  } else if (kind === 'plan') {
+    g.fillStyle = '#efeadc'; g.fillRect(0, 0, 96, 72); g.strokeStyle = '#777'; for (let y = 12; y < 72; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(96, y); g.stroke(); }
+    g.fillStyle = '#222'; g.font = 'bold 8px monospace'; g.fillText('DIENSTPLAN 3/98', 4, 9); g.fillText('SA 14  D. / K.', 4, 30); g.fillStyle = '#a01010'; g.fillText('NICHT ZUMACHEN', 4, 50);
+  } else if (kind === 'scratch') {
+    g.clearRect(0, 0, 96, 72); g.strokeStyle = 'rgba(70,22,16,0.9)'; g.lineWidth = 3;
+    for (let i = 0; i < 9; i++) { g.beginPath(); const x = 10 + i * 9; g.moveTo(x, 6); g.lineTo(x + rand(-10, 10), 66); g.stroke(); }
+  } else if (kind === 'tally') {
+    g.clearRect(0, 0, 96, 72); g.strokeStyle = 'rgba(25,18,12,0.95)'; g.lineWidth = 2;
+    for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 3; gy++) { const x0 = 4 + gx * 13, y0 = 6 + gy * 22; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x0 + k * 2.5, y0); g.lineTo(x0 + k * 2.5, y0 + 14); g.stroke(); } g.beginPath(); g.moveTo(x0 - 1, y0 + 12); g.lineTo(x0 + 10, y0 + 2); g.stroke(); }
+  } else if (kind === 'mirror') {
+    g.clearRect(0, 0, 96, 72); g.fillStyle = 'rgba(210,225,220,0.55)'; g.font = 'bold 13px monospace'; g.fillText('ER HAT', 18, 30); g.fillText('ABGESCHL.', 6, 50);
+  }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const SECRET_DEF = [
+  { id: 'drag', day: 3, tex: 'scratch', w: 0.9, h: 0.6, pos: [4.6, 0.025, -3.5], flat: true, label: 'Spuren auf dem Boden ansehen',
+    text: 'Lange, dunkle Schleifspuren auf den Fliesen.\nSie führen direkt zur Kühlraumtür.\n\nJemand hat versucht, sie wegzuwischen.' },
+  { id: 'photo', day: 4, tex: 'photo', w: 0.32, h: 0.24, pos: [-6.8, 0.025, 6.5], flat: true, label: 'Altes Foto aufheben',
+    text: '„Team Sonne – März 1998“\nDrei Leute in Kochjacken. Das Gesicht des Jüngsten ist mit Kuli zerkratzt.\n\nAuf der Rückseite, zittrige Schrift:\n„Es tut mir leid. – K.“' },
+  { id: 'paper', day: 4, tex: 'paper', w: 0.36, h: 0.27, pos: [10.9, 0.025, 6.3], flat: true, label: 'Zeitungsausschnitt lesen', anbau: true,
+    text: 'Lokalzeitung, 17. März 1998\n\nJUNGER KOCH SPURLOS VERSCHWUNDEN\n\n„Er ist einfach nicht mehr zur Arbeit gekommen“, sagt sein Chef Karl B.\nDie Polizei schließt ein Verbrechen aus.' },
+  { id: 'plan', day: 5, tex: 'plan', w: 0.3, h: 0.22, pos: [-0.6, 0.025, -3.9], flat: true, label: 'Zettel aufheben',
+    text: 'Dienstplan März 1998\n\nSa 14.3.  Spätschicht: D.\nAbschluss: K.\n\nDaneben, mit Bleistift:\n„Kühlraum-Schloss klemmt. Von innen geht er NICHT auf. NICHT ZUMACHEN!!“' },
+  { id: 'mirror', day: 6, tex: 'mirror', w: 0.5, h: 0.38, pos: [-7.86, 1.62, 6.0], rotY: Math.PI / 2, label: 'Spiegel genauer ansehen',
+    text: 'Auf dem Spiegel stehen Buchstaben – von der anderen Seite geschrieben:\n\nER HAT ABGESCHLOSSEN' },
+  { id: 'tally', day: 7, tex: 'tally', w: 0.5, h: 0.36, pos: [-4.45, 0.025, 0.75], flat: true, label: 'Kratzer im Boden ansehen',
+    text: 'Hunderte Striche, in Fünfergruppen in den Boden geritzt.\nDarunter, kaum lesbar:\n\n„Wie lange noch?“' },
+];
+const SECRETS = SECRET_DEF.map(sd => {
+  const mat = new THREE.MeshLambertMaterial({ map: secretTex(sd.tex), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sd.w, sd.h), mat);
+  mesh.position.set(...sd.pos); if (sd.flat) { mesh.rotation.x = -Math.PI / 2; mesh.rotation.z = rand(-0.6, 0.6); } if (sd.rotY) mesh.rotation.y = sd.rotY;
+  mesh.visible = false; scene.add(mesh);
+  const sc = { ...sd, mesh };
+  W.addIA(mesh, () => mesh.visible && (!sd.anbau || S.anbau) ? (secretFound(sd.id) ? '!' + sd.label.replace(/ (ansehen|aufheben|lesen)$/, '') : sd.label) : null, () => {
+    const first = !secretFound(sd.id);
+    if (first) { (S.secrets = S.secrets || []).push(sd.id); save(); }
+    Snd.sting(); fearTarget = Math.max(fearTarget, 0.3); glitchFx(0.4);
+    showNote('<h3>' + (first ? 'GEHEIMNIS ' + S.secrets.length + '/' + SECRET_DEF.length : 'Gefunden') + '</h3>' + sd.text).then(() => { fearTarget = baseFear(); if (first) toast('Geheimnis gefunden (' + S.secrets.length + '/' + SECRET_DEF.length + ')', '#e05050'); });
+  });
+  return sc;
+});
+function secretFound(id) { return !!(S.secrets && S.secrets.includes(id)); }
+
+// ---- VHS-Einblendung (spät in der Geschichte und bei Störungen) ----
+let vhsSec = -1;
+function updateVHS() {
+  const el = $('vhs'); if (!el) return;
+  const on = mode === 'play' && !finale.calm && (finale.active || (LV() >= 5 && glitchV > 0.25) || (LV() >= 7 && Math.sin(GT * 0.21) > 0.97));
+  el.style.opacity = on ? (finale.active ? 0.55 : 0.4 + glitchV * 0.4) : 0;
+  if (!on) return;
+  const s = Math.floor(GT);
+  if (s !== vhsSec) { vhsSec = s; const m = 194 + Math.floor(s / 60), ss = s % 60;
+    el.innerHTML = (finale.active ? '<b style="color:#ff3030">●</b> REC' : '▶ PLAY') + '<br>MÄR. 14 1998<br>' + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ':' + String(ss).padStart(2, '0'); }
+}
+function updatePsycho(dt) {
+  updateAmbience(dt);
+  updateVHS();
+  if (mode !== 'play') return;
+  updateWatcher(dt);
+  updateOddities(dt);
 }
 
 // ---------- Interaktion (Fadenkreuz) ----------
@@ -1988,7 +2246,7 @@ function resetDay() {
   finale.active = false; finale.cooked = false; finale.calm = false; finale.soup = null;
   scene.fog.near = 5; scene.fog.far = 20; scene.background.set('#0a120c'); scene.fog.color.set('#0a120c');
   ambBase = 0.5; lightMult = S.upg.lamps ? 1.3 : 1; darkAmb = 0.1; darkHemi = 0.06;
-  if (LV() >= 4 && LV() <= 8) { const k = LV() - 3; ambBase = 0.5 - k * 0.05; lightMult *= 1 - k * 0.05; scene.fog.far = 20 - k * 1.3; }
+  if (LV() >= 4 && LV() <= 8) { const k = LV() - 3; ambBase = 0.5 - k * 0.065; lightMult *= 1 - k * 0.06; scene.fog.far = 20 - k * 1.6; scene.fog.near = 5 - k * 0.5; }
   scareT = rand(35, 55); shade.visible = false; scaring = false; fearTarget = baseFear(); resetHorror();
   Snd.drone(0); Snd.heart(0); Snd.music(false); musicJuke = false;
   $('sub').classList.add('hidden'); P.lockMove = false;
@@ -2408,7 +2666,7 @@ DAYS[10] = async () => { // FINALE
 function showEnding() {
   mode = 'end'; hud.classList.add('hidden'); document.body.classList.remove('playing');
   $('endTitle').textContent = 'ENDE';
-  $('endTxt').textContent = `Dions letzte Bestellung ist serviert.\nDas Restaurant „Sonne“ ist wieder ein ganz normales Restaurant.\n\nVerdient: ${S.earned} €   ·   Gäste bedient: ${S.served}\n\nDanke fürs Spielen, ${NAME()}!`;
+  $('endTxt').textContent = `Dions letzte Bestellung ist serviert.\nDas Restaurant „Sonne“ ist wieder ein ganz normales Restaurant.\n\nVerdient: ${S.earned} €   ·   Gäste bedient: ${S.served}\nGeheimnisse gefunden: ${(S.secrets || []).length}/${SECRET_DEF.length}${(S.secrets || []).length >= SECRET_DEF.length ? '\n\nDu kennst die ganze Wahrheit: In jener Nacht hat Karl den Kühlraum abgeschlossen.' : ''}\n\nDanke fürs Spielen, ${NAME()}!`;
   $('ending').classList.remove('hidden'); Snd.music(false);
   $('fade').style.opacity = 0;
 }
@@ -2659,6 +2917,8 @@ function frame() {
   fear += (fearTarget - fear) * Math.min(1, dt * 2);
   if (!finale.active) Snd.drone(fear);
   post.material.uniforms.fear.value = fear;
+  updatePsycho(dt);
+  { const U = post.material.uniforms, dt0 = Math.min(1, dt * 1.5); U.dread.value += ((mode === 'play' ? dreadLevel() : 0.15) - U.dread.value) * dt0 * 0.5; glitchV = Math.max(0, glitchV - dt * 2.2); U.glitch.value = glitchV; }
   post.material.uniforms.warm.value += (warm - post.material.uniforms.warm.value) * Math.min(1, dt);
   Snd.update(dt);
   // Spiegel nur rendern, wenn man im Bad ist
