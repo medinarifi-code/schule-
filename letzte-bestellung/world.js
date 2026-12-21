@@ -724,6 +724,43 @@ export function buildRestaurant(W) {
     for (const z of [0.3, 7.7]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 4, 3), new THREE.MeshBasicMaterial({ color: fcol[i % 4] })); b.position.set(x, y, z); refs.fairy.add(b); }
   }
 
+  // ---- Neue Deko (im Laden kaufbar) ----
+  // Kronleuchter
+  refs.chand = new THREE.Group(); R.add(refs.chand); refs.chand.visible = false;
+  for (const [x, z] of [[-1.7, 4.7], [1.7, 4.7], [8.6, 4.6]]) {
+    const g = new THREE.Group(); g.position.set(x, 2.25, z); refs.chand.add(g); if (x > 5) g.userData.anbau = true;
+    W.box(g, 0.02, 0.6, 0.02, mat('#c9a44a'), 0, 0.15, 0);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 4, 12), mat('#c9a44a')); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; g.add(ring);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const bl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), new THREE.MeshBasicMaterial({ color: '#fff0c0' })); bl.position.set(Math.cos(a) * 0.32, 0.18, Math.sin(a) * 0.32); g.add(bl); }
+    for (let i = 0; i < 8; i++) { const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshLambertMaterial({ color: '#e8f4ff', emissive: '#3a4a5a' })); cr.position.set(Math.cos(i * 0.785) * 0.2, -0.02, Math.sin(i * 0.785) * 0.2); g.add(cr); }
+  }
+  // Aquarium an der linken Wand
+  refs.aqua = new THREE.Group(); R.add(refs.aqua); refs.aqua.visible = false;
+  { const ax = -4.78, az = 6.6;
+    W.box(refs.aqua, 0.36, 0.85, 1.2, mat('#3a2a1e'), ax + 0.02, 0, az);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.55, 1.1), new THREE.MeshLambertMaterial({ color: '#3a9ad8', emissive: '#0a3a5a', transparent: true, opacity: 0.7 })); water.position.set(ax, 1.15, az); refs.aqua.add(water);
+    W.box(refs.aqua, 0.34, 0.06, 1.16, mat('#2a2a2a'), ax, 1.42, az);
+    for (let i = 0; i < 5; i++) W.box(refs.aqua, 0.04, 0.12 + (i % 3) * 0.06, 0.04, mat('#3a8a3a'), ax, 0.88, az - 0.45 + i * 0.22);
+    refs.fish = [];
+    for (let i = 0; i < 4; i++) { const fi = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: ['#ff8a2a', '#ffd24a', '#ff5a8a', '#7affea'][i] })); fi.position.set(ax + 0.05, 1.0 + i * 0.1, az); refs.aqua.add(fi); refs.fish.push(fi); }
+    refs.aquaCol = W.col(-5, -4.58, az - 0.62, az + 0.62); refs.aquaCol.on = false; refs.aquaCol.thin = true; }
+  // Vorhänge an den Fenstern
+  refs.curtains = new THREE.Group(); R.add(refs.curtains); refs.curtains.visible = false;
+  for (const [x0, x1, anb] of [[-4.2, -2.2], [2.2, 4.2], [6.5, 10.5, true]]) {
+    for (const [cx, w] of [[x0 + 0.2, 0.45], [x1 - 0.2, 0.45]]) { const c = W.box(refs.curtains, w, 1.6, 0.05, mat('#8a1a2a'), cx, 0.75, 7.82); if (anb) c.userData.anbau = true; }
+    const top = W.box(refs.curtains, x1 - x0 + 0.3, 0.18, 0.08, mat('#6a1220'), (x0 + x1) / 2, 2.27, 7.82); if (anb) top.userData.anbau = true;
+  }
+  // Teppiche
+  refs.rugs = new THREE.Group(); R.add(refs.rugs); refs.rugs.visible = false;
+  { const rc = document.createElement('canvas'); rc.width = 32; rc.height = 16; const g = rc.getContext('2d');
+    g.fillStyle = '#7a1a1a'; g.fillRect(0, 0, 32, 16); g.fillStyle = '#c9a44a'; g.fillRect(1, 1, 30, 1); g.fillRect(1, 14, 30, 1); g.fillRect(1, 1, 1, 14); g.fillRect(30, 1, 1, 14);
+    g.fillStyle = '#3a2a5a'; for (let i = 0; i < 5; i++) { g.fillRect(4 + i * 5.5, 6, 3, 4); }
+    const t = new THREE.CanvasTexture(rc); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    for (const [x, z, w, d] of [[-1.7, 4.7, 6.2, 3.6], [8.6, 4.6, 5.2, 3.4]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: t })); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.007, z); if (x > 5) r.userData.anbau = true; refs.rugs.add(r); } }
+  // Polster auf den Stühlen
+  refs.cushions = new THREE.Group(); R.add(refs.cushions); refs.cushions.visible = false;
+  tableSlots.forEach(([x, z], i) => { for (const s of [-1, 1]) { const c = W.box(refs.cushions, 0.38, 0.05, 0.38, mat('#c8a04a'), x, 0.49, z + s * 0.75); c.userData.slot = i; const b = W.box(refs.cushions, 0.36, 0.3, 0.03, mat('#c8a04a'), x, 0.62, z + s * 0.92); b.userData.slot = i; } });
+
   // ---- Bad ----
   W.box(R, 0.5, 0.85, 0.6, mWhite, -7.7, 0, 6.0, true);
   W.box(R, 0.35, 0.06, 0.4, mat('#9ab0b0'), -7.7, 0.85, 6.0);

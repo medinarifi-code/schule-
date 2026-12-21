@@ -172,6 +172,44 @@
   .opt { text-shadow: 0 0 2px rgba(255,255,255,.6); }
   .opt.cur { border-color: #ffe27a; box-shadow: 0 0 0 1px #ffe27a; }
   #facName { font-family: inherit; font-size: 14px; padding: 6px; width: 100%; background: #0d140d; color: #ffe27a; border: 2px solid rgba(232,238,221,.3); text-transform: uppercase; }
+  #till { z-index: 23; background: rgba(0,0,0,.88); }
+  #tillWrap { width: min(980px, 98vw); height: min(560px, 96vh); display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 1.2vh; font-family: inherit; }
+  #tillTop { display: flex; align-items: center; gap: 12px; background: #2a1e14; border: 3px solid #4a3828; padding: 6px 10px; min-height: 9vh; }
+  #tillGive { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  #tillCust { flex: 1; text-align: right; font-size: 12px; letter-spacing: 2px; opacity: .8; }
+  #tillEsc { font-family: inherit; font-size: 12px; background: #1a1a1a; color: #e8eedd; border: 2px solid #666; padding: 5px 8px; cursor: pointer; }
+  #tillHint { background: #efe0a8; color: #2a2010; font-weight: bold; font-size: 13px; letter-spacing: 1px; padding: 5px 10px; }
+  #tillHint.bad { background: #e86a5a; color: #fff; }
+  #tillMain { display: grid; grid-template-columns: 0.9fr 1.5fr 1.6fr 1.3fr; gap: 1vw; min-height: 0; }
+  #tillBon { background: #f4f0e4; color: #222; font-size: 11px; line-height: 1.45; padding: 6px 7px; overflow: auto; border-top: 6px dotted #2a2a2a; }
+  #tillBon hr { border: 0; border-top: 1px dashed #666; margin: 3px 0; }
+  .bl { display: flex; justify-content: space-between; gap: 4px; }
+  #tillDisp { background: #061206; border: 4px solid #3a3e36; padding: 6px 10px; display: flex; flex-direction: column; justify-content: space-around; box-shadow: inset 0 0 18px #000; }
+  .dl { font-size: 10px; color: #3a8a3a; letter-spacing: 2px; }
+  .dv { font-size: clamp(20px, 5.2vh, 38px); color: #7aff6a; text-align: right; font-weight: bold; min-height: 1.1em; text-shadow: 0 0 8px rgba(122,255,106,.5); }
+  #dState { font-size: 11px; color: #7aff6a; letter-spacing: 2px; border-top: 1px dashed #2a5a2a; padding-top: 3px; }
+  #dState.open { color: #ffe27a; }
+  #tillPad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; background: #2a2e2a; border: 4px solid #3a3e36; padding: 6px; }
+  .pk { font-family: inherit; font-size: clamp(13px, 3.4vh, 20px); font-weight: bold; background: #8a8e86; color: #111; border: 0; border-bottom: 4px solid #4a4e46; cursor: pointer; }
+  .pk:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .pk.k-back { background: #d89a3a; } .pk.k-bar { background: #5a6a5a; color: #e8eedd; } .pk.k-card { background: #4a5a7a; color: #e8eedd; font-size: clamp(10px, 2.6vh, 15px); }
+  .pk.k-ok { background: #6aa85a; } .pk.k-close { background: #c83a2a; color: #fff; font-size: clamp(10px, 2.6vh, 15px); }
+  #tillTray { background: #1a2a20; border: 4px solid #2a3a2e; padding: 6px; display: flex; flex-direction: column; min-height: 0; }
+  .tt { font-size: 10px; letter-spacing: 2px; opacity: .7; }
+  #trayItems { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; overflow: auto; margin-top: 5px; }
+  .tri { display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,.3); border: 1px solid #3a5a40; color: #e8eedd; font-family: inherit; font-size: 11px; padding: 3px; cursor: pointer; }
+  #traySum { text-align: right; font-size: 13px; } #traySum .ok { color: #7aff6a; } #traySum .bad { color: #ff6a5a; }
+  #tillDrawer { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; background: #151815; border: 4px solid #2a2e2a; padding: 6px; height: 15vh; min-height: 54px; opacity: .45; transition: opacity .2s, transform .2s; }
+  #tillDrawer.open { opacity: 1; transform: translateY(-3px); }
+  .slot { position: relative; background: #0e100e; border: 2px solid #3a3e36; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .slot i { position: absolute; left: 4px; bottom: 2px; font-size: 10px; font-style: normal; opacity: .6; color: #e8eedd; }
+  .slot:hover { border-color: #7aff6a; }
+  .coin { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(#e8d8a0, #a8904a); color: #3a2a0a; font-size: 10px; font-weight: bold; border: 2px solid #6a5a2a; }
+  .coin.c2 { width: 34px; height: 34px; background: radial-gradient(#e0e0d8, #9a9a90); border-color: #b8984a; }
+  .note { display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 30px; color: #1a1a1a; font-weight: bold; font-size: 14px; border: 2px solid rgba(0,0,0,.4); box-shadow: inset 0 0 0 3px rgba(255,255,255,.25); }
+  .cardv { background: linear-gradient(135deg, #3a5aa8, #1a2a58); color: #fff; font-size: 11px; padding: 6px 12px; border-radius: 6px; line-height: 1.3; }
+  #tillKeys { font-size: 10px; letter-spacing: 1px; opacity: .6; text-align: center; }
+  @media (max-height: 480px) { #tillKeys { display: none; } #tillHint { font-size: 11px; padding: 3px 8px; } #tillTop { min-height: 0; padding: 3px 8px; } .note { width: 46px; height: 24px; font-size: 12px; } .coin { width: 24px; height: 24px; } .coin.c2 { width: 27px; height: 27px; } #tillBon { font-size: 9px; } }
   #pause { z-index: 24; flex-direction: column; gap: 10px; }
   #pause h2 { letter-spacing: 6px; margin-bottom: 6px; }
   #choice { z-index: 23; background: rgba(0,0,0,.25); align-items: flex-end; padding-bottom: 18vh; gap: 10px; }
@@ -259,10 +297,24 @@
 
 <div id="facade" class="ov hidden"><div id="facBox"><h2>FASSADE</h2><div id="facMoney"></div><div id="facRows"></div><button class="btn" id="facDone">✓ FERTIG</button></div></div>
 
+<div id="till" class="ov hidden"><div id="tillWrap">
+  <div id="tillTop"><div class="tt" style="opacity:.8">KUNDE GIBT:</div><div id="tillGive"></div><div id="tillCust"></div><button id="tillEsc">ABBRECHEN <small>ESC</small></button></div>
+  <div id="tillHint"></div>
+  <div id="tillMain">
+    <div id="tillBon"></div>
+    <div id="tillDisp"><div class="dl">SUMME</div><div class="dv" id="dSum"></div><div class="dl">GEGEBEN</div><div class="dv" id="dGiv"></div><div class="dl">RÜCKGELD</div><div class="dv" id="dChg"></div><div id="dState">LADE ZU</div></div>
+    <div id="tillPad"></div>
+    <div id="tillTray"><div class="tt">RÜCKGELD-SCHALE</div><div id="trayItems"></div><div id="traySum"></div></div>
+  </div>
+  <div id="tillDrawer"></div>
+  <div id="tillKeys">0-9 TIPPEN · B BAR · K KARTE · ⌫ LÖSCHEN · ENTER OK / LADE ZU · LADE OFFEN: 1-6 GELD NEHMEN · ESC ABBRECHEN</div>
+</div></div>
+
 <div id="pause" class="ov hidden">
   <h2>PAUSE</h2>
   <button class="btn" id="resumeBtn">▶ Weiter</button>
   <button class="btn" id="restartDayBtn">↻ Tag neu starten</button>
+  <button class="btn" id="gfxBtn">Grafik: SCHARF</button>
   <button class="btn red" id="menuBtn">Hauptmenü</button>
 </div>
 
@@ -275,6 +327,6 @@
 <div id="rotate"><div class="ph"></div><b>Bitte dreh dein Handy ins Querformat</b><small>Das Spiel läuft nur quer.</small></div>
 <div id="err">Dein Browser kann leider kein 3D (WebGL). Probiere Chrome oder Safari oder aktualisiere dein Gerät.</div>
 
-<script type="module" src="game.js?v=48"></script>
+<script type="module" src="game.js?v=50"></script>
 </body>
 </html>
