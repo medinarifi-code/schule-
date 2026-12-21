@@ -161,6 +161,17 @@
   .card.own { opacity: .5; }
   #shopNext { margin-top: 12px; }
 
+  #facade { z-index: 22; justify-content: flex-end; align-items: stretch; background: transparent; }
+  #facBox { width: min(360px, 48vw); background: rgba(10,16,10,.9); border-left: 2px solid rgba(232,238,221,.3); overflow-y: auto; padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 9px; touch-action: pan-y; }
+  #facBox h2 { font-size: 18px; letter-spacing: 4px; margin: 0; }
+  #facMoney { color: #ffe27a; font-weight: bold; font-size: 14px; }
+  .frow b { font-size: 12px; letter-spacing: 1px; } .frow small { font-size: 11px; opacity: .7; }
+  .opts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .opt { font-family: inherit; font-size: 11px; padding: 5px 7px; border: 2px solid rgba(232,238,221,.25); background: #1e2a1e; color: #e8eedd; cursor: pointer; line-height: 0; min-height: 28px; }
+  .opt:not(:has(canvas)) { line-height: 1.2; }
+  .opt { text-shadow: 0 0 2px rgba(255,255,255,.6); }
+  .opt.cur { border-color: #ffe27a; box-shadow: 0 0 0 1px #ffe27a; }
+  #facName { font-family: inherit; font-size: 14px; padding: 6px; width: 100%; background: #0d140d; color: #ffe27a; border: 2px solid rgba(232,238,221,.3); text-transform: uppercase; }
   #pause { z-index: 24; flex-direction: column; gap: 10px; }
   #pause h2 { letter-spacing: 6px; margin-bottom: 6px; }
   #choice { z-index: 23; background: rgba(0,0,0,.25); align-items: flex-end; padding-bottom: 18vh; gap: 10px; }
@@ -246,6 +257,8 @@
   <button class="btn" id="shopNext">▶ Nächster Tag</button>
 </div>
 
+<div id="facade" class="ov hidden"><div id="facBox"><h2>FASSADE</h2><div id="facMoney"></div><div id="facRows"></div><button class="btn" id="facDone">✓ FERTIG</button></div></div>
+
 <div id="pause" class="ov hidden">
   <h2>PAUSE</h2>
   <button class="btn" id="resumeBtn">▶ Weiter</button>
@@ -262,6 +275,6 @@
 <div id="rotate"><div class="ph"></div><b>Bitte dreh dein Handy ins Querformat</b><small>Das Spiel läuft nur quer.</small></div>
 <div id="err">Dein Browser kann leider kein 3D (WebGL). Probiere Chrome oder Safari oder aktualisiere dein Gerät.</div>
 
-<script type="module" src="game.js?v=46"></script>
+<script type="module" src="game.js?v=47"></script>
 </body>
 </html>
