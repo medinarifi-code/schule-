@@ -379,7 +379,7 @@ export function buildRestaurant(W) {
   // Außenwand Süd (Eingang z=8) mit Tür und 2 Fenstern
   const front = W.wallX(R, 8, -8, 12, H, mWall, [[-0.6, 0.6, 2.3], [-4.2, -2.2, 2.2, 0.9], [2.2, 4.2, 2.2, 0.9], [6.5, 10.5, 2.2, 0.9]]);
   // Unterputz-Streifen innen
-  W.box(R, 10, 0.9, 0.02, mLow, 0, 0, 7.88);
+  W.box(R, 4.3, 0.9, 0.02, mLow, -2.85, 0, 7.88); W.box(R, 4.3, 0.9, 0.02, mLow, 2.85, 0, 7.88); // Sockel, Türöffnung frei
   // Fensterglas
   const glassM = new THREE.MeshLambertMaterial({ color: '#2a3a3a', emissive: '#0c1814', transparent: true, opacity: 0.55 });
   for (const x of [-3.2, 3.2, 8.5]) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(x === 8.5 ? 4 : 2, 1.3), glassM); gl.position.set(x, 1.55, 8); R.add(gl); }
