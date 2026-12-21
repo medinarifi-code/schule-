@@ -208,6 +208,8 @@ export function makePerson(o = {}) {
   if (o.hat === 'cap') { mk(0.32, 0.1, 0.32, L(o.hatColor || '#7a1a1a'), 0, 0.33, 0, headG); mk(0.3, 0.03, 0.14, L(o.hatColor || '#7a1a1a'), 0, 0.29, 0.2, headG); }
   if (o.hat === 'fedora') { mk(0.46, 0.03, 0.46, L('#151515'), 0, 0.31, 0, headG); mk(0.3, 0.14, 0.3, L('#151515'), 0, 0.38, 0, headG); }
   if (o.beanie) mk(0.33, 0.13, 0.33, L(o.beanie), 0, 0.33, 0, headG);
+  if (o.glasses) { const gm = L(o.glasses); mk(0.1, 0.06, 0.02, gm, -0.07, 0.17, 0.16, headG); mk(0.1, 0.06, 0.02, gm, 0.07, 0.17, 0.16, headG); mk(0.04, 0.02, 0.02, gm, 0, 0.18, 0.16, headG); }
+  if (o.beard) mk(0.26, 0.1, 0.04, mHair, 0, 0.04, 0.15, headG);
   root.userData = { legs, arms, headG, head, fMat, body, torso, walkT: Math.random() * 10, skin };
   return root;
 }
@@ -496,6 +498,11 @@ export function buildRestaurant(W) {
   }
   const barSign = textPlane(0.7, 0.2, ['BAR'], { bg: '#1a0a0a', fg: '#ffb27a', fs: 16, glow: '#ffffff' });
   barSign.position.set(-4.35, 2.1, 0.12); R.add(barSign);
+  // Wandtelefon am Ende der Bar
+  const wph = new THREE.Group(); wph.position.set(-1.65, 1.35, 0.14); R.add(wph); refs.wallPhone = wph;
+  W.box(wph, 0.2, 0.3, 0.08, mat('#c9b88a'), 0, 0, 0);
+  const hset = W.box(wph, 0.06, 0.26, 0.07, mat('#a8986a'), -0.04, 0.02, 0.07); refs.handset = hset;
+  W.box(wph, 0.12, 0.1, 0.01, mat('#3a3a32'), 0.03, 0.12, 0.045);
   const reg = new THREE.Group(); reg.position.set(-3.3, 1.06, 1.52); R.add(reg);
   W.box(reg, 0.5, 0.18, 0.4, mat('#cfcab0'), 0, 0, 0);
   W.box(reg, 0.42, 0.14, 0.08, mat('#cfcab0'), 0, 0.18, -0.12);
@@ -588,6 +595,8 @@ export function buildRestaurant(W) {
   W.box(sink, 0.7, 0.05, 0.45, mat('#2a3a3a'), 0, 0.88, 0);
   W.box(sink, 0.05, 0.35, 0.05, mMetal, 0, 0.9, -0.25); W.box(sink, 0.05, 0.05, 0.2, mMetal, 0, 1.22, -0.15);
   refs.sink = sink;
+  const stream = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 0.03), new THREE.MeshLambertMaterial({ color: '#9ad8ff', emissive: '#1a3a4a', transparent: true, opacity: 0.7 }));
+  stream.position.set(0, 1.05, -0.05); stream.visible = false; sink.add(stream); refs.sinkStream = stream;
   W.box(R, 1.8, 0.9, 0.9, mat('#8a8f88'), -3.3, 0, -2.6, true);
   W.box(R, 1.8, 0.05, 0.9, mWood, -3.3, 0.9, -2.6);
   W.box(R, 3.2, 0.5, 0.8, mMetal, -0.5, 2.3, -5.6);

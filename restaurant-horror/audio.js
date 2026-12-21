@@ -134,6 +134,8 @@ export const Snd = {
   },
   radio(dur = 2.5) { burst(dur, 0.12, 'bandpass', 1800, 0, 0.3); },
   creak() { tone(140, 1.0, 'sawtooth', 0.05, 0, 60); },
-  fridge() { burst(0.6, 0.05, 'lowpass', 150); },
+  ring() { for (let i = 0; i < 12; i++) tone(i % 2 ? 940 : 760, 0.05, 'square', 0.07, i * 0.055); },
+  glass() { burst(0.5, 0.35, 'highpass', 3000); for (let i = 0; i < 5; i++) tone(3000 + Math.random() * 2500, 0.15, 'triangle', 0.06, Math.random() * 0.2); },
+    fridge() { burst(0.6, 0.05, 'lowpass', 150); },
 };
 let hbVol = 0;
