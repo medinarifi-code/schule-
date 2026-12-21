@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=50';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=50';
+import { Snd } from './audio.js?v=51';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=51';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -542,7 +542,7 @@ const passIA = W.addIA(R.passZone, () => {
   if (canTakePlate() && passPlates.length) {
     const p = passPlates.shift(); scene.remove(p.mesh);
     p.order.status = 'carried';
-    holdPlate({ type: 'plate', order: p.order, mesh: makeDish(p.order.dish) }); Snd.plate();
+    holdPlate({ type: 'plate', order: p.order, mesh: makeDish(p.order.dish) }); Snd.plate(); actScare('pass');
     if (p.order.t7) fire('t7taken');
     passPlates.forEach((pp, i) => pp.mesh.position.copy(R.passSpots[i]));
     return;
@@ -627,13 +627,14 @@ function openTill(c, card) {
   openModal('till');
   $('tillCust').textContent = c.table ? `KUNDE · TISCH ${c.table.name}` : 'KUNDE';
   c.sayLine(card ? pick(['Mit Karte, bitte.', 'Geht Karte?', 'Ich zahl mit Karte.']) : given === bill ? pick(['Bar. Hab\'s passend.', 'Passt genau.']) : pick(['Bar, bitte.', `Ich zahl bar. Hier, ${given} Euro.`, 'Bar geht, oder?']));
+  actScare('till');
   renderTill(); $('till').classList.remove('hidden');
 }
 function tillHint(t, bad) { const h = $('tillHint'); h.textContent = t; h.classList.toggle('bad', !!bad); }
 function renderTill() {
   const t = TS; if (!t) return;
   const entryV = t.entry === '' ? null : +t.entry;
-  $('tillBon').innerHTML = `<div>REG. 01</div><div>${t.c.table ? 'TISCH ' + t.c.table.name : ''}</div><hr>` + t.items.map(([n, p]) => `<div class="bl"><span>${n}</span><span>${eur(p)}</span></div>`).join('') + `<hr><div class="bl"><b>SUMME</b><b>${eur(t.bill)}</b></div>` + (t.step === 'change' || t.step === 'done' ? `<div class="bl"><span>BAR</span><span>${eur(t.given)}</span></div><div class="bl"><span>RÜCKG.</span><span>${eur(t.given - t.bill)}</span></div>` : t.card && t.step !== 'sum' ? '<div class="bl"><span>KARTE</span><span>✓</span></div>' : '');
+  $('tillBon').innerHTML = (t.haunt ? '<div class="bl" style="color:#a01010"><b>1× DION</b><b>14,03</b></div><div style="color:#a01010">HILF MIR</div>' : '') + `<div>REG. 01</div><div>${t.c.table ? 'TISCH ' + t.c.table.name : ''}</div><hr>` + t.items.map(([n, p]) => `<div class="bl"><span>${n}</span><span>${eur(p)}</span></div>`).join('') + `<hr><div class="bl"><b>SUMME</b><b>${eur(t.bill)}</b></div>` + (t.step === 'change' || t.step === 'done' ? `<div class="bl"><span>BAR</span><span>${eur(t.given)}</span></div><div class="bl"><span>RÜCKG.</span><span>${eur(t.given - t.bill)}</span></div>` : t.card && t.step !== 'sum' ? '<div class="bl"><span>KARTE</span><span>✓</span></div>' : '');
   $('dSum').textContent = t.step === 'sum' ? (entryV === null ? '0,00' : eur(entryV)) : eur(t.bill);
   $('dGiv').textContent = t.step === 'given' ? (entryV === null ? '0,00' : eur(entryV)) : t.step === 'change' || t.step === 'done' ? eur(t.given) : '';
   $('dChg').textContent = t.step === 'change' || t.step === 'done' ? eur(t.given - t.bill) : '';
@@ -682,7 +683,8 @@ function tillKey(k) {
   if (t.step === 'change' && (k === 'close' || k === 'ok')) {
     const need = t.given - t.bill, got = t.tray.reduce((a, v) => a + v, 0);
     if (got < need) { Snd.error(); tillHint(`ZU WENIG RÜCKGELD! ES FEHLEN ${eur(need - got)} €`, true); t.c.sayLine('Da fehlt noch was!'); return; }
-    t.open = false; t.step = 'done'; Snd.slam && Snd.click(); renderTill();
+    t.open = false; t.step = 'done'; Snd.click(); renderTill();
+    if (t.haunt && LV() >= 6 && Math.random() < 0.45) { $('dSum').textContent = '19,98'; $('dGiv').textContent = 'HILF'; $('dChg').textContent = 'MIR'; Snd.radio(0.5); setTimeout(() => { closeTill(true, got - need); setTimeout(() => jumpscare('faceless', 380), 250); }, 900); return; }
     setTimeout(() => closeTill(true, got - need), 450);
   }
 }
@@ -1021,7 +1023,7 @@ class Customer {
     } else if (this.state === 'waitFood' && plateFor(h => h.order.cust === this)) {
       toFront(plateFor(h => h.order.cust === this));
       const o = P.hand.order, f = this.foods.find(f => f.order === o && !f.served); if (!f) return;
-      o.status = 'served'; setHand(null); Snd.plate(); f.served = true;
+      o.status = 'served'; setHand(null); Snd.plate(); f.served = true; actScare('serve');
       f.plate = makeDish(f.dish); f.plate.position.set(this.table.x, 0.775, this.table.z + (f.who === 'lead' ? 0.22 : -0.22)); scene.add(f.plate); linkIA(f.plate, this.ia);
       if (this.unserved().length) { this.sayLine(pick(['Danke! Das andere kommt gleich?', 'Super, eins fehlt noch.'])); return; }
       const frac = this.pat / this.patMax;
@@ -1526,6 +1528,7 @@ function updateHorror(dt) {
   }
 }
 function resetHorror() {
+  if (BH.on) endBehind(); closeF.visible = false; stalker.visible = false; lastScare = -99; scareT = rand(12, 75);
   H.freezeT = 0; H.ring = 0; H.sink = false; R.sinkStream.visible = false;
   H.prints.forEach(m => scene.remove(m)); H.prints = []; H.printQ = []; H.printFade = 0;
   if (H.writing) { scene.remove(H.writing.m); H.writing = null; }
@@ -1533,28 +1536,134 @@ function resetHorror() {
   doorS.ghostT = 0;
 }
 
-let scareT = 45;
-function updateScares(dt) {
-  updateShade(dt); updateHorror(dt);
-  if (finale.active || LV() < 3 || LV() > 8 || modal) return;
-  scareT -= dt; if (scareT > 0) return;
-  if (LV() === 3) { // nur ganz leise Vorboten
-    scareT = rand(70, 110);
-    if (!pick([doorGhost, phoneRing])()) Snd.knock();
-    return;
+// ======== Neue Schreckmomente: kommen unerwartet ========
+const stalker = makePerson({ skin: '#d8d4c8', hair: '#050505', shirt: '#0a0a0a', pants: '#050505', face: 'blank', hat: 'chef' });
+stalker.visible = false; scene.add(stalker);
+const closeF = makePerson({ skin: '#cfc8b8', hair: '#050505', shirt: '#111', pants: '#050505', face: 'dark' });
+closeF.visible = false; scene.add(closeF);
+const BH = { on: false, t: 0, ang: 0, seen: 0 };
+let lastScare = -99; // GT des letzten Schrecks
+const scareOk = (gap = 20) => !finale.active && !modal && !scaring && mode === 'play' && GT - lastScare > gap && !P.lockMove;
+// Jemand steht direkt hinter dir – folgt dir, bis du dich schnell umdrehst
+function behindYou() {
+  if (BH.on) return false;
+  BH.on = true; BH.t = 0; BH.seen = 0; BH.ang = P.yaw; stalker.visible = false; Snd.heart(0.7); fearTarget = Math.max(fearTarget, 0.3);
+  setTimeout(() => { if (BH.on) Snd.whisper(); }, 1800);
+  lastScare = GT; return true;
+}
+function updateBehind(dt) {
+  if (!BH.on) return;
+  BH.t += dt;
+  // folgt langsam: wer sich schnell umdreht, sieht ihn
+  let d = P.yaw - BH.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); BH.ang += Math.sign(d) * Math.min(Math.abs(d), dt * 1.3); // max. 1,3 rad/s
+  const bx = P.x + Math.sin(BH.ang) * 1.05, bz = P.z + Math.cos(BH.ang) * 1.05;
+  const okPos = W.los(P.x, P.z, bx, bz);
+  stalker.visible = okPos; stalker.position.set(bx, 0, bz); stalker.rotation.y = Math.atan2(P.x - bx, P.z - bz);
+  if (okPos && inView(bx, bz, 0.82)) {
+    BH.seen += dt;
+    if (BH.seen > 0.05 && !BH.hit) { BH.hit = true; Snd.sting(); Snd.scream(); redFlash(); fear = 1; fearTarget = 0.7; setFace(stalker, 'dark'); setTimeout(() => endBehind(), 320); }
   }
-  scareT = rand(26, 50) / (1 + (LV() - 4) * 0.25);
-  const opts = ['peek', 'knock', 'whisper', 'door', 'phone', 'bottle', 'turn'];
-  if (LV() >= 5) opts.push('steps', 'peek', 'faucet', 'prints', 'radio', 'writing');
-  if (LV() >= 6) opts.push('jump', 'freeze', 'freeze', 't7', 't7');
-  if (LV() >= 7) opts.push('blackout', 'blackout');
+  if (BH.t > 7 && !BH.hit) { Snd.whisper(); say('???', pick([`${NAME()} …`, 'Ich bin direkt hinter dir.', 'Nicht umdrehen.']), 1.8); endBehind(); }
+}
+function endBehind() { BH.on = false; BH.hit = false; stalker.visible = false; setFace(stalker, 'blank'); Snd.heart(0); setTimeout(() => { fearTarget = baseFear(); }, 1200); }
+// Licht aus – wenn es wieder angeht, steht jemand direkt vor dir
+async function closeFace() {
+  if (!power || flashOn) return false;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), x = P.x + fx * 0.75, z = P.z + fz * 0.75;
+  if (!W.los(P.x, P.z, x, z)) return false;
+  lastScare = GT;
+  power = false; Snd.switchOff(); await sleep(rand(0.9, 2.2));
+  closeF.position.set(x, 0, z); closeF.rotation.y = Math.atan2(P.x - x, P.z - z); closeF.visible = true;
+  power = true; Snd.buzz(); Snd.scream(); fear = 1; fearTarget = 0.8; redFlash();
+  await sleep(0.32); closeF.visible = false; flicker(null, 1.0);
+  await sleep(1.5); fearTarget = baseFear(); return true;
+}
+// Alles wird totenstill … dann ein Knall
+async function silenceScare() {
+  lastScare = GT;
+  const hadMusic = musicJuke; if (musicJuke) Snd.music(false); Snd.drone(0); Snd.hum(0);
+  LIGHTS.forEach(l => { if (l.group !== 'street') l.flick = 0; });
+  fearTarget = 0.35; await sleep(rand(3, 6));
+  Snd.slam(); flicker(null, 1.6); fear = 0.9; fearTarget = 0.6;
+  if (Math.random() < 0.6) setTimeout(() => peek(), 300);
+  await sleep(2); if (hadMusic && musicJuke) Snd.music(true, 0.06); fearTarget = baseFear(); return true;
+}
+// Das HUD spielt verrückt
+function hudGlitch() {
+  lastScare = GT;
+  const m = $('money'), old = m.textContent; m.textContent = pick(['HILF MIR', '14.03.1998', 'ER SIEHT DICH', 'TISCH 7']); m.style.color = '#ff5a4a';
+  addObj('ghost', pick(['Dreh dich nicht um', 'Geh in den Kühlraum', 'Lauf', 'Er ist schon da']));
+  Snd.radio(0.6); fear = 0.6;
+  setTimeout(() => { m.style.color = ''; updateMoney(); objs = objs.filter(o => o.id !== 'ghost'); renderObjs(); }, rand(1400, 2600));
+  return true;
+}
+// Unbekannte Nummer: „Dreh dich nicht um.“
+async function phoneWarn() {
+  lastScare = GT;
+  await showPhone('Unbekannt', [pick(['Dreh dich nicht um.', 'Ich steh hinter dir.', `${NAME()}, schau nicht nach hinten.`, 'Er ist wieder in der Küche.'])]);
+  await sleep(0.6); behindYou(); return true;
+}
+// Ein Gast warnt dich – mit dunklem Gesicht
+function guestWarn(c) {
+  const w = c || pick(custs.filter(c => c.sitting && c.kind === 'normal')); if (!w) return false;
+  lastScare = GT;
+  setFace(w.g, 'dark'); Snd.sting(); fear = 0.7; fearTarget = 0.5;
+  w.sayLine(pick([`${NAME()} … er steht direkt hinter dir.`, 'Warum schaust du nicht hinter dich?', 'Er hat Hunger.', 'Du bist der Nächste.']));
+  setTimeout(() => { setFace(w.g, w.faceStyle || 'normal'); behindYou(); }, 1800);
+  return true;
+}
+// Gesicht in der Durchreiche
+function passFace() {
+  lastScare = GT;
+  shade.position.set(1.2, 0, -0.55); shade.rotation.y = 0; shade.visible = true; peekS.t = 0.6; peekS.seen = -99;
+  Snd.sting(); fear = 0.7; setTimeout(() => { shade.visible = false; }, 600); return true;
+}
+// Zufällige Schrecks bei normalen Handlungen (kommen unerwartet)
+function actScare(kind) {
+  const lv = LV(); if (lv < 3 || lv > 8) return;
+  if (kind === 'till' ? (finale.active || GT - lastScare < 28) : !scareOk(28)) return;
+  const ch = { pass: 0.05, serve: 0.05, till: 0.07, kitchen: 0.06, fridge: 0.08 }[kind] * (1 + (lv - 3) * 0.35);
+  if (Math.random() > ch) return;
+  if (kind === 'pass') passFace();
+  else if (kind === 'serve') { if (lv >= 5) guestWarn(); else behindYou(); }
+  else if (kind === 'kitchen') { if (lv >= 5) closeFace(); else silenceScare(); }
+  else if (kind === 'till' && TS) { TS.haunt = true; lastScare = GT; }
+}
+
+let scareT = 45, prevPZ = 5;
+function nextGap() {
+  const lv = LV();
+  if (lv <= 3) return rand(55, 120);
+  const base = rand(18, 50) / (1 + (lv - 4) * 0.22);
+  const r = Math.random();
+  if (r < 0.2) return rand(4, 9);       // schnell hintereinander – völlig unerwartet
+  if (r > 0.85) return base * rand(1.8, 2.6); // trügerische Ruhe
+  return base;
+}
+function updateScares(dt) {
+  updateShade(dt); updateHorror(dt); updateBehind(dt);
+  if (finale.active || LV() < 2 || LV() > 8 || modal) return;
+  scareT -= dt; if (scareT > 0) return;
+  scareT = nextGap();
+  if (!scareOk(4)) return;
+  if (LV() === 2) { if (S.dion && Math.random() < 0.5) { Snd.knock(); } return; }
+  if (LV() === 3) { // leise Vorboten, ab und zu schon was Echtes
+    const e = pick([doorGhost, phoneRing, () => { Snd.knock(); return true; }, hudGlitch, () => peek()]);
+    if (!e()) Snd.knock(); lastScare = GT; return;
+  }
+  lastScare = GT;
+  const opts = ['peek', 'knock', 'whisper', 'door', 'phone', 'bottle', 'turn', 'behind', 'hud'];
+  if (LV() >= 5) opts.push('steps', 'peek', 'faucet', 'prints', 'radio', 'writing', 'behind', 'phonewarn', 'close', 'silence');
+  if (LV() >= 6) opts.push('jump', 'freeze', 't7', 't7', 'guest', 'close', 'behind');
+  if (LV() >= 7) opts.push('blackout', 'blackout', 'silence', 'close');
   const e = pick(opts);
-  const EV = { door: doorGhost, phone: phoneRing, bottle: bottleFall, turn: headTurn, faucet: faucetOn, prints: footprints, radio: radioGhost, writing: windowWriting, freeze: freezeGuests, t7: table7Ghost };
-  if (EV[e]) { if (!EV[e]()) { if (!peek()) Snd.whisper(); } return; }
+  const EV = { door: doorGhost, phone: phoneRing, bottle: bottleFall, turn: headTurn, faucet: faucetOn, prints: footprints, radio: radioGhost, writing: windowWriting, freeze: freezeGuests, t7: table7Ghost,
+    behind: behindYou, hud: hudGlitch, phonewarn: phoneWarn, close: closeFace, silence: silenceScare, guest: () => guestWarn() };
+  if (EV[e]) { const res = EV[e](); if (res === false) { if (!peek()) Snd.whisper(); } return; }
   if (e === 'peek') { if (!peek()) Snd.whisper(); }
   else if (e === 'knock') { Snd.knock(); if (Math.random() < 0.4) say(ME(), pick(['Das kam aus dem Kühlraum …', 'Hallo? Ist da jemand?'])); }
   else if (e === 'whisper') Snd.whisper();
-  else if (e === 'steps') { for (let i = 0; i < 5; i++) setTimeout(() => Snd.step(true), i * 430); setTimeout(() => { if (Math.random() < 0.5) say(ME(), 'Da ist doch jemand hinter mir …'); }, 2300); }
+  else if (e === 'steps') { for (let i = 0; i < 5; i++) setTimeout(() => Snd.step(true), i * 430); setTimeout(() => { if (Math.random() < 0.5) say(ME(), 'Da ist doch jemand hinter mir …'); else behindYou(); }, 2300); }
   else if (e === 'jump') jumpscare(pick(['dion', 'faceless']), 450);
   else if (e === 'blackout') blackoutScare();
 }
@@ -2420,6 +2529,7 @@ function frame() {
       updateCustomers(dt);
       updateDion(dt);
       updateApps(dt); updateClock(dt);
+      if (prevPZ >= 0.05 && P.z < -0.05 && P.x > 3.3 && P.x < 4.9) actScare('kitchen'); prevPZ = P.z;
       if (!S.facHint && P.z > 8.7 && S.day >= 1) { S.facHint = true; save(); say(ME(), 'Hier draußen an der Leiter kann ich die Fassade gestalten: Logo, Name, Farben …', 4); }
       updateMirrorEvent(dt);
       updateScares(dt);
