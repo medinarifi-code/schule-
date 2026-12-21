@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=48';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=48';
+import { Snd } from './audio.js?v=50';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=50';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -26,7 +26,7 @@ const PRICES = { Suppe: 6, Burger: 9, Pommes: 5, Pizza: 12 };
 const DRINKS = { Wasser: 2, Cola: 3, Saft: 3, Kaffee: 3 };
 const DRINK_COL = { Wasser: '#bfe8f0', Cola: '#2a120a', Saft: '#f0a020', Kaffee: '#3a2010' };
 const drinkList = () => ['Wasser', 'Cola', 'Saft', ...(S.upg.coffee ? ['Kaffee', 'Kaffee'] : [])];
-const BEAUTY = ['cloth', 'flowers', 'paint', 'floor', 'pics', 'fairy'];
+const BEAUTY = ['cloth', 'flowers', 'paint', 'floor', 'pics', 'fairy', 'chand', 'aqua', 'curtains', 'rugs', 'cushions'];
 const beautyMult = () => 1 + 0.08 * BEAUTY.filter(k => S.upg[k]).length;
 const SHORT = { Suppe: 'SUPPE', Burger: 'BURGER', Pommes: 'POMMES', Pizza: 'PIZZA' };
 
@@ -63,10 +63,10 @@ camera.layers.enable(2);
 scene.add(camera);
 const rt = new THREE.WebGLRenderTarget(16, 16, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, fear: { value: 0 }, warm: { value: 0 } },
+  uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, fear: { value: 0 }, warm: { value: 0 }, sharp: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fear, warm; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fear, warm, sharp; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
     void main(){
@@ -76,21 +76,23 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
       vec3 c = vec3(texture2D(tDiffuse, uv + vec2(ca,0.)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(ca,0.)).b);
       c = pow(max(c, 0.0), vec3(1.0/2.2));
       float l = dot(c, vec3(.299,.587,.114));
-      vec3 g = mix(c, l*vec3(0.80,1.0,0.74), 0.42 * (1.0 - warm));
+      vec3 g = mix(c, l*vec3(0.80,1.0,0.74), mix(0.42, 0.3, sharp) * (1.0 - warm));
       g = mix(g, vec3(l)*vec3(1.05,0.62,0.6), fear*0.35);
       g = mix(g, c*vec3(1.08,1.0,0.86), warm*0.5);
-      vec2 d = vUv - 0.5; g *= 1.0 - dot(d,d) * (1.25 + fear);
-      g += (hash(floor(vUv*res) + fract(time)*91.0) - 0.5) * (0.045 + fear*0.06);
+      vec2 d = vUv - 0.5; g *= 1.0 - dot(d,d) * (mix(1.25, 0.8, sharp) + fear);
+      g += (hash(floor(vUv*res) + fract(time)*91.0) - 0.5) * (mix(0.045, 0.015, sharp) + fear*0.06);
       vec2 px = floor(vUv*res);
       float b = B[int(mod(px.y,4.0))*4 + int(mod(px.x,4.0))]/16.0 - 0.5;
-      g = floor(g*22.0 + b + 0.5)/22.0;
+      float lv = mix(22.0, 64.0, sharp); g = floor(g*lv + b*(1.0 - sharp*0.6) + 0.5)/lv;
       gl_FragColor = vec4(g, 1.0);
     }`,
   depthTest: false, depthWrite: false,
 }));
 const postScene = new THREE.Scene(); postScene.add(post);
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-let IH = isMobile ? 240 : 300;
+let gfxSharp = localStorage.getItem('lb_gfx') !== 'retro';
+let IH = gfxSharp ? (isMobile ? 420 : 560) : (isMobile ? 240 : 300);
+function setGfx(sharp) { gfxSharp = sharp; try { localStorage.setItem('lb_gfx', sharp ? 'sharp' : 'retro'); } catch (e) {} IH = sharp ? (isMobile ? 420 : 560) : (isMobile ? 240 : 300); post.material.uniforms.sharp.value = sharp ? 1 : 0; resize(); const b = document.getElementById('gfxBtn'); if (b) b.textContent = 'Grafik: ' + (sharp ? 'SCHARF' : 'RETRO'); }
 function resize() {
   const w = innerWidth, h = innerHeight;
   const ih = IH, iw = Math.round(ih * w / h);
@@ -99,7 +101,7 @@ function resize() {
   post.material.uniforms.res.value.set(iw, ih);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); resize(); post.material.uniforms.sharp.value = gfxSharp ? 1 : 0;
 
 // ---------- Welt bauen ----------
 const W = new World(scene);
@@ -112,7 +114,7 @@ const flash = new THREE.SpotLight('#e8ffe0', 0, 14, 0.5, 0.5, 1.2);
 flash.position.set(0, 0, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, 0, -1);
 // Schild „Koch gesucht“
 const helpSign = textPlane(0.5, 0.32, ['KOCH', 'GESUCHT'], { bg: '#efe8c8', fg: '#7a1a1a', fs: 13 });
-helpSign.rotation.x = -Math.PI / 2; helpSign.position.set(-2.0, 1.065, 0.95); R.R.add(helpSign); helpSign.visible = false;
+helpSign.rotation.x = -Math.PI / 2; helpSign.position.set(-4.3, 1.068, 1.5); R.R.add(helpSign); helpSign.visible = false; helpSign.material.side = THREE.DoubleSide;
 
 // ---------- Hände (nur in der eigenen Kamera sichtbar) ----------
 const hands = new THREE.Group(); camera.add(hands);
@@ -363,6 +365,7 @@ function dayCard(num, name) {
 $('soundBtn').onclick = () => { const on = Snd.toggle(); $('soundBtn').textContent = on ? '♪ TON AN' : '♪ TON AUS'; };
 $('pauseBtn').onclick = () => { if (mode === 'play' && !modal) openPause(); };
 function openPause() { $('pause').classList.remove('hidden'); openModal('pause'); }
+$('gfxBtn').onclick = () => setGfx(!gfxSharp); $('gfxBtn').textContent = 'Grafik: ' + (gfxSharp ? 'SCHARF' : 'RETRO');
 $('resumeBtn').onclick = () => { $('pause').classList.add('hidden'); closeModal(); };
 $('restartDayBtn').onclick = () => { $('pause').classList.add('hidden'); modal = null; const sv = loadSave(); if (sv) S = sv; startDay(S.day); };
 $('menuBtn').onclick = () => { $('pause').classList.add('hidden'); modal = null; gen++; openMenu(); };
@@ -440,6 +443,7 @@ function renderTickets() {
   });
 }
 function updateClock(dt) {
+  if (R.fish && R.aqua.visible) R.fish.forEach((f, i) => { const t = GT * (0.4 + i * 0.13) + i * 2; f.position.z = 6.6 + Math.sin(t) * 0.45; f.rotation.y = Math.cos(t) > 0 ? 0 : Math.PI; f.position.y = 1.0 + i * 0.1 + Math.sin(t * 2.3) * 0.03; });
   if (!R.clock) return;
   let m = 17 * 60 + GT * 0.5;
   if (LV() >= 7 && !finale.active) { const p = (GT % 40); if (p > 34) m -= (p - 34) * 120; }
@@ -577,25 +581,132 @@ const payQueue = [];
 const PAY_SPOTS = [[-3.3, 2.2], [-2.4, 2.33], [-1.5, 2.46]];
 W.addIA(R.register, () => {
   const c = payQueue.find(q => q.state === 'waitPay');
-  if (c) return `Kassieren (${c.price + c.tip} €)`;
+  if (c) return `Kassieren (${c.price} €)`;
   if (payQueue.length) return '!Gast kommt gleich zur Kasse';
   return '!Kasse';
 }, () => {
   const c = payQueue.find(q => q.state === 'waitPay'); if (!c) return;
+  const card = c.kind === 'normal' && Math.random() < 0.45;
+  if (params.has('autotill')) { finishPay(c, card, 0); return; }
+  openTill(c, card);
+});
+function finishPay(c, card, lost) {
+  if (payQueue.indexOf(c) < 0) return;
   payQueue.splice(payQueue.indexOf(c), 1);
   const sum = c.price + c.tip;
-  S.money += sum; S.earned += sum; day.earned += sum; S.served++;
-  R.regScreen.userData.draw([sum.toFixed(2)]);
-  const card = c.kind === 'normal' && Math.random() < 0.45;
+  S.money += sum - lost; S.earned += sum - lost; day.earned += sum - lost; S.served++;
+  R.regScreen.userData.draw([c.price.toFixed(2)]);
   if (card) { Snd.click(); setTimeout(() => Snd.coin(), 350); } else Snd.cash();
-  toast(`+${sum} €` + (card ? ' mit Karte' : '') + (c.tip ? ` (Trinkgeld ${c.tip} €)` : ''));
+  toast(`+${c.price} €` + (card ? ' mit Karte' : ' bar') + (c.tip ? ` · Trinkgeld ${c.tip} €` : '') + (lost ? ` · ${lost} € zu viel Rückgeld!` : ''), lost ? '#ff8d80' : '#ffe27a');
   updateMoney();
-  c.sayLine(c.kind === 'faceless' ? pick(['…', 'Danke.']) : card ? pick(['Mit Karte, bitte.', 'Kann ich mit Karte zahlen? … Super.', 'Karte geht, oder?']) : pick(['Hat super geschmeckt!', 'Stimmt so.', 'Gerne wieder!', 'Lecker war\'s.', 'Danke, tschüss!']));
+  c.sayLine(c.kind === 'faceless' ? pick(['…', 'Danke.']) : lost ? pick(['Oh, danke! (grinst)', 'Wie großzügig …']) : pick(['Hat super geschmeckt!', 'Gerne wieder!', 'Lecker war\'s.', 'Danke, tschüss!', 'Schönen Abend noch!']));
   if (c.kind === 'normal') c.waveT = 1.4;
   c.leave(pathOutFrom(c.g.position.x, c.g.position.z));
   day.served++;
   payQueue.forEach((q, i) => { if (q.state === 'waitPay') q.queueTo(i); });
-});
+}
+
+// ---------- Kassen-Bildschirm ----------
+const MONEY = [{ v: 1, coin: true }, { v: 2, coin: true }, { v: 5 }, { v: 10 }, { v: 20 }, { v: 50 }];
+const NOTE_COL = { 5: '#9aa4b8', 10: '#d88a7a', 20: '#8ab4d8', 50: '#e0b060' };
+let TS = null;
+const eur = (v) => v.toFixed(2).replace('.', ',');
+function openTill(c, card) {
+  const bill = c.price;
+  let given = bill;
+  if (!card) {
+    const r = Math.random();
+    if (r < 0.15) given = bill; // passend
+    else { const notes = [5, 10, 20, 50].filter(n => n > bill); given = notes[Math.random() < 0.7 ? 0 : Math.min(1, notes.length - 1)] || 50; if (given < bill) given = Math.ceil(bill / 10) * 10; }
+  }
+  const items = [];
+  (c.foods || []).forEach(f => items.push([f.dish, PRICES[f.dish]]));
+  if (c.drinkOrder && c.drinkOrder.status === 'served') items.push([c.drinkOrder.dish, DRINKS[c.drinkOrder.dish]]);
+  const rest = bill - items.reduce((a, x) => a + x[1], 0); if (rest) items.push(['Sonstiges', rest]);
+  TS = { c, card, bill, given, items, step: 'sum', entry: '', tray: [], open: false };
+  openModal('till');
+  $('tillCust').textContent = c.table ? `KUNDE · TISCH ${c.table.name}` : 'KUNDE';
+  c.sayLine(card ? pick(['Mit Karte, bitte.', 'Geht Karte?', 'Ich zahl mit Karte.']) : given === bill ? pick(['Bar. Hab\'s passend.', 'Passt genau.']) : pick(['Bar, bitte.', `Ich zahl bar. Hier, ${given} Euro.`, 'Bar geht, oder?']));
+  renderTill(); $('till').classList.remove('hidden');
+}
+function tillHint(t, bad) { const h = $('tillHint'); h.textContent = t; h.classList.toggle('bad', !!bad); }
+function renderTill() {
+  const t = TS; if (!t) return;
+  const entryV = t.entry === '' ? null : +t.entry;
+  $('tillBon').innerHTML = `<div>REG. 01</div><div>${t.c.table ? 'TISCH ' + t.c.table.name : ''}</div><hr>` + t.items.map(([n, p]) => `<div class="bl"><span>${n}</span><span>${eur(p)}</span></div>`).join('') + `<hr><div class="bl"><b>SUMME</b><b>${eur(t.bill)}</b></div>` + (t.step === 'change' || t.step === 'done' ? `<div class="bl"><span>BAR</span><span>${eur(t.given)}</span></div><div class="bl"><span>RÜCKG.</span><span>${eur(t.given - t.bill)}</span></div>` : t.card && t.step !== 'sum' ? '<div class="bl"><span>KARTE</span><span>✓</span></div>' : '');
+  $('dSum').textContent = t.step === 'sum' ? (entryV === null ? '0,00' : eur(entryV)) : eur(t.bill);
+  $('dGiv').textContent = t.step === 'given' ? (entryV === null ? '0,00' : eur(entryV)) : t.step === 'change' || t.step === 'done' ? eur(t.given) : '';
+  $('dChg').textContent = t.step === 'change' || t.step === 'done' ? eur(t.given - t.bill) : '';
+  $('dState').textContent = t.open ? 'LADE OFFEN' : t.card && t.step === 'card' ? 'KARTE …' : 'LADE ZU';
+  $('dState').classList.toggle('open', t.open);
+  // Was der Kunde in der Hand hält
+  $('tillGive').innerHTML = t.card ? '<div class="cardv">▬▬ KARTE ▬▬<br><small>**** 1998</small></div>' : noteHTML(t.given);
+  const traySum = t.tray.reduce((a, v) => a + v, 0);
+  const counts = {}; t.tray.forEach(v => counts[v] = (counts[v] || 0) + 1);
+  $('trayItems').innerHTML = Object.keys(counts).sort((a, b) => b - a).map(v => `<button class="tri" data-v="${v}">${moneyHTML(+v)}<span>×${counts[v]}</span></button>`).join('');
+  $('trayItems').querySelectorAll('.tri').forEach(b => b.onclick = () => { const i = t.tray.lastIndexOf(+b.dataset.v); if (i >= 0) { t.tray.splice(i, 1); Snd.coin(); renderTill(); } });
+  const need = t.given - t.bill;
+  $('traySum').innerHTML = t.step === 'change' ? `${traySum === need ? '<b class="ok">PASST</b>' : traySum > need ? '<b class="bad">ZU VIEL</b>' : '<b>FEHLT ' + eur(need - traySum) + '</b>'}<br>= ${eur(traySum)} €` : '';
+  $('tillDrawer').classList.toggle('open', t.open);
+  if (t.step === 'sum') tillHint(`1  TIPPE DIE SUMME VOM BON EIN – DANN ${t.card ? 'KARTE' : 'BAR'}`);
+  else if (t.step === 'given') tillHint(`2  TIPPE EIN, WIE VIEL DER KUNDE GIBT (${t.given} €) – DANN BAR`);
+  else if (t.step === 'change') tillHint(need === 0 ? '3  PASST GENAU – LADE ZU' : `3  GIB ${eur(need)} € RÜCKGELD HERAUS – DANN LADE ZU`);
+  else if (t.step === 'card') tillHint('KARTE WIRD GELESEN …');
+}
+function moneyHTML(v) { return v <= 2 ? `<span class="coin c${v}">${v}€</span>` : `<span class="note" style="background:${NOTE_COL[v]}">${v}</span>`; }
+function noteHTML(v) { // Geld in der Hand des Kunden (passend: mehrere Scheine/Münzen)
+  const parts = []; let r = v; for (const n of [50, 20, 10, 5, 2, 1]) while (r >= n) { parts.push(n); r -= n; }
+  return parts.map(moneyHTML).join('');
+}
+function tillKey(k) {
+  const t = TS; if (!t || t.step === 'card' || t.step === 'done') return;
+  if (/^[0-9]$/.test(k)) {
+    if (t.open) { const m = MONEY[+k - 1]; if (m) { t.tray.push(m.v); Snd.coin(); } renderTill(); return; }
+    if (t.entry.length < 4) { t.entry = (t.entry + k).replace(/^0+(?=\d)/, ''); Snd.click(); } renderTill(); return;
+  }
+  if (k === 'back') { if (t.open) { t.tray.pop(); Snd.coin(); } else t.entry = t.entry.slice(0, -1); renderTill(); return; }
+  if (k === 'C') { if (t.open) t.tray = []; else t.entry = ''; Snd.click(); renderTill(); return; }
+  if (t.step === 'sum' && (k === 'bar' || k === 'karte' || k === 'ok')) {
+    if (+t.entry !== t.bill) { Snd.error(); tillHint(`FALSCH! SCHAU AUF DEN BON: SUMME ${eur(t.bill)}`, true); t.entry = ''; renderTillLater(); return; }
+    const wantCard = k === 'karte' ? true : k === 'bar' ? false : t.card;
+    if (wantCard !== t.card) { Snd.error(); t.c.sayLine(t.card ? 'Ich zahl doch mit Karte!' : 'Ich zahl bar!'); tillHint(t.card ? 'DER KUNDE WILL MIT KARTE ZAHLEN!' : 'DER KUNDE ZAHLT BAR!', true); return; }
+    t.entry = ''; Snd.click();
+    if (t.card) { t.step = 'card'; renderTill(); setTimeout(() => { if (TS !== t) return; Snd.ding(); tillHint('BEZAHLT ✓'); t.step = 'done'; setTimeout(() => closeTill(true), 700); }, 1300); return; }
+    if (t.given === t.bill) { t.step = 'change'; t.open = true; Snd.cash(); renderTill(); return; }
+    t.step = 'given'; renderTill(); return;
+  }
+  if (t.step === 'given' && (k === 'bar' || k === 'ok')) {
+    if (+t.entry !== t.given) { Snd.error(); tillHint(`FALSCH! DER KUNDE GIBT DIR ${t.given} €`, true); t.entry = ''; renderTillLater(); return; }
+    t.entry = ''; t.step = 'change'; t.open = true; Snd.cash(); renderTill(); return;
+  }
+  if (t.step === 'change' && (k === 'close' || k === 'ok')) {
+    const need = t.given - t.bill, got = t.tray.reduce((a, v) => a + v, 0);
+    if (got < need) { Snd.error(); tillHint(`ZU WENIG RÜCKGELD! ES FEHLEN ${eur(need - got)} €`, true); t.c.sayLine('Da fehlt noch was!'); return; }
+    t.open = false; t.step = 'done'; Snd.slam && Snd.click(); renderTill();
+    setTimeout(() => closeTill(true, got - need), 450);
+  }
+}
+function renderTillLater() { setTimeout(() => { if (TS) renderTill(); }, 1400); }
+function closeTill(paid, lost = 0) {
+  const t = TS; TS = null; $('till').classList.add('hidden'); closeModal();
+  if (paid && t) finishPay(t.c, t.card, lost);
+}
+(function buildTillPad() {
+  const keys = [['7', '7'], ['8', '8'], ['9', '9'], ['⌫', 'back', 'k-back'], ['4', '4'], ['5', '5'], ['6', '6'], ['BAR', 'bar', 'k-bar'], ['1', '1'], ['2', '2'], ['3', '3'], ['KARTE', 'karte', 'k-card'], ['C', 'C'], ['0', '0'], ['OK', 'ok', 'k-ok'], ['LADE ZU', 'close', 'k-close']];
+  $('tillPad').innerHTML = keys.map(([l, k, c]) => `<button class="pk ${c || ''}" data-k="${k}">${l}</button>`).join('');
+  $('tillPad').querySelectorAll('.pk').forEach(b => b.onclick = () => tillKey(b.dataset.k));
+  $('tillDrawer').innerHTML = MONEY.map((m, i) => `<button class="slot" data-i="${i}">${moneyHTML(m.v)}<i>${i + 1}</i></button>`).join('');
+  $('tillDrawer').querySelectorAll('.slot').forEach(b => b.onclick = () => { if (!TS || !TS.open) { Snd.error(); tillHint('DIE LADE IST ZU – ERST DEN BETRAG EINTIPPEN', true); renderTillLater(); return; } TS.tray.push(MONEY[+b.dataset.i].v); Snd.coin(); renderTill(); });
+  $('tillEsc').onclick = () => closeTill(false);
+  addEventListener('keydown', e => {
+    if (modal !== 'till') return;
+    const m = { Backspace: 'back', Enter: TS && TS.open ? 'close' : 'ok', Escape: 'esc', KeyB: 'bar', KeyK: 'karte', KeyC: 'C', Delete: 'C' };
+    let k = /^Digit[0-9]$/.test(e.code) ? e.code.slice(5) : /^Numpad[0-9]$/.test(e.code) ? e.code.slice(6) : m[e.code];
+    if (!k) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (k === 'esc') { closeTill(false); return; }
+    tillKey(k);
+  }, true);
+})();
 
 // Bar: Getränke einschenken
 function makeDrink(name) {
@@ -635,6 +746,7 @@ function setupTables() {
   TABLES.forEach((t, i) => {
     const active = i < 5 ? i < S.upg.tables : i < 8 ? S.anbau : (i - 8) < (S.upg.terrace || 0);
     t.active = active; t.g.visible = active; t.col.on = active; NAV.dirty = true;
+    R.cushions.children.forEach(c => { if (c.userData.slot === i) c.visible = active; });
   });
 }
 function freeTable() {
@@ -1648,6 +1760,7 @@ function resetDay() {
   R.juke.visible = S.upg.juke; R.jukeCol.on = S.upg.juke;
   R.cloths.forEach(c => c.visible = !!S.upg.cloth); R.flowers.forEach(f => f.visible = !!S.upg.flowers);
   R.pics.visible = !!S.upg.pics; R.coffee.visible = !!S.upg.coffee;
+  applyDeco();
   R.mWall.color.set(S.upg.paint ? '#ffdcb8' : '#ffffff'); R.mLow.color.set(S.upg.paint ? '#d8b088' : '#ffffff');
   R.diningFloor.material = S.upg.floor ? R.floorWood : R.floorTile;
   R.shopSign.visible = true; SCH.S.visible = false; R.R.visible = true; applyFacade(R, EXT());
@@ -1763,7 +1876,7 @@ DAYS[2] = async () => {
   await say(ME(), 'Was?! Und wer kocht jetzt?');
   await say('KARL', 'Such dir einen Neuen. Mach\'s gut, Kind.');
   dionTo(-4.2, -4.1, () => { dion.root.visible = false; dion.mode = 'off'; Snd.door(); }, 1.3); dion.mode = 'walk';
-  helpSign.visible = true; allow.helpSign = true;
+  helpSign.rotation.set(-Math.PI / 2, 0, 0); helpSign.position.set(-4.3, 1.068, 1.5); helpSign.visible = true; allow.helpSign = true;
   await sleep(2);
   say(ME(), 'Ich brauch einen neuen Koch. Ich häng ein Schild ins Fenster.');
   await taskEv('help', 'Häng das Schild „Koch gesucht“ ins Fenster (liegt an der Kasse)', 'helpSign');
@@ -1882,12 +1995,13 @@ DAYS[6] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
   await dionArrives();
   await dayCard('TAG 6', 'Der Anbau');
+  const hadAnbau = S.anbau;
   if (!S.anbau) {
     await showPhone('Mama ❤️', ['Wie läuft es im Restaurant? 😊', 'Papa hat dir Geld überwiesen – die Handwerker waren heute Nacht da. Der ANBAU ist fertig!', 'Jetzt habt ihr 3 Tische mehr. Viel Erfolg! ❤️']);
     S.anbau = true; save(); openAnbau(W, R); setupTables(); setGroup('anbau', true);
   }
   await fade(0, 900);
-  say(ME(), 'Wow, der Anbau ist echt fertig. Über Nacht?');
+  if (!hadAnbau) say(ME(), 'Wow, der Anbau ist echt fertig. Über Nacht?');
   await sleep(4);
   await say('DION', `${CHEF()} … geh bitte nicht in den Kühlraum. Der Kompressor ist kaputt.`);
   await say('DION', 'Die Tür klemmt. Man kommt dann nicht mehr raus.');
@@ -2094,7 +2208,16 @@ function updateMirrorEvent(dt) {
 }
 
 // ---------- Laden-Upgrades ----------
+function applyDeco() {
+  const anb = (g) => g.children.forEach(c => { if (c.userData.anbau) c.visible = !!S.anbau; });
+  R.chand.visible = !!S.upg.chand; anb(R.chand);
+  R.aqua.visible = !!S.upg.aqua; R.aquaCol.on = !!S.upg.aqua; NAV.dirty = true;
+  R.curtains.visible = !!S.upg.curtains; anb(R.curtains);
+  R.rugs.visible = !!S.upg.rugs; anb(R.rugs);
+  R.cushions.visible = !!S.upg.cushions;
+}
 const UPG = [
+  { id: 'anbau', name: 'ANBAU (Restaurant vergrößern)', desc: 'Durchbruch zum Nebenraum: ein ganzer neuer Gastraum mit 3 Tischen!', cost: () => 150, owned: () => !!S.anbau },
   { id: 'tables', name: 'Neuer Tisch', desc: 'Mehr Platz für mehr Gäste gleichzeitig.', cost: () => [0, 0, 40, 70, 100][S.upg.tables], owned: () => S.upg.tables >= 5, lvl: () => `${S.upg.tables}/5` },
   { id: 'fryer', name: 'Fritteuse', desc: 'Neues Gericht: Pommes (5 €). Mehr Auswahl.', cost: () => 60 },
   { id: 'oven', name: 'Pizzaofen', desc: 'Neues Gericht: Pizza (12 €). Bringt viel Geld!', cost: () => 140 },
@@ -2111,6 +2234,11 @@ const UPG = [
   { id: 'floor', name: 'Holzboden', desc: 'Echter Holzboden im Gastraum. Mehr Trinkgeld.', cost: () => 80 },
   { id: 'pics', name: 'Bilder an den Wänden', desc: 'Gemälde für den Gastraum. Mehr Trinkgeld.', cost: () => 30 },
   { id: 'fairy', name: 'Lichterkette', desc: 'Bunte Lichter unter der Decke. Mehr Trinkgeld.', cost: () => 45 },
+  { id: 'chand', name: 'Kronleuchter', desc: 'Glitzernde Leuchter über den Tischen. Mehr Trinkgeld.', cost: () => 70 },
+  { id: 'aqua', name: 'Aquarium', desc: 'Bunte Fische an der Wand. Mehr Trinkgeld.', cost: () => 90 },
+  { id: 'curtains', name: 'Vorhänge', desc: 'Rote Samtvorhänge an den Fenstern. Mehr Trinkgeld.', cost: () => 40 },
+  { id: 'rugs', name: 'Teppiche', desc: 'Weiche Teppiche im Gastraum. Mehr Trinkgeld.', cost: () => 55 },
+  { id: 'cushions', name: 'Polster für die Stühle', desc: 'Bequeme Stühle. Mehr Trinkgeld.', cost: () => 50 },
 ];
 function openShop() {
   openModal('shop'); hud.classList.add('hidden');
@@ -2131,7 +2259,7 @@ function renderShop() {
     b.textContent = owned ? 'GEKAUFT' : `KAUFEN · ${cost} €`; b.disabled = owned || S.money < cost;
     b.onclick = () => {
       if (S.money < cost) return;
-      S.money -= cost; if (u.id === 'tables') S.upg.tables++; else if (u.id === 'terrace') S.upg.terrace = (S.upg.terrace || 0) + 1; else S.upg[u.id] = true;
+      S.money -= cost; if (u.id === 'anbau') { S.anbau = true; openAnbau(W, R); setupTables(); setGroup('anbau', true); applyDeco(); } else if (u.id === 'tables') S.upg.tables++; else if (u.id === 'terrace') S.upg.terrace = (S.upg.terrace || 0) + 1; else S.upg[u.id] = true;
       Snd.cash(); save(); renderShop();
     };
     d.appendChild(b); $('shopGrid').appendChild(d);
