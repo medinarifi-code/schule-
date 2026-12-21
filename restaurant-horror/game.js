@@ -206,6 +206,17 @@ addEventListener('keydown', () => Snd.init());
 // ---------- Spieler ----------
 const P = { x: 0, z: 6.8, yaw: 0, pitch: 0, r: 0.28, eye: 1.6, bob: 0, stepT: 0, speed: 0, hand: null, lockMove: false };
 function placePlayer(x, z, yaw) { P.x = x; P.z = z; P.yaw = yaw; P.pitch = 0; }
+// Personen (Gäste, Koch, Schüler) sind fest – man läuft nicht durch sie durch
+function collidePeople() {
+  const list = [];
+  for (const c of custs) list.push(c.g);
+  if (dion.root.visible && dion.mode !== 'stalk' && !dion.sitting) list.push(dion.root);
+  for (const g of ghosts) if (g.visible && g.userData && g.userData.legs) list.push(g);
+  for (const g of list) {
+    const dx = P.x - g.position.x, dz = P.z - g.position.z, d = Math.hypot(dx, dz), m = P.r + 0.26;
+    if (d < m && d > 0.0001) { P.x = g.position.x + dx / d * m; P.z = g.position.z + dz / d * m; }
+  }
+}
 function collide(axis) {
   for (const c of W.colliders) {
     if (!c.on) continue;
@@ -228,7 +239,7 @@ function updatePlayer(dt) {
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sp = (S.upg.shoes ? 3.1 : 2.7) * (keys.ShiftLeft ? 1.25 : 1);
   const vx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * s) * sp, vz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * s) * sp;
-  P.x += vx * dt; collide('x'); P.z += vz * dt; collide('z');
+  P.x += vx * dt; collide('x'); P.z += vz * dt; collide('z'); collidePeople(); collide('x'); collide('z');
   P.speed = Math.hypot(vx, vz);
   if (P.speed > 0.3) {
     P.bob += dt * P.speed * 3.2; P.stepT -= dt * P.speed;
@@ -580,7 +591,7 @@ class Customer {
       shirt: pick(['#7a3a2a', '#2a4a6a', '#4a6a2a', '#6a5a2a', '#5a2a5a', '#8a8a7a', '#2a6a6a']), pants: pick(['#2a2f3a', '#3a3020', '#1a1a1a']),
       face: pick(['normal', 'smile']), faceOpts: fem ? { lash: true } : {}, scale: rand(0.92, 1.06), ...(Math.random() < 0.15 ? { hat: 'cap', hatColor: pick(['#7a1a1a', '#1a3a7a', '#2a2a2a']) } : {}) };
     this.who = kind === 'mantel' ? 'MANN IM MANTEL' : fem ? 'KUNDIN' : 'GAST';
-    this.g = makePerson(look); this.g.position.set(rand(-0.4, 0.4), 0, 12); scene.add(this.g);
+    this.faceStyle = look.face; this.g = makePerson(look); this.g.position.set(rand(-0.4, 0.4), 0, 12); scene.add(this.g);
     this.dish = kind === 'mantel' ? 'Suppe' : pick(menuDishes());
     this.price = PRICES[this.dish]; this.tip = 0;
     this.bubble = textSprite('', '#ffe27a'); this.bubble.visible = false; this.g.add(this.bubble); this.bubble.position.y = 2.05;
@@ -616,6 +627,8 @@ class Customer {
     if (this.state === 'waitOrder') {
       const o = { id: nextOrderId++, cust: this, table: this.table, dish: this.dish, status: 'new' };
       orders.push(o); this.order = o;
+      if (this.kind === 'normal' && S.day >= 6 && Math.random() < 0.25) { setFace(this.g, 'dark'); Snd.sting(); fearTarget = Math.max(fearTarget, 0.4); setTimeout(() => { setFace(this.g, this.faceStyle || 'normal'); fearTarget = baseFear(); }, 450); }
+      if (this.kind === 'faceless' && Math.random() < 0.2) setTimeout(() => jumpscare('faceless', 500), 1200);
       if (this.kind === 'mantel') { this.sayLine('Die Suppe. Wie immer. Die von Dion.'); fire('mantelOrdered'); }
       else if (this.kind === 'faceless') this.sayLine(Math.random() < 0.5 ? pick(FACELESS) : this.dish + '.');
       else this.sayLine(pick(ORDER_LINES).replace('{d}', this.dish === 'Pommes' ? 'Pommes' : this.dish === 'Suppe' ? 'die Suppe' : 'einen ' + this.dish).replace('einen Pizza', 'eine Pizza'));
@@ -701,7 +714,7 @@ class Customer {
           scene.remove(this.plate); this.plate = null;
           R.newspaper.position.set(this.table.x, 0.78, this.table.z + 0.15); R.newspaper.visible = true;
           if (custs.indexOf(this) < 0) return;
-          this.remove();
+          this.remove(); jumpscare('mantel', 650);
           day.served++; S.money += 2; updateMoney(); fire('mantelGone');
         }, 450);
       }
@@ -874,10 +887,7 @@ function updateStalk(dt) {
 }
 async function caught() {
   stalk.caughtCD = 5; P.lockMove = true;
-  const c = $('jumpImg'), g = c.getContext('2d');
-  g.fillStyle = '#bdb8aa'; g.fillRect(0, 0, 48, 48); g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, 48, 8);
-  g.fillStyle = '#000'; g.fillRect(9, 16, 11, 11); g.fillRect(28, 16, 11, 11); g.fillRect(14, 33, 20, 11);
-  g.fillStyle = '#e6ffd0'; g.fillRect(13, 20, 3, 3); g.fillRect(33, 20, 3, 3);
+  drawScare('dion');
   $('jump').classList.remove('hidden'); modal = 'jump'; Snd.scream(); redFlash();
   await new Promise(r => setTimeout(r, 1100));
   $('jump').classList.add('hidden'); $('fade').style.opacity = 1;
@@ -887,6 +897,94 @@ async function caught() {
   modal = null; P.lockMove = false;
   await fade(0, 900);
   say(ME(), 'Was … war das? Ich muss es zu Ende bringen.');
+}
+
+// ---------- Jumpscares & Grusel-Ereignisse ----------
+function drawScare(style) {
+  const g = $('jumpImg').getContext('2d');
+  const R2 = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  if (style === 'mantel') {
+    R2('#8a8478', 0, 0, 48, 48); R2('#111', 0, 0, 48, 11); R2('#111', 6, 9, 36, 3);
+    R2('#000', 10, 17, 9, 14); R2('#000', 29, 17, 9, 14); R2('#d8d0c0', 13, 22, 2, 2); R2('#d8d0c0', 33, 22, 2, 2);
+    R2('#000', 15, 36, 18, 12); R2('#3a0000', 18, 40, 12, 8);
+  } else if (style === 'faceless') {
+    R2('#c8c0b0', 0, 0, 48, 48); R2('#1a1410', 0, 0, 48, 7);
+    R2('#000', 11, 22, 26, 22); R2('#2a0000', 15, 27, 18, 14); R2('#b8b0a0', 11, 22, 3, 3); R2('#b8b0a0', 34, 22, 3, 3);
+  } else {
+    R2('#bdb8aa', 0, 0, 48, 48); R2('#f2f2ea', 0, 0, 48, 8);
+    R2('#000', 9, 16, 11, 11); R2('#000', 28, 16, 11, 11); R2('#000', 13, 33, 22, 13);
+    R2('#e6ffd0', 13, 20, 3, 3); R2('#e6ffd0', 33, 20, 3, 3); R2('#3a0000', 17, 37, 14, 9);
+    R2('#8a8478', 18, 27, 2, 6); R2('#8a8478', 29, 27, 2, 5);
+  }
+  // Rauschen & Risse
+  for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'; g.fillRect(Math.random() * 48 | 0, Math.random() * 48 | 0, 1, 1); }
+  for (let i = 0; i < 3; i++) { const y = Math.random() * 48 | 0; g.fillStyle = 'rgba(120,0,0,.35)'; g.fillRect(0, y, 48, 1); }
+}
+let scaring = false;
+async function jumpscare(style = 'dion', ms = 700) {
+  if (modal || scaring || mode !== 'play') return;
+  scaring = true; drawScare(style);
+  $('jump').classList.remove('hidden'); modal = 'jump'; Snd.scream(); redFlash(); fear = 1;
+  await new Promise(r => setTimeout(r, ms));
+  $('jump').classList.add('hidden'); if (modal === 'jump') modal = null; scaring = false;
+  fearTarget = Math.max(fearTarget, 0.25);
+}
+// Schattengestalt, die kurz irgendwo steht und verschwindet, wenn man hinschaut
+const shade = makePerson({ skin: '#0d0d0d', hair: '#000', shirt: '#080808', pants: '#040404', face: 'dark', hat: 'chef' });
+shade.visible = false; scene.add(shade);
+const peekS = { t: 0, seen: 0 };
+function peek() {
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const c = NODES.filter(n => { const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz); return d > 4 && d < 10 && (dx * fx + dz * fz) / d > 0.55 && W.los(P.x, P.z, n.x, n.z); });
+  if (!c.length) return false;
+  const n = pick(c); shade.position.set(n.x, 0, n.z); shade.visible = true; peekS.t = 4; peekS.seen = 0;
+  Snd.whisper(); return true;
+}
+function updateShade(dt) {
+  if (!shade.visible) return;
+  shade.rotation.y = Math.atan2(P.x - shade.position.x, P.z - shade.position.z);
+  peekS.t -= dt;
+  const dx = shade.position.x - P.x, dz = shade.position.z - P.z, d = Math.hypot(dx, dz);
+  if ((dx * -Math.sin(P.yaw) + dz * -Math.cos(P.yaw)) / d > 0.96) peekS.seen += dt;
+  if (peekS.seen > 0.35 || peekS.t <= 0 || d < 2.5) {
+    shade.visible = false;
+    if (peekS.seen > 0.35 || d < 2.5) { Snd.sting(); fearTarget = Math.max(fearTarget, 0.45); setTimeout(() => fearTarget = Math.min(fearTarget, baseFear()), 1500); }
+  }
+}
+const baseFear = () => S.day >= 4 && S.day < 9 ? (S.day - 3) * 0.03 : 0;
+async function blackoutScare() {
+  if (!power || flashOn) return;
+  power = false; Snd.switchOff(); fearTarget = 0.5;
+  await sleep(1.4);
+  const sx = P.x - Math.sin(P.yaw) * 1.3, sz = P.z - Math.cos(P.yaw) * 1.3;
+  const show = W.los(P.x, P.z, sx, sz);
+  if (show) { shade.position.set(sx, 0, sz); shade.rotation.y = Math.atan2(P.x - sx, P.z - sz); shade.visible = true; peekS.t = 0.5; peekS.seen = -99; }
+  power = true; Snd.buzz(); if (show) Snd.sting();
+  await sleep(0.5); shade.visible = false; fearTarget = baseFear();
+}
+async function windowFace(x) {
+  const f = makePerson({ skin: '#c8c0b0', hair: '#111', shirt: '#222', pants: '#111', face: 'blank' });
+  f.position.set(x, 0, 8.7); f.rotation.y = Math.PI; scene.add(f); ghosts.push(f);
+  Snd.knock(); await sleep(0.4); Snd.sting(); fearTarget = 0.35;
+  await sleep(1.8); f.visible = false; fearTarget = 0;
+}
+let scareT = 45;
+function updateScares(dt) {
+  updateShade(dt);
+  if (finale.active || S.day < 4 || S.day > 8 || modal) return;
+  scareT -= dt; if (scareT > 0) return;
+  scareT = rand(30, 60) / (1 + (S.day - 4) * 0.25);
+  const opts = ['peek', 'knock', 'whisper', 'peek'];
+  if (S.day >= 5) opts.push('steps', 'peek');
+  if (S.day >= 6) opts.push('jump');
+  if (S.day >= 7) opts.push('blackout', 'blackout');
+  const e = pick(opts);
+  if (e === 'peek') { if (!peek()) Snd.whisper(); }
+  else if (e === 'knock') { Snd.knock(); if (Math.random() < 0.4) say(ME(), pick(['Das kam aus dem Kühlraum …', 'Hallo? Ist da jemand?'])); }
+  else if (e === 'whisper') Snd.whisper();
+  else if (e === 'steps') { for (let i = 0; i < 5; i++) setTimeout(() => Snd.step(true), i * 430); setTimeout(() => { if (Math.random() < 0.5) say(ME(), 'Da ist doch jemand hinter mir …'); }, 2300); }
+  else if (e === 'jump') jumpscare(pick(['dion', 'faceless']), 450);
+  else if (e === 'blackout') blackoutScare();
 }
 
 // ---------- Interaktion (Fadenkreuz) ----------
@@ -1062,6 +1160,8 @@ function resetDay() {
   finale.active = false; finale.cooked = false; finale.calm = false; finale.soup = null;
   scene.fog.near = 5; scene.fog.far = 20; scene.background.set('#0a120c'); scene.fog.color.set('#0a120c');
   ambBase = 0.5; lightMult = S.upg.lamps ? 1.3 : 1;
+  if (S.day >= 4 && S.day <= 8) { const k = S.day - 3; ambBase = 0.5 - k * 0.05; lightMult *= 1 - k * 0.05; scene.fog.far = 20 - k * 1.3; }
+  scareT = rand(35, 55); shade.visible = false; scaring = false; fearTarget = baseFear();
   Snd.drone(0); Snd.heart(0); Snd.music(false); musicJuke = false;
   $('sub').classList.add('hidden'); P.lockMove = false;
   R.regScreen.userData.draw(['0.00']);
@@ -1070,7 +1170,7 @@ function resetDay() {
   if (S.anbau) openAnbau(W, R);
   APP.fryer.g.visible = APP.fryer.on = S.upg.fryer;
   APP.oven.g.visible = APP.oven.on = S.upg.oven;
-  R.decor.visible = S.upg.decor;
+  R.decor.visible = S.upg.decor; R.decorCols.forEach(c => c.on = S.upg.decor);
   R.juke.visible = S.upg.juke; R.jukeCol.on = S.upg.juke;
   R.shopSign.visible = true; SCH.S.visible = false; R.R.visible = true;
   drawMenuBoard();
@@ -1192,6 +1292,8 @@ DAYS[2] = async () => {
   await sleep(2);
   say(ME(), 'Ich brauch einen neuen Koch. Ich häng ein Schild ins Fenster.');
   await taskEv('help', 'Häng das Schild „Koch gesucht“ ins Fenster (liegt an der Kasse)', 'helpSign');
+  await windowFace(-2.6);
+  await say(ME(), 'War da … gerade jemand am Fenster?');
   await goHome();
   endDay();
 };
@@ -1250,6 +1352,7 @@ DAYS[4] = async () => {
     await waitFor(() => flags.t7taken);
     await say(ME(), 'Tisch 7? Wir haben gar keinen Tisch 7 …');
     await say('DION', 'Den hab ich nicht gemacht. Ehrlich.');
+    flicker(null, 1.2); peek();
     addObj('t7', 'Wirf den Teller für „Tisch 7“ weg (Mülleimer, Küche)');
     await waitFor(() => !(P.hand && P.hand.order && P.hand.order.t7)); doneObj('t7');
   });
@@ -1349,6 +1452,7 @@ DAYS[7] = async () => {
   allow.fuse = true;
   await taskEv('fuse', 'Geh zum Sicherungskasten (Küche, linke Wand)', 'fuse');
   power = true; flashOn = false; Snd.click(); fearTarget = 0.1; Snd.drone(0.1);
+  await jumpscare('dion', 550);
   // Dion steht direkt hinter dir
   dion.root.visible = true; dion.mode = 'still';
   dion.root.position.set(P.x + Math.sin(P.yaw) * 1.0, 0, P.z + Math.cos(P.yaw) * 1.0);
@@ -1390,7 +1494,7 @@ DAYS[8] = async () => {
   power = false; Snd.slam(); fearTarget = 0.8; flashOn = false;
   await sleep(1.2);
   await say('DION', 'Du hättest nicht reingehen sollen.', 2.6);
-  Snd.scream(); redFlash();
+  await jumpscare('dion', 1000);
   await fade(1, 400);
   S.day = 9; save();
   setTimeout(() => startDay(9), 1200);
@@ -1471,7 +1575,7 @@ function updateMirrorEvent(dt) {
     mirrorGhost.position.set(P.x + Math.sin(P.yaw) * 0.9, 0, P.z + Math.cos(P.yaw) * 0.9);
     mirrorGhost.rotation.y = P.yaw + Math.PI;
     Snd.sting(); fearTarget = Math.max(fearTarget, 0.5);
-    setTimeout(() => { mirrorGhost.visible = false; fearTarget = 0.05; }, 1400);
+    setTimeout(() => { mirrorGhost.visible = false; fearTarget = 0.05; jumpscare('dion', 600); }, 1400);
   }
 }
 
@@ -1611,6 +1715,7 @@ function loop() {
       updateDion(dt);
       updateApps(dt);
       updateMirrorEvent(dt);
+      updateScares(dt);
       runWaiters();
       if (subT && GT > subT) { $('sub').classList.add('hidden'); subT = 0; }
       renderOrders();

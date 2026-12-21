@@ -460,7 +460,7 @@ export function buildRestaurant(W) {
     }
     const tname = [1, 2, 3, 4, 5, 6, 8, 9][i]; // es gibt keinen Tisch 7 …
     const num = textSprite('T' + tname, '#e8eedd', 'rgba(0,0,0,0)', 0.3); num.position.set(0, 0.82, 0); g.add(num);
-    const c = W.col(x - 0.55, x + 0.55, z - 0.55, z + 0.55); c.on = false; c.thin = true;
+    const c = W.col(x - 0.55, x + 0.55, z - 0.98, z + 0.98); c.on = false; c.thin = true; // Tisch + beide Stühle
     g.visible = false;
     refs.tables.push({ i, name: tname, g, x, z, col: c, seat: new THREE.Vector3(x, 0, z + 0.75), seat2: new THREE.Vector3(x, 0, z - 0.75), cust: null, dirty: null, active: false, num });
   });
@@ -518,7 +518,7 @@ export function buildRestaurant(W) {
   W.box(mopG, 0.05, 1.3, 0.05, mWood, 0, 0.05, 0);
   W.box(mopG, 0.3, 0.12, 0.12, mat('#c9c4a0'), 0, 0, 0);
   W.box(mopG, 0.4, 0.3, 0.4, mat('#c9b22a'), 0, 0, 0.35);
-  refs.mop = mopG;
+  refs.mop = mopG; W.col(4.35, 4.85, -2.45, -1.6);
   // Haken mit Dions Jacke
   const jacket = new THREE.Group(); jacket.position.set(4.85, 1.2, -1.2); R.add(jacket);
   W.box(jacket, 0.1, 0.7, 0.45, mat('#e9e9df'), 0, 0, 0); jacket.visible = false;
@@ -568,8 +568,9 @@ export function buildRestaurant(W) {
   refs.toilet = toilet;
 
   // ---- Deko ----
-  refs.decor = new THREE.Group(); R.add(refs.decor);
+  refs.decor = new THREE.Group(); R.add(refs.decor); refs.decorCols = [];
   for (const [x, z] of [[-4.65, 7.55], [4.6, 7.55]]) {
+    const dc = W.col(x - 0.3, x + 0.3, z - 0.3, z + 0.3); dc.on = false; dc.thin = true; refs.decorCols.push(dc);
     W.box(refs.decor, 0.4, 0.4, 0.4, mat('#7a4a2a'), x, 0, z);
     const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 0), mat('#3a7a3a', null, null, { flatShading: true })); leaf.position.set(x, 0.75, z); refs.decor.add(leaf);
   }
@@ -662,6 +663,8 @@ export function buildSchool(W) {
     W.box(S, 0.9, 0.05, 0.55, mat('#ffffff', 'wood'), x, 0.72, z);
     W.box(S, 0.05, 0.72, 0.05, mDark, x, 0, z);
     W.box(S, 0.4, 0.05, 0.4, mat('#2a4a6a'), x + 0.55, 0.44, z);
+    for (const lx of [-0.17, 0.17]) for (const lz of [-0.17, 0.17]) W.box(S, 0.04, 0.44, 0.04, mDark, x + 0.55 + lx, 0, z + lz);
+    W.col(x - 0.45, x + 0.77, z - 0.3, z + 0.3);
   }
   // Zeugnis auf dem Pult
   const report = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32), mat('#f4f2e6')); report.rotation.x = -Math.PI / 2; report.position.set(ox - 8.0, 0.81, 8); S.add(report);
