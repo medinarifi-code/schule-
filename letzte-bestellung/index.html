@@ -44,7 +44,7 @@
   #topLeft { position: absolute; left: calc(14px + env(safe-area-inset-left)); top: 12px; }
   #soundBtn { pointer-events: auto; background: none; border: 0; color: #e8eedd; font: inherit; font-size: 13px; font-weight: bold;
     letter-spacing: 1px; cursor: pointer; padding: 4px 2px; }
-  #objectives { margin-top: 6px; background: rgba(0,0,0,.55); border-left: 4px solid #b3261e; padding: 7px 12px 7px 10px; max-width: 46vw; }
+  #objectives { margin-top: 6px; background: rgba(0,0,0,.35); border-left: 4px solid #b3261e; padding: 7px 12px 7px 10px; max-width: 46vw; }
   #objectives:empty { display: none; }
   .obj { font-size: 13px; font-weight: bold; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .obj::before { content: "☐ "; }
@@ -122,7 +122,7 @@
     #loadTxt { display: none; }
     #menuName b { font-size: 18px; }
     .obj { font-size: 11px; }
-    #objectives { max-width: 52vw; }
+    #objectives { max-width: 40vw; padding: 4px 8px; }
     #subText { font-size: 15px; }
     #prompt { font-size: 13px; top: 58%; }
     #money { font-size: 18px; }
@@ -275,6 +275,6 @@
 <div id="rotate"><div class="ph"></div><b>Bitte dreh dein Handy ins Querformat</b><small>Das Spiel läuft nur quer.</small></div>
 <div id="err">Dein Browser kann leider kein 3D (WebGL). Probiere Chrome oder Safari oder aktualisiere dein Gerät.</div>
 
-<script type="module" src="game.js?v=47"></script>
+<script type="module" src="game.js?v=48"></script>
 </body>
 </html>

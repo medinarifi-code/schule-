@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=47';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=47';
+import { Snd } from './audio.js?v=48';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=48';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -301,11 +301,13 @@ let modal = null, mode = 'menu';
 const hud = $('hud');
 let objs = [];
 function addObj(id, text) { objs = objs.filter(o => o.id !== id); objs.push({ id, text, done: false, isNew: true }); renderObjs(); }
-function doneObj(id) { const o = objs.find(o => o.id === id); if (o && !o.done) { o.done = true; Snd.click(); renderObjs(); } }
+function doneObj(id) { const o = objs.find(o => o.id === id); if (o && !o.done) { o.done = true; o.doneAt = performance.now(); Snd.click(); renderObjs(); setTimeout(renderObjs, 1900); } }
 function objText(id, text) { const o = objs.find(o => o.id === id); if (o && o.text !== text) { o.text = text; renderObjs(); } }
 function renderObjs() {
-  // nur die letzten 6 zeigen
-  const list = objs.slice(-6);
+  // Erledigte Aufgaben verschwinden nach kurzer Zeit, damit die Sicht frei bleibt
+  const now = performance.now();
+  objs = objs.filter(o => !o.done || now - o.doneAt < 1800);
+  const list = objs.slice(-3);
   $('objectives').innerHTML = list.map(o => `<div class="obj${o.done ? ' done' : ''}${o.isNew ? ' new' : ''}">${o.text}</div>`).join('');
   objs.forEach(o => o.isNew = false);
 }
