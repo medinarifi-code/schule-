@@ -102,6 +102,7 @@ export const Snd = {
   step(soft) { burst(0.06, soft ? 0.05 : 0.1, 'lowpass', 500 + Math.random() * 300); },
   click() { tone(1800, 0.03, 'square', 0.15); burst(0.03, 0.15, 'highpass', 2000); },
   ding() { tone(1568, 0.9, 'sine', 0.25); tone(2093, 0.7, 'sine', 0.12, 0.01); },
+  chime() { for (let i = 0; i < 4; i++) tone(2637 + (i % 2) * 320, 0.35, 'triangle', 0.07, i * 0.09); },
   bell() { tone(1318, 0.6, 'triangle', 0.18); tone(1760, 0.6, 'triangle', 0.14, 0.12); },
   cash() { tone(2600, 0.06, 'square', 0.12); burst(0.12, 0.2, 'bandpass', 3000, 0.05, 3); tone(1975, 0.5, 'sine', 0.2, 0.12); },
   pop() { tone(500, 0.08, 'sine', 0.2, 0, 400); },

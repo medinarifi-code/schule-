@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=41';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=41';
+import { Snd } from './audio.js?v=42';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=42';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -544,7 +544,7 @@ W.addIA(R.register, () => {
   Snd.cash(); toast(`+${sum} €` + (c.tip ? ` (Trinkgeld ${c.tip} €)` : ''));
   updateMoney();
   c.sayLine(c.kind === 'faceless' ? pick(['…', 'Danke.']) : pick(['Hat super geschmeckt!', 'Stimmt so.', 'Gerne wieder!', 'Lecker war\'s.', 'Danke, tschüss!']));
-  c.leave([[-1.0, 2.0], [0, 7.0], [0, 9.6], [0, 13]]);
+  c.leave(pathOutFrom(c.g.position.x, c.g.position.z));
   day.served++;
   payQueue.forEach((q, i) => { if (q.state === 'waitPay') q.queueTo(i); });
 });
@@ -586,7 +586,7 @@ TABLES.forEach(t => {
 function setupTables() {
   TABLES.forEach((t, i) => {
     const active = i < 5 ? i < S.upg.tables : i < 8 ? S.anbau : (i - 8) < (S.upg.terrace || 0);
-    t.active = active; t.g.visible = active; t.col.on = active;
+    t.active = active; t.g.visible = active; t.col.on = active; NAV.dirty = true;
   });
 }
 function freeTable() {
@@ -611,20 +611,72 @@ const GREET = ['Morgen.', 'Hallo!', 'Ist hier noch frei?', 'Riecht gut hier.', '
 const ORDER_LINES = ['Einmal {d}, bitte.', 'Ich nehm {d}.', '{d}. Und schnell bitte.', 'Habt ihr {d}? Dann das.', 'Für mich {d}.'];
 const CREEPY = ['Ist es hier immer so kalt?', 'Der Koch … kommt mir bekannt vor.', 'Mein Opa hat hier früher gegessen. Damals, bevor das passiert ist.', 'Hört ihr das Klopfen auch?', 'Warum gibt es keinen Tisch 7?', 'Früher hieß der Laden auch schon Sonne, oder?'];
 const FACELESS = ['Tisch sieben ist reserviert.', 'Er wartet schon so lange.', 'Es ist so kalt hier.', 'Mach die Bestellung fertig.', 'Wir sind wegen ihm hier.'];
-// Wege: Gastraum / Anbau / Terrasse
-const zoneOf = (t) => t.z > 8 ? 'terrace' : t.x > 5 ? 'anbau' : 'main';
-function pathIn(t, sx) {
-  if (zoneOf(t) === 'terrace') return [[sx, 11.6], [t.x, 11.6], [t.seat.x, t.seat.z]];
-  return [[sx, 9.6], [0, 7.0], ...(zoneOf(t) === 'anbau' ? [[5.7, 7.0]] : []), [t.x, 7.0], [t.seat.x, t.seat.z]];
+// ---------- Wegfindung für Gäste (Raster + A*, dann geglättet) ----------
+const NAV = { x0: -5.6, z0: -0.4, cs: 0.2, nx: 92, nz: 80, grid: null, dirty: true, r: 0.27 };
+function navBuild() {
+  const { x0, z0, cs, nx, nz, r } = NAV, g = new Uint8Array(nx * nz);
+  for (const c of W.colliders) {
+    if (!c.on || c === R.doorBlock || c === R.coldCol) continue;
+    const i0 = Math.max(0, Math.ceil((c.x0 - r - x0) / cs - 0.5)), i1 = Math.min(nx - 1, Math.floor((c.x1 + r - x0) / cs - 0.5));
+    const j0 = Math.max(0, Math.ceil((c.z0 - r - z0) / cs - 0.5)), j1 = Math.min(nz - 1, Math.floor((c.z1 + r - z0) / cs - 0.5));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * nx + i] = 1;
+  }
+  NAV.grid = g; NAV.dirty = false;
 }
-function pathToHall(t) { // vom Platz bis in den Gastraum (0, 7)
-  if (zoneOf(t) === 'terrace') return [[t.x, 11.6], [0, 11.6], [0, 9.6], [0, 7.0]];
-  return [[t.x, 7.0], ...(zoneOf(t) === 'anbau' ? [[5.7, 7.0]] : []), [0, 7.0]];
+const navC = (k) => [NAV.x0 + (k % NAV.nx + 0.5) * NAV.cs, NAV.z0 + (Math.floor(k / NAV.nx) + 0.5) * NAV.cs];
+function navCell(x, z) { const i = Math.floor((x - NAV.x0) / NAV.cs), j = Math.floor((z - NAV.z0) / NAV.cs); return (i < 0 || j < 0 || i >= NAV.nx || j >= NAV.nz) ? -1 : j * NAV.nx + i; }
+function navSnap(x, z) {
+  const i = clamp(Math.floor((x - NAV.x0) / NAV.cs), 0, NAV.nx - 1), j = clamp(Math.floor((z - NAV.z0) / NAV.cs), 0, NAV.nz - 1);
+  let best = -1, bd = 1e9;
+  for (let rr = 0; rr <= 8 && best < 0; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue;
+    const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= NAV.nx || jj >= NAV.nz) continue;
+    const k = jj * NAV.nx + ii; if (NAV.grid[k]) continue;
+    const [cx, cz] = navC(k), d = (cx - x) ** 2 + (cz - z) ** 2; if (d < bd) { bd = d; best = k; }
+  }
+  return best;
 }
-function pathOut(t) {
-  if (zoneOf(t) === 'terrace') return [[t.x, 11.6], [t.x + (t.x < 0 ? -1 : 1), 14]];
-  return [...pathToHall(t), [0, 9.6], [0, 13]];
+function navClear(ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.08);
+  for (let s = 1; s < n; s++) { const k = navCell(ax + (bx - ax) * s / n, az + (bz - az) * s / n); if (k < 0 || NAV.grid[k]) return false; }
+  return true;
 }
+function navPath(ax, az, bx, bz) {
+  if (NAV.dirty || !NAV.grid) navBuild();
+  const sK = navSnap(ax, az), eK = navSnap(bx, bz);
+  if (sK < 0 || eK < 0) return [[bx, bz]];
+  const nx = NAV.nx, N = nx * NAV.nz, gS = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const [ex, ez] = navC(eK), h = (k) => { const [x, z] = navC(k); return Math.hypot(x - ex, z - ez); };
+  const heap = [[h(sK), sK]]; gS[sK] = 0;
+  const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  let found = false;
+  while (heap.length) {
+    const [, k] = pop(); if (done[k]) continue; done[k] = 1;
+    if (k === eK) { found = true; break; }
+    const i = k % nx, j = (k - i) / nx;
+    for (const [di, dj, c] of D) {
+      const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= NAV.nz) continue;
+      const kk = jj * nx + ii; if (NAV.grid[kk] || done[kk]) continue;
+      if (di && dj && (NAV.grid[j * nx + ii] || NAV.grid[jj * nx + i])) continue; // keine Ecken schneiden
+      const ng = gS[k] + c * NAV.cs; if (ng < gS[kk]) { gS[kk] = ng; from[kk] = k; push([ng + h(kk), kk]); }
+    }
+  }
+  if (!found) return [[bx, bz]];
+  const cells = []; for (let k = eK; k >= 0; k = from[k]) cells.push(navC(k)); cells.reverse();
+  // Glätten: so weit wie möglich geradeaus laufen
+  const out = []; let a = 0;
+  while (a < cells.length - 1) { let b = cells.length - 1; while (b > a + 1 && !navClear(cells[a][0], cells[a][1], cells[b][0], cells[b][1])) b--; out.push(cells[b]); a = b; }
+  if (out.length && navClear(ax, az, out[0][0], out[0][1]) === false) out.unshift(cells[0]);
+  out.push([bx, bz]);
+  return out;
+}
+const approach = (t) => [t.seat.x, t.seat.z + 0.62];
+const exitPoint = (x) => [x < -2 ? -3 : x > 3 ? 3 : rand(-0.4, 0.4), 13.5];
+function pathIn(t, sx, sz) { const [ax, az] = approach(t); return [...navPath(sx, sz, ax, az), [t.seat.x, t.seat.z]]; }
+function pathOutFrom(x, z) { const [ex, ez] = exitPoint(x); return navPath(x, z, ex, ez); }
+function pathOut(t) { const [ax, az] = approach(t); return [[ax, az], ...pathOutFrom(ax, az)]; }
 class Customer {
   constructor(table, kind = 'normal') {
     this.kind = kind; this.table = table; table.cust = this;
@@ -642,7 +694,7 @@ class Customer {
     this.bubble = textSprite('', '#ffe27a'); this.bubble.visible = false; this.g.add(this.bubble); this.bubble.position.y = 2.05;
     this.state = 'walk'; this.path = []; this.sitting = false; this.pat = 0; this.patMax = 1; this.t = 0;
     this.drink = kind === 'normal' && Math.random() < 0.6 ? pick(drinkList()) : null;
-    this.go(pathIn(table, this.g.position.x), () => this.sit());
+    this.go(pathIn(table, this.g.position.x, this.g.position.z), () => this.sit());
     this.ia = W.addIA(this.g, () => this.label(), () => this.use());
     custs.push(this);
   }
@@ -708,7 +760,7 @@ class Customer {
     const [x, z] = PAY_SPOTS[Math.min(i, PAY_SPOTS.length - 1)];
     const st = this.state;
     const keep = this.pat;
-    this.go([[x, z]], () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = keep; });
+    this.go(navPath(this.g.position.x, this.g.position.z, x, z), () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = keep; });
     this.state = 'toRegister';
   }
   finishEating() {
@@ -721,7 +773,7 @@ class Customer {
     const [qx, qz] = PAY_SPOTS[Math.min(idx, PAY_SPOTS.length - 1)];
     if (this.glass) { scene.remove(this.glass); this.glass = null; }
     if (this.drinkOrder && this.drinkOrder.status !== 'served') this.drinkOrder.void = true;
-    const path = [...pathToHall(t), [-4.3, 7.0], [-4.3, qz], [qx, qz]];
+    const [ax, az] = approach(t); const path = [[ax, az], ...navPath(ax, az, qx, qz)];
     this.go(path, () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = this.patMax = 70; });
     this.state = 'toRegister';
   }
@@ -733,7 +785,7 @@ class Customer {
     this.sayLine(this.kind === 'faceless' ? '…' : pick(['Das dauert mir zu lange!', 'Ich geh woanders hin.', 'Unglaublich …', 'Na toll.']));
     const i = payQueue.indexOf(this); if (i >= 0) payQueue.splice(i, 1);
     const t = this.table;
-    this.leave(this.state === 'waitPay' ? [[-1.0, 2.0], [0, 7.0], [0, 9.6], [0, 13]] : pathOut(t));
+    this.leave(this.state === 'waitPay' || this.state === 'toRegister' ? pathOutFrom(this.g.position.x, this.g.position.z) : pathOut(t));
     day.lost++; Snd.error();
     payQueue.forEach((q, j) => { if (q.state === 'waitPay') q.queueTo(j); });
   }
@@ -798,6 +850,11 @@ function updateCustomers(dt) {
   let near = custs.some(c => Math.abs(c.g.position.x) < 1.6 && Math.abs(c.g.position.z - 8) < 1.6) || (dion.root.visible && Math.abs(dion.root.position.x) < 1.6 && Math.abs(dion.root.position.z - 8) < 1.6) || flags.doorOpen || doorS.open;
   const tgt = near ? -1.3 : 0; R.door.rotation.y += (tgt - R.door.rotation.y) * Math.min(1, dt * 5);
   R.doorBlock.on = R.door.rotation.y > -1.0;
+  // Türglocke bimmelt beim Öffnen
+  const isOpen = R.door.rotation.y < -0.25;
+  if (isOpen && !doorS.wasOpen) { doorS.bellT = 1.2; Snd.chime(); }
+  doorS.wasOpen = isOpen;
+  if (doorS.bellT > 0) { doorS.bellT -= dt; R.doorBell.rotation.z = Math.sin(doorS.bellT * 22) * 0.5 * doorS.bellT; }
   // Schild dreht sich
   if (signAnim.t > 0) {
     signAnim.t = Math.max(0, signAnim.t - dt); const p = 1 - signAnim.t / 0.45;
@@ -1089,7 +1146,7 @@ function updateInteract(dt) {
 }
 
 // ---------- Weitere Objekte ----------
-const doorS = { open: false };
+const doorS = { open: false, wasOpen: false, bellT: 0 };
 const signAnim = { t: 0, open: false, drawn: true };
 function drawSign(open) { R.sign.userData.draw([open ? 'GEÖFFNET' : 'GESCHLOSSEN'], open ? { fg: '#6aff7a', bg: '#102a14' } : { fg: '#ff5a4a', bg: '#2a1a1a' }); }
 function flipSign(open) { signAnim.t = 0.45; signAnim.open = open; signAnim.drawn = false; Snd.click(); }
@@ -1249,6 +1306,7 @@ function resetDay() {
   // Ausbau-Stufe
   setupTables();
   if (S.anbau) openAnbau(W, R);
+  NAV.dirty = true;
   APP.fryer.g.visible = APP.fryer.on = S.upg.fryer;
   APP.oven.g.visible = APP.oven.on = S.upg.oven;
   R.decor.visible = S.upg.decor; R.decorCols.forEach(c => c.on = S.upg.decor);
