@@ -383,7 +383,7 @@ function updateLights(dt) {
     if (on && l.group !== 'street' && dist2(P.x, P.z, l.light.position.x, l.light.position.z) < 6) anyNear = 1;
   }
   const lit = power && (groupOn.main || groupOn.kitchen);
-  R.amb.intensity = (lit ? ambBase : 0.1);
+  R.amb.intensity = (lit ? ambBase : (S.day === 1 ? 0.22 : 0.1));
   R.hemi.intensity = lit ? 0.35 : 0.06;
   flash.intensity = flashOn ? 12 : 0;
   Snd.hum(anyNear && power ? 1 : 0);
