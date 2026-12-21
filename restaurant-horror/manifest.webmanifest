@@ -1,0 +1,14 @@
+{
+  "name": "Letzte Bestellung",
+  "short_name": "Letzte Bestellung",
+  "description": "Ein Restaurant-Horrorspiel",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#050805",
+  "icons": [
+    { "src": "../lava-rush-3d/icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}
