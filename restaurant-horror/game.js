@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=45';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=45';
+import { Snd } from './audio.js?v=46';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=46';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
