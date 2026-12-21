@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=40';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=40';
+import { Snd } from './audio.js?v=41';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=41';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -23,6 +23,11 @@ const STYLES = { m: ['short', 'buzz', 'curly'], f: ['long', 'ponytail', 'bun'] }
 const STYLE_NAMES = { short: 'KURZ', buzz: 'RASPEL', curly: 'LOCKEN', long: 'LANG', ponytail: 'ZOPF', bun: 'DUTT' };
 const SHIRTS = ['#3a5a7a', '#7a2a2a', '#2a5a3a', '#5a5a5a', '#d9d9cf', '#5a3a7a'];
 const PRICES = { Suppe: 6, Burger: 9, Pommes: 5, Pizza: 12 };
+const DRINKS = { Wasser: 2, Cola: 3, Saft: 3, Kaffee: 3 };
+const DRINK_COL = { Wasser: '#bfe8f0', Cola: '#2a120a', Saft: '#f0a020', Kaffee: '#3a2010' };
+const drinkList = () => ['Wasser', 'Cola', 'Saft', ...(S.upg.coffee ? ['Kaffee', 'Kaffee'] : [])];
+const BEAUTY = ['cloth', 'flowers', 'paint', 'floor', 'pics', 'fairy'];
+const beautyMult = () => 1 + 0.08 * BEAUTY.filter(k => S.upg[k]).length;
 const SHORT = { Suppe: 'SUPPE', Burger: 'BURGER', Pommes: 'POMMES', Pizza: 'PIZZA' };
 
 // ---------- Spielstand ----------
@@ -274,7 +279,7 @@ function setHand(item) {
 }
 function updateHandHUD() {
   const h = P.hand; let t = '';
-  if (h) t = 'IN DER HAND: ' + (h.type === 'plate' ? (h.order.dish + (h.order.table ? ' (T' + h.order.table.name + ')' : h.order.t7 ? ' (T7?)' : '')) : h.type === 'dirty' ? 'Schmutziger Teller' : h.type === 'mop' ? 'Mopp' : h.name);
+  if (h) t = 'IN DER HAND: ' + (h.type === 'plate' ? (h.order.dish + (h.order.table ? ' (T' + h.order.table.name + ')' : h.order.t7 ? ' (T7?)' : '')) : h.type === 'dirty' ? 'Schmutziger Teller' : h.type === 'mop' ? 'Mopp' : h.type === 'drink' ? h.drink + ' (T' + h.order.table.name + ')' : h.name);
   if (inv.size) t += (t ? ' · ' : '') + 'TASCHE: ' + [...inv].join(', ');
   $('hand').textContent = t;
 }
@@ -385,6 +390,7 @@ function updateLights(dt) {
   const lit = power && (groupOn.main || groupOn.kitchen);
   R.amb.intensity = (lit ? ambBase : darkAmb);
   R.hemi.intensity = lit ? 0.35 : darkHemi;
+  R.fairy.visible = !!S.upg.fairy && lit && groupOn.main;
   flash.intensity = flashOn ? 12 : 0;
   Snd.hum(anyNear && power ? 1 : 0);
 }
@@ -394,9 +400,9 @@ let flashOn = false;
 let orders = [], custs = [], passPlates = [], spills = [], ghosts = [];
 let nextOrderId = 1;
 const menuDishes = () => ['Suppe', 'Burger', ...(S.upg.fryer ? ['Pommes'] : []), ...(S.upg.oven ? ['Pizza'] : [])];
-function drawMenuBoard() { R.menuBoard.userData.draw(['SPEISEKARTE', ...menuDishes().map(d => (d + '         ').slice(0, 8) + PRICES[d] + ' €')]); }
+function drawMenuBoard() { R.menuBoard.userData.draw(['SPEISEKARTE', ...menuDishes().map(d => (d + '         ').slice(0, 8) + PRICES[d] + ' €'), 'GETRÄNKE 2-3 €']); }
 function renderOrders() {
-  const st = { new: 'NEU', dion: 'BEI DION', cooking: 'KOCHT', ready: 'FERTIG', carried: 'UNTERWEGS' };
+  const st = { new: 'NEU', dion: 'BEI DION', cooking: 'KOCHT', ready: 'FERTIG', carried: 'UNTERWEGS', bar: 'AN DER BAR' };
   const html = orders.filter(o => !o.void && o.status !== 'served' && o.table).map(o => `T${o.table.name} ${o.dish.toUpperCase()} – ${st[o.status] || ''}`).join('<br>');
   const el = $('orders'); if (el.innerHTML !== html) el.innerHTML = html;
 }
@@ -503,14 +509,16 @@ function addPassPlate(order) {
 }
 
 // Spüle, Mülleimer, Mopp, Kasse
-W.addIA(R.sink, () => P.hand && P.hand.type === 'dirty' ? 'Teller spülen' : null, () => { setHand(null); Snd.water(); }, 1.2);
+W.addIA(R.sink, () => P.hand && P.hand.type === 'dirty' ? 'Teller spülen' : P.hand && P.hand.type === 'drink' ? 'Glas ausschütten' : null, () => { if (P.hand && P.hand.type === 'drink') dropDrink(); setHand(null); Snd.water(); }, 1.2);
 W.addIA(R.bin, () => {
   if (!P.hand) return null;
   if (P.hand.type === 'plate' && P.hand.order.special) return '!Die Suppe brauchst du noch!';
   if (P.hand.type === 'plate' || P.hand.type === 'dirty') return 'Wegwerfen';
+  if (P.hand.type === 'drink') return 'Getränk wegschütten';
   return null;
 }, () => {
   const h = P.hand;
+  if (h.type === 'drink') { dropDrink(); setHand(null); Snd.water(); return; }
   if (h.type === 'plate' && h.order && !h.order.void && !h.order.t7 && !h.order.special && h.order.cust && h.order.cust.state === 'waitFood') h.order.status = 'new';
   if (h.type === 'plate' && h.order.special) return;
   setHand(null); Snd.plate();
@@ -521,7 +529,7 @@ W.addIA(R.mop, () => !P.hand ? 'Mopp nehmen' : P.hand.type === 'mop' ? 'Mopp zur
   Snd.click();
 });
 const payQueue = [];
-const PAY_SPOTS = [[-3.3, 2.0], [-2.4, 2.15], [-1.5, 2.3]];
+const PAY_SPOTS = [[-3.3, 2.2], [-2.4, 2.33], [-1.5, 2.46]];
 W.addIA(R.register, () => {
   const c = payQueue.find(q => q.state === 'waitPay');
   if (c) return `Kassieren (${c.price + c.tip} €)`;
@@ -541,6 +549,29 @@ W.addIA(R.register, () => {
   payQueue.forEach((q, i) => { if (q.state === 'waitPay') q.queueTo(i); });
 });
 
+// Bar: Getränke einschenken
+function makeDrink(name) {
+  const g = new THREE.Group();
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.14, 7), new THREE.MeshLambertMaterial({ color: '#d8f0f0', transparent: true, opacity: 0.45 }));
+  glass.position.y = 0.07; g.add(glass);
+  const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, name === 'Kaffee' ? 0.06 : 0.11, 7), new THREE.MeshLambertMaterial({ color: DRINK_COL[name] || '#888' }));
+  liq.position.y = name === 'Kaffee' ? 0.035 : 0.06; g.add(liq);
+  if (name === 'Kaffee') { glass.scale.set(1.3, 0.55, 1.3); glass.position.y = 0.04; liq.scale.set(1.3, 1, 1.3); const h = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), new THREE.MeshLambertMaterial({ color: '#e8e8e0' })); h.position.set(0.065, 0.045, 0); g.add(h); }
+  return g;
+}
+const pendingDrink = () => orders.find(o => o.drink && o.status === 'bar' && !o.void && o.cust && custs.includes(o.cust));
+function dropDrink() { const o = P.hand && P.hand.order; if (o && o.status === 'carried' && !o.void) o.status = 'bar'; }
+W.addIA(R.bar, () => {
+  const o = pendingDrink();
+  if (P.hand) return P.hand.type === 'drink' ? '!Bring das Getränk zu T' + P.hand.order.table.name : null;
+  if (!o) return '!Bar – gerade will niemand etwas trinken';
+  return `${o.dish} einschenken (T${o.table.name})`;
+}, () => {
+  const o = pendingDrink(); if (!o || P.hand) return;
+  o.status = 'carried';
+  setHand({ type: 'drink', drink: o.dish, order: o, mesh: makeDrink(o.dish) }); Snd.water();
+}, 0.9);
+
 // Tische
 TABLES.forEach(t => {
   t.ia = W.addIA(t.g, () => {
@@ -554,7 +585,7 @@ TABLES.forEach(t => {
 });
 function setupTables() {
   TABLES.forEach((t, i) => {
-    const active = i < 5 ? i < S.upg.tables : S.anbau;
+    const active = i < 5 ? i < S.upg.tables : i < 8 ? S.anbau : (i - 8) < (S.upg.terrace || 0);
     t.active = active; t.g.visible = active; t.col.on = active;
   });
 }
@@ -580,6 +611,20 @@ const GREET = ['Morgen.', 'Hallo!', 'Ist hier noch frei?', 'Riecht gut hier.', '
 const ORDER_LINES = ['Einmal {d}, bitte.', 'Ich nehm {d}.', '{d}. Und schnell bitte.', 'Habt ihr {d}? Dann das.', 'Für mich {d}.'];
 const CREEPY = ['Ist es hier immer so kalt?', 'Der Koch … kommt mir bekannt vor.', 'Mein Opa hat hier früher gegessen. Damals, bevor das passiert ist.', 'Hört ihr das Klopfen auch?', 'Warum gibt es keinen Tisch 7?', 'Früher hieß der Laden auch schon Sonne, oder?'];
 const FACELESS = ['Tisch sieben ist reserviert.', 'Er wartet schon so lange.', 'Es ist so kalt hier.', 'Mach die Bestellung fertig.', 'Wir sind wegen ihm hier.'];
+// Wege: Gastraum / Anbau / Terrasse
+const zoneOf = (t) => t.z > 8 ? 'terrace' : t.x > 5 ? 'anbau' : 'main';
+function pathIn(t, sx) {
+  if (zoneOf(t) === 'terrace') return [[sx, 11.6], [t.x, 11.6], [t.seat.x, t.seat.z]];
+  return [[sx, 9.6], [0, 7.0], ...(zoneOf(t) === 'anbau' ? [[5.7, 7.0]] : []), [t.x, 7.0], [t.seat.x, t.seat.z]];
+}
+function pathToHall(t) { // vom Platz bis in den Gastraum (0, 7)
+  if (zoneOf(t) === 'terrace') return [[t.x, 11.6], [0, 11.6], [0, 9.6], [0, 7.0]];
+  return [[t.x, 7.0], ...(zoneOf(t) === 'anbau' ? [[5.7, 7.0]] : []), [0, 7.0]];
+}
+function pathOut(t) {
+  if (zoneOf(t) === 'terrace') return [[t.x, 11.6], [t.x + (t.x < 0 ? -1 : 1), 14]];
+  return [...pathToHall(t), [0, 9.6], [0, 13]];
+}
 class Customer {
   constructor(table, kind = 'normal') {
     this.kind = kind; this.table = table; table.cust = this;
@@ -596,8 +641,8 @@ class Customer {
     this.price = PRICES[this.dish]; this.tip = 0;
     this.bubble = textSprite('', '#ffe27a'); this.bubble.visible = false; this.g.add(this.bubble); this.bubble.position.y = 2.05;
     this.state = 'walk'; this.path = []; this.sitting = false; this.pat = 0; this.patMax = 1; this.t = 0;
-    const toSeat = table.x > 5 ? [[5.7, 7.0], [table.x, 7.0], [table.seat.x, table.seat.z]] : [[table.x, 7.0], [table.seat.x, table.seat.z]];
-    this.go([[this.g.position.x, 9.6], [0, 7.0], ...toSeat], () => this.sit());
+    this.drink = kind === 'normal' && Math.random() < 0.6 ? pick(drinkList()) : null;
+    this.go(pathIn(table, this.g.position.x), () => this.sit());
     this.ia = W.addIA(this.g, () => this.label(), () => this.use());
     custs.push(this);
   }
@@ -613,6 +658,10 @@ class Customer {
     }
   }
   label() {
+    if (P.hand && P.hand.type === 'drink') {
+      if (P.hand.order.cust === this && ['waitFood', 'eat'].includes(this.state)) return 'Getränk servieren: ' + P.hand.drink;
+      if (['waitOrder', 'waitFood', 'eat'].includes(this.state)) return '!Das Getränk ist für T' + P.hand.order.table.name;
+    }
     switch (this.state) {
       case 'waitOrder': return 'Bestellung aufnehmen';
       case 'waitFood':
@@ -624,14 +673,23 @@ class Customer {
     return null;
   }
   use() {
+    if (P.hand && P.hand.type === 'drink' && P.hand.order.cust === this && ['waitFood', 'eat'].includes(this.state)) {
+      const o = P.hand.order; o.status = 'served'; setHand(null); Snd.plate();
+      this.glass = makeDrink(o.dish); this.glass.position.set(this.table.x - 0.28, 0.775, this.table.z + 0.3); scene.add(this.glass); linkIA(this.glass, this.ia);
+      this.price += DRINKS[o.dish]; this.pat = Math.min(this.patMax, this.pat + this.patMax * 0.25);
+      this.sayLine(pick(['Danke!', 'Perfekt.', 'Genau richtig.', 'Ah, endlich was zu trinken.']));
+      return;
+    }
     if (this.state === 'waitOrder') {
       const o = { id: nextOrderId++, cust: this, table: this.table, dish: this.dish, status: 'new' };
       orders.push(o); this.order = o;
+      if (this.drink) { this.drinkOrder = { id: nextOrderId++, cust: this, table: this.table, dish: this.drink, drink: true, status: 'bar' }; orders.push(this.drinkOrder); }
       if (this.kind === 'normal' && S.day >= 6 && Math.random() < 0.25) { setFace(this.g, 'dark'); Snd.sting(); fearTarget = Math.max(fearTarget, 0.4); setTimeout(() => { setFace(this.g, this.faceStyle || 'normal'); fearTarget = baseFear(); }, 450); }
       if (this.kind === 'faceless' && Math.random() < 0.2) setTimeout(() => jumpscare('faceless', 500), 1200);
       if (this.kind === 'mantel') { this.sayLine('Die Suppe. Wie immer. Die von Dion.'); fire('mantelOrdered'); }
       else if (this.kind === 'faceless') this.sayLine(Math.random() < 0.5 ? pick(FACELESS) : this.dish + '.');
-      else this.sayLine(pick(ORDER_LINES).replace('{d}', this.dish === 'Pommes' ? 'Pommes' : this.dish === 'Suppe' ? 'die Suppe' : 'einen ' + this.dish).replace('einen Pizza', 'eine Pizza'));
+      else this.sayLine(pick(ORDER_LINES).replace('{d}', this.dish === 'Pommes' ? 'Pommes' : this.dish === 'Suppe' ? 'die Suppe' : 'einen ' + this.dish).replace('einen Pizza', 'eine Pizza') + (this.drink ? ' Und ' + ({ Wasser: 'ein Wasser', Cola: 'eine Cola', Saft: 'einen Saft', Kaffee: 'einen Kaffee' })[this.drink] + '.' : ''));
+      if (this.drink && !flags.barHint) { flags.barHint = true; setTimeout(() => toast('Getränke gibt es an der BAR hinter der Theke!'), 2500); }
       this.state = 'waitFood'; this.pat = this.patMax = (S.dion ? 120 : 110) * (S.upg.juke ? 1.25 : 1);
       Snd.click();
       if (S.day <= 3 && !flags.cookHint) { flags.cookHint = true; toast(`Gib die Bestellung an der Durchreiche an ${COOK()}!`); }
@@ -640,7 +698,7 @@ class Customer {
       this.plate = makeDish(this.dish); this.plate.position.set(this.table.x, 0.775, this.table.z + 0.22); scene.add(this.plate); linkIA(this.plate, this.ia);
       const frac = this.pat / this.patMax;
       const dirt = spills.length;
-      this.tip = Math.max(0, Math.round(this.price * (0.05 + 0.4 * frac) * (S.upg.decor ? 1.3 : 1) - dirt));
+      this.tip = Math.max(0, Math.round(this.price * (0.05 + 0.4 * frac) * (S.upg.decor ? 1.3 : 1) * beautyMult() - dirt));
       if (this.kind === 'mantel') { fire('mantelServed'); this.sayLine('Er hat sich kein bisschen verändert.'); this.state = 'vanish'; this.t = 0; return; }
       if (this.kind !== 'faceless') this.sayLine(pick(['Danke!', 'Sieht lecker aus.', 'Endlich.', 'Mmh!', 'Super, danke.']));
       this.state = 'eat'; this.t = rand(7, 10);
@@ -661,7 +719,9 @@ class Customer {
     this.freeSeat();
     const t = this.table; const idx = payQueue.length; payQueue.push(this);
     const [qx, qz] = PAY_SPOTS[Math.min(idx, PAY_SPOTS.length - 1)];
-    const path = [[t.x, 7.0], ...(t.x > 5 ? [[5.7, 7.0]] : []), [-4.3, 7.0], [-4.3, qz], [qx, qz]];
+    if (this.glass) { scene.remove(this.glass); this.glass = null; }
+    if (this.drinkOrder && this.drinkOrder.status !== 'served') this.drinkOrder.void = true;
+    const path = [...pathToHall(t), [-4.3, 7.0], [-4.3, qz], [qx, qz]];
     this.go(path, () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = this.patMax = 70; });
     this.state = 'toRegister';
   }
@@ -669,14 +729,15 @@ class Customer {
   leave(path) { this.freeSeat(); this.bubble.visible = false; this.state = 'leave'; this.path = path.map(p => new THREE.Vector3(p[0], 0, p[1])); this.sitting = false; this.then = () => this.remove(); }
   angry() {
     if (this.order) this.order.void = true;
+    if (this.drinkOrder) this.drinkOrder.void = true;
     this.sayLine(this.kind === 'faceless' ? '…' : pick(['Das dauert mir zu lange!', 'Ich geh woanders hin.', 'Unglaublich …', 'Na toll.']));
     const i = payQueue.indexOf(this); if (i >= 0) payQueue.splice(i, 1);
     const t = this.table;
-    this.leave(this.state === 'waitPay' ? [[-1.0, 2.0], [0, 7.0], [0, 9.6], [0, 13]] : [[t.x, 7.0], ...(t.x > 5 ? [[5.7, 7.0]] : []), [0, 7.0], [0, 9.6], [0, 13]]);
+    this.leave(this.state === 'waitPay' ? [[-1.0, 2.0], [0, 7.0], [0, 9.6], [0, 13]] : pathOut(t));
     day.lost++; Snd.error();
     payQueue.forEach((q, j) => { if (q.state === 'waitPay') q.queueTo(j); });
   }
-  remove() { scene.remove(this.g); if (this.plate) scene.remove(this.plate); const i = custs.indexOf(this); if (i >= 0) custs.splice(i, 1); this.freeSeat(); W.removeIA(this.ia); }
+  remove() { scene.remove(this.g); if (this.plate) scene.remove(this.plate); if (this.glass) scene.remove(this.glass); if (this.drinkOrder && this.drinkOrder.status !== 'served') this.drinkOrder.void = true; const i = custs.indexOf(this); if (i >= 0) custs.splice(i, 1); this.freeSeat(); W.removeIA(this.ia); }
   update(dt) {
     const g = this.g;
     if (this.path.length) {
@@ -701,7 +762,7 @@ class Customer {
       if (this.kind !== 'mantel' || this.state !== 'waitFood') this.pat -= dt;
       const f = clamp(this.pat / this.patMax, 0, 1), col = f > 0.5 ? '#9aff7a' : f > 0.2 ? '#ffe27a' : '#ff5a4a';
       b.visible = true;
-      const txt = this.state === 'waitOrder' ? '!' : this.state === 'waitFood' ? SHORT[this.dish] : '€';
+      const txt = this.state === 'waitOrder' ? '!' : this.state === 'waitFood' ? SHORT[this.dish] + (this.drinkOrder && this.drinkOrder.status !== 'served' && !this.drinkOrder.void ? '+' : '') : '€';
       if (b.userData.last !== txt + col) { b.userData.set(txt, col); b.userData.last = txt + col; }
       if (this.pat <= 0 && this.kind !== 'mantel') this.angry();
     } else b.visible = false;
@@ -734,8 +795,15 @@ function updateCustomers(dt) {
   }
   for (let i = custs.length - 1; i >= 0; i--) custs[i] && custs[i].update(dt);
   // Eingangstür öffnet sich
-  let near = custs.some(c => Math.abs(c.g.position.x) < 1.6 && Math.abs(c.g.position.z - 8) < 1.6) || (dion.root.visible && Math.abs(dion.root.position.x) < 1.6 && Math.abs(dion.root.position.z - 8) < 1.6) || flags.doorOpen;
+  let near = custs.some(c => Math.abs(c.g.position.x) < 1.6 && Math.abs(c.g.position.z - 8) < 1.6) || (dion.root.visible && Math.abs(dion.root.position.x) < 1.6 && Math.abs(dion.root.position.z - 8) < 1.6) || flags.doorOpen || doorS.open;
   const tgt = near ? -1.3 : 0; R.door.rotation.y += (tgt - R.door.rotation.y) * Math.min(1, dt * 5);
+  R.doorBlock.on = R.door.rotation.y > -1.0;
+  // Schild dreht sich
+  if (signAnim.t > 0) {
+    signAnim.t = Math.max(0, signAnim.t - dt); const p = 1 - signAnim.t / 0.45;
+    if (p >= 0.5 && !signAnim.drawn) { signAnim.drawn = true; drawSign(signAnim.open); }
+    R.sign.rotation.y = signAnim.t > 0 ? p * Math.PI : 0; R.sign.rotation.z = Math.sin(p * Math.PI) * 0.15;
+  }
 }
 
 // ---------- DION ----------
@@ -1021,20 +1089,32 @@ function updateInteract(dt) {
 }
 
 // ---------- Weitere Objekte ----------
+const doorS = { open: false };
+const signAnim = { t: 0, open: false, drawn: true };
+function drawSign(open) { R.sign.userData.draw([open ? 'GEÖFFNET' : 'GESCHLOSSEN'], open ? { fg: '#6aff7a', bg: '#102a14' } : { fg: '#ff5a4a', bg: '#2a1a1a' }); }
+function flipSign(open) { signAnim.t = 0.45; signAnim.open = open; signAnim.drawn = false; Snd.click(); }
 W.addIA(R.lightSwitch, () => !power ? '!Kein Strom' : (groupOn.main ? 'Licht aus' : 'Licht an'), () => {
   if (!power) return;
   const on = !groupOn.main; setGroup('main', on); setGroup('kitchen', on); if (S.anbau) setGroup('anbau', on); setGroup('bath', on);
   Snd.click(); if (on) fire('light');
 });
-W.addIA(R.door, () => allow.frontDoor ? 'Tür öffnen' : null, () => { allow.frontDoor = false; flags.doorOpen = true; Snd.door(); fire('frontDoor'); });
-W.addIA(R.sign, () => {
-  if (!day.open) return allow.open ? 'Schild auf OPEN drehen' : '!CLOSED';
-  if (!allow.close) return '!OPEN';
-  if (custs.length) return '!Es sind noch Gäste da';
-  return 'Schild auf CLOSED drehen';
+W.addIA(R.door, () => {
+  if (allow.frontDoor) return 'Tür öffnen';
+  if (finale.active || S.day >= 9) return '!Abgeschlossen. Von außen.';
+  return doorS.open ? 'Tür schließen' : 'Tür öffnen';
 }, () => {
-  if (!day.open && allow.open) { day.open = true; allow.open = false; R.sign.userData.draw(['OPEN'], { fg: '#6aff7a' }); Snd.click(); fire('open'); }
-  else if (day.open && allow.close && !custs.length) { day.open = false; allow.close = false; R.sign.userData.draw(['CLOSED'], { fg: '#ff5a4a' }); Snd.click(); fire('close'); }
+  if (allow.frontDoor) { allow.frontDoor = false; flags.doorOpen = true; Snd.door(); fire('frontDoor'); return; }
+  if (finale.active || S.day >= 9) { Snd.error(); return; }
+  doorS.open = !doorS.open; Snd.door();
+});
+W.addIA(R.sign, () => {
+  if (!day.open) return allow.open ? 'Schild umdrehen: GEÖFFNET' : '!Schild: GESCHLOSSEN';
+  if (!allow.close) return '!Schild: GEÖFFNET';
+  if (custs.length) return '!Es sind noch Gäste da';
+  return 'Schild umdrehen: GESCHLOSSEN';
+}, () => {
+  if (!day.open && allow.open) { day.open = true; allow.open = false; flipSign(true); fire('open'); }
+  else if (day.open && allow.close && !custs.length) { day.open = false; allow.close = false; flipSign(false); fire('close'); }
 });
 W.addIA(R.note, () => 'Papas Zettel lesen', () => { showNote(papaNote()).then(() => fire('note')); });
 W.addIA(R.backDoor, () => allow.back ? 'Feierabend machen' : '!Noch nicht Feierabend', () => { if (allow.back) { allow.back = false; Snd.door(); fire('back'); } });
@@ -1081,14 +1161,15 @@ function papaNote() {
   return `<h3>Für ${NAME()} ❤</h3>Herzlichen Glückwunsch zum Abschluss! Ab heute gehört der Laden dir.
 
 <b>So geht's:</b>
-1. Schild an der Tür auf <b>OPEN</b> drehen.
+1. Schild an der Tür umdrehen: <b>GEÖFFNET</b>.
 2. Gäste setzen sich → hingehen und <b>Bestellung aufnehmen</b>. Du bist jetzt unser(e) <b>Kellner(in)</b>!
 3. Bestellungen an der <b>DURCHREICHE</b> an Karl geben. Karl kocht.
 4. Fertige Teller an der Durchreiche holen und zum richtigen Tisch bringen.
    (Notfalls kannst du am <b>HERD</b> auch selbst kochen. Nicht anbrennen lassen!)
+   Getränke schenkst du selbst an der <b>BAR</b> hinter der Theke ein.
 5. Nach dem Essen kommen sie zur <b>KASSE</b>.
 6. Schmutzige Teller → <b>Spüle</b>. Flecken → <b>Mopp</b> (Küche, rechts).
-7. Abends Schild auf <b>CLOSED</b>, aufräumen, Hintertür.
+7. Abends Schild auf <b>GESCHLOSSEN</b> drehen, aufräumen, Hintertür.
 
 Mit dem Geld kannst du den Laden jeden Abend verbessern.
 
@@ -1150,7 +1231,7 @@ function resetDay() {
   Object.assign(groupOn, { main: true, kitchen: true, bath: true, anbau: S.anbau, cold: true, street: true });
   LIGHTS.forEach(l => l.flick = 0);
   day = { open: false, toServe: 0, spawned: 0, served: 0, lost: 0, spawnT: 3, gap: 25, specials: {}, kind: null, earned: 0 };
-  R.sign.userData.draw(['CLOSED'], { fg: '#ff5a4a' }); R.door.rotation.y = 0;
+  drawSign(false); signAnim.t = 0; R.sign.rotation.set(0, 0, 0); R.door.rotation.y = 0; doorS.open = false;
   R.table7.visible = false; R.newspaper.visible = false; R.jacket.visible = false; R.herbs.visible = false; R.recipe.visible = false; R.potatoes.visible = true;
   R.coldDoor.rotation.y = 0; R.coldCol.on = true;
   helpSign.visible = false;
@@ -1172,6 +1253,10 @@ function resetDay() {
   APP.oven.g.visible = APP.oven.on = S.upg.oven;
   R.decor.visible = S.upg.decor; R.decorCols.forEach(c => c.on = S.upg.decor);
   R.juke.visible = S.upg.juke; R.jukeCol.on = S.upg.juke;
+  R.cloths.forEach(c => c.visible = !!S.upg.cloth); R.flowers.forEach(f => f.visible = !!S.upg.flowers);
+  R.pics.visible = !!S.upg.pics; R.coffee.visible = !!S.upg.coffee;
+  R.mWall.color.set(S.upg.paint ? '#ffdcb8' : '#ffffff'); R.mLow.color.set(S.upg.paint ? '#d8b088' : '#ffffff');
+  R.diningFloor.material = S.upg.floor ? R.floorWood : R.floorTile;
   R.shopSign.visible = true; SCH.S.visible = false; R.R.visible = true;
   drawMenuBoard();
   buildAvatar(); buildHands();
@@ -1192,9 +1277,9 @@ async function cleanTask() {
   doneObj('clean');
 }
 async function openClose(n, opts) {
-  allow.open = true; await taskEv('open', 'Dreh das Türschild auf OPEN', 'open');
+  allow.open = true; await taskEv('open', 'Dreh das Türschild um: GEÖFFNET', 'open');
   await serveTask(n, opts);
-  allow.close = true; await taskEv('close', 'Dreh das Schild auf CLOSED', 'close');
+  allow.close = true; await taskEv('close', 'Dreh das Schild um: GESCHLOSSEN', 'close');
 }
 async function goHome(text = 'Feierabend: Hintertür in der Küche') {
   allow.back = true; await taskEv('back', text, 'back');
@@ -1342,7 +1427,7 @@ DAYS[4] = async () => {
   await fade(0, 900);
   say('DION', `Morgen, ${CHEF()}!`);
   setTimeout(() => Snd.hum2(), 3000);
-  allow.open = true; await taskEv('open', 'Dreh das Türschild auf OPEN', 'open');
+  allow.open = true; await taskEv('open', 'Dreh das Türschild um: GEÖFFNET', 'open');
   const sv = serveTask(5, { gap: 22 });
   // Ein Teller für „Tisch 7“ taucht auf
   waitFor(() => day.served >= 2).then(async () => {
@@ -1359,7 +1444,7 @@ DAYS[4] = async () => {
   });
   flickerRate = 0.01;
   await sv;
-  allow.close = true; await taskEv('close', 'Dreh das Schild auf CLOSED', 'close');
+  allow.close = true; await taskEv('close', 'Dreh das Schild um: GESCHLOSSEN', 'close');
   await cleanTask();
   await say('DION', 'Bis morgen. Ich mach das Licht aus.');
   await goHome();
@@ -1400,7 +1485,7 @@ DAYS[6] = async () => {
   await fade(0, 900);
   flickerRate = 0.025; fearTarget = 0.05;
   say('DION', 'Morgen. Heute wird ein ruhiger Tag. Glaub ich.');
-  allow.open = true; await taskEv('open', 'Dreh das Türschild auf OPEN', 'open');
+  allow.open = true; await taskEv('open', 'Dreh das Türschild um: GEÖFFNET', 'open');
   const sv = serveTask(6, { gap: 20, specials: { 3: 'mantel' } });
   waitFor(() => flags.mantelOrdered).then(async () => {
     await waitFor(() => orders.some(o => o.cust && o.cust.kind === 'mantel' && o.status === 'dion'));
@@ -1417,7 +1502,7 @@ DAYS[6] = async () => {
   });
   await sv;
   if (!flags.news) { addObj('news', 'Lies die Zeitung auf dem Tisch'); await waitFor(() => flags.news); doneObj('news'); await say(ME(), 'Das ist Dion … 1998?!'); }
-  allow.close = true; await taskEv('close', 'Dreh das Schild auf CLOSED', 'close');
+  allow.close = true; await taskEv('close', 'Dreh das Schild um: GESCHLOSSEN', 'close');
   await cleanTask();
   dion.creepyHead = true;
   await say('DION', `Bis morgen, ${CHEF()}.`);
@@ -1590,6 +1675,14 @@ const UPG = [
   { id: 'lamps', name: 'Neue Lampen', desc: 'Heller. Angeblich weniger gruselig.', cost: () => 45 },
   { id: 'shoes', name: 'Bequeme Schuhe', desc: 'Du läufst schneller.', cost: () => 35 },
   { id: 'neon', name: 'Leuchtreklame', desc: 'Gäste kommen öfter.', cost: () => 90 },
+  { id: 'terrace', name: 'Terrassentisch', desc: 'Tisch mit Sonnenschirm draußen vor dem Laden.', cost: () => [60, 80, 100][S.upg.terrace || 0], owned: () => (S.upg.terrace || 0) >= 3, lvl: () => `${S.upg.terrace || 0}/3` },
+  { id: 'coffee', name: 'Kaffeemaschine', desc: 'Neues Getränk an der Bar: Kaffee (3 €).', cost: () => 50 },
+  { id: 'cloth', name: 'Tischdecken', desc: 'Schöner! Etwas mehr Trinkgeld.', cost: () => 40 },
+  { id: 'flowers', name: 'Blumen auf den Tischen', desc: 'Schöner! Etwas mehr Trinkgeld.', cost: () => 35 },
+  { id: 'paint', name: 'Neue Wandfarbe', desc: 'Warme Farben statt grau. Mehr Trinkgeld.', cost: () => 60 },
+  { id: 'floor', name: 'Holzboden', desc: 'Echter Holzboden im Gastraum. Mehr Trinkgeld.', cost: () => 80 },
+  { id: 'pics', name: 'Bilder an den Wänden', desc: 'Gemälde für den Gastraum. Mehr Trinkgeld.', cost: () => 30 },
+  { id: 'fairy', name: 'Lichterkette', desc: 'Bunte Lichter unter der Decke. Mehr Trinkgeld.', cost: () => 45 },
 ];
 function openShop() {
   openModal('shop'); hud.classList.add('hidden');
@@ -1610,7 +1703,7 @@ function renderShop() {
     b.textContent = owned ? 'GEKAUFT' : `KAUFEN · ${cost} €`; b.disabled = owned || S.money < cost;
     b.onclick = () => {
       if (S.money < cost) return;
-      S.money -= cost; if (u.id === 'tables') S.upg.tables++; else S.upg[u.id] = true;
+      S.money -= cost; if (u.id === 'tables') S.upg.tables++; else if (u.id === 'terrace') S.upg.terrace = (S.upg.terrace || 0) + 1; else S.upg[u.id] = true;
       Snd.cash(); save(); renderShop();
     };
     d.appendChild(b); $('shopGrid').appendChild(d);
