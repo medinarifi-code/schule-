@@ -38,7 +38,7 @@ const NAME = () => S.char.g === 'f' ? 'Lina' : 'Medin';
 const ME = () => NAME().toUpperCase();
 const CHEF = () => S.char.g === 'f' ? 'Chefin' : 'Chef';
 const lookOf = (c) => ({ skin: SKINS[c.skin], hair: HAIRS[c.hair], hairStyle: STYLES[c.g][c.style] || STYLES[c.g][0], shirt: SHIRTS[c.shirt],
-  pants: '#2a2f3a', face: 'normal', faceOpts: c.g === 'f' ? { lash: true } : {}, scale: c.g === 'f' ? 0.95 : 1 });
+  pants: '#1a1a1a', apron: true, apronColor: '#161616', face: 'normal', faceOpts: c.g === 'f' ? { lash: true } : {}, scale: c.g === 'f' ? 0.95 : 1 });
 
 // ---------- Renderer & Pixel-Look ----------
 const canvas = $('game');
@@ -466,9 +466,9 @@ function updateApps(dt) {
 // Durchreiche
 const passIA = W.addIA(R.passZone, () => {
   if (!P.hand && passPlates.length) { const p = passPlates[0]; return 'Teller nehmen: ' + p.order.dish + (p.order.table ? ' (T' + p.order.table.name + ')' : ' (T7)'); }
-  if (S.dion && dion.mode === 'work') {
+  if (dion.mode === 'work') {
     const n = orders.filter(o => o.status === 'new' && !o.void).length;
-    if (n) return `Bestellungen an Dion geben (${n})`;
+    if (n) return `Bestellungen an ${COOK()} geben (${n})`;
   }
   if (P.hand && P.hand.type === 'plate') return '!Durchreiche';
   return null;
@@ -481,9 +481,9 @@ const passIA = W.addIA(R.passZone, () => {
     passPlates.forEach((pp, i) => pp.mesh.position.copy(R.passSpots[i]));
     return;
   }
-  if (S.dion && dion.mode === 'work') {
+  if (dion.mode === 'work') {
     const list = orders.filter(o => o.status === 'new' && !o.void);
-    if (list.length) { list.forEach(o => o.status = 'dion'); Snd.bell(); if (Math.random() < 0.5) say('DION', pick(['Kommt sofort!', 'Alles klar, ' + CHEF() + '.', 'Bin dran.', 'Mach ich.'])); }
+    if (list.length) { list.forEach(o => o.status = 'dion'); Snd.bell(); if (Math.random() < 0.5) say(COOK().toUpperCase(), pick(['Kommt sofort!', 'Alles klar, ' + CHEF() + '.', 'Bin dran.', 'Mach ich.'])); }
   }
 });
 function addPassPlate(order) {
@@ -621,7 +621,7 @@ class Customer {
       else this.sayLine(pick(ORDER_LINES).replace('{d}', this.dish === 'Pommes' ? 'Pommes' : this.dish === 'Suppe' ? 'die Suppe' : 'einen ' + this.dish).replace('einen Pizza', 'eine Pizza'));
       this.state = 'waitFood'; this.pat = this.patMax = (S.dion ? 120 : 110) * (S.upg.juke ? 1.25 : 1);
       Snd.click();
-      if (!S.dion && S.day <= 2 && !flags.cookHint) { flags.cookHint = true; toast('Koch das Essen in der Küche am Herd!'); }
+      if (S.day <= 3 && !flags.cookHint) { flags.cookHint = true; toast(`Gib die Bestellung an der Durchreiche an ${COOK()}!`); }
     } else if (this.state === 'waitFood' && P.hand && P.hand.type === 'plate' && P.hand.order.cust === this) {
       const o = P.hand.order; o.status = 'served'; setHand(null); Snd.plate();
       this.plate = makeDish(this.dish); this.plate.position.set(this.table.x, 0.775, this.table.z + 0.22); scene.add(this.plate); linkIA(this.plate, this.ia);
@@ -732,7 +732,9 @@ function dionLook(kind) {
   if (dion.look === kind) return; dion.look = kind;
   if (dion.model) dion.root.remove(dion.model);
   const base = { skin: '#d9b08a', hair: '#1a1410', hairStyle: 'short', pants: '#2a2a2a', faceOpts: { brows: '#1a1410' } };
-  const L = kind === 'hoodie' ? { ...base, shirt: '#3a3a4a', face: 'smile' }
+  dion.name = kind === 'karl' ? 'Karl' : 'Dion';
+  const L = kind === 'karl' ? { skin: '#e3bf9c', hair: '#b8b8b0', hairStyle: 'buzz', pants: '#2a2a2a', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'normal', faceOpts: { brows: '#9a9a90' }, scale: 1.04 }
+    : kind === 'hoodie' ? { ...base, shirt: '#3a3a4a', face: 'smile' }
     : kind === 'dark' ? { ...base, skin: '#bdb8aa', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'dark' }
     : kind === 'pale' ? { ...base, skin: '#cfc4b0', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'sad' }
     : { ...base, shirt: '#e9e9df', apron: true, hat: 'chef', face: 'smile' };
@@ -743,9 +745,11 @@ const dionIA = W.addIA(dion.root, () => dionLabel(), () => dionUse());
 function dionLabel() {
   if (dion.mode === 'arrive') return allow.talkDion ? 'Mit dem Fremden reden' : null;
   if (dion.mode === 'stare') return allow.talkDion ? 'Dion?' : null;
-  if (dion.mode === 'work') return dion.task ? '!Dion kocht' : 'Mit Dion reden';
+  if (dion.mode === 'work') return dion.task ? `!${COOK()} kocht` : `Mit ${COOK()} reden`;
   return null;
 }
+const COOK = () => dion.name || 'Dion';
+const KARL_CHAT = ['Ich koch hier schon seit 2001. Dein Papa war mein bester Chef.', 'Bring mir die Bestellungen an die Durchreiche, ich mach den Rest.', 'Hörst du das manchmal? Dieses Klopfen aus dem Kühlraum?'];
 const DION_CHAT = {
   3: ['Ich liebe diese Küche. Fühlt sich an wie zu Hause.', 'Gib mir einfach die Bestellungen an der Durchreiche, ich mach den Rest.'],
   4: ['Kennst du das Lied? Das lief hier früher immer.', 'Tisch 7? Keine Ahnung, ' + 'Chef.'],
@@ -755,7 +759,7 @@ const DION_CHAT = {
 };
 function dionUse() {
   if (dion.mode === 'arrive' || dion.mode === 'stare') { fire('talkDion'); return; }
-  if (dion.mode === 'work') { const l = DION_CHAT[Math.min(7, S.day)] || DION_CHAT[3]; say('DION', l[dion.chatIdx++ % l.length]); }
+  if (dion.mode === 'work') { const l = dion.name === 'Karl' ? KARL_CHAT : DION_CHAT[Math.min(7, S.day)] || DION_CHAT[3]; say(COOK().toUpperCase(), l[dion.chatIdx++ % l.length]); }
 }
 const DION_IDLE = new THREE.Vector3(1.2, 0, -0.9);
 function dionTo(x, z, then, speed) { dion.path = [new THREE.Vector3(x, 0, z)]; dion.then = then; if (speed) dion.speed = speed; }
@@ -980,9 +984,10 @@ function papaNote() {
 
 <b>So geht's:</b>
 1. Schild an der Tür auf <b>OPEN</b> drehen.
-2. Gäste setzen sich → hingehen und <b>Bestellung aufnehmen</b>.
-3. In der Küche am <b>HERD</b> kochen. Nicht anbrennen lassen!
-4. Teller zum richtigen Tisch bringen.
+2. Gäste setzen sich → hingehen und <b>Bestellung aufnehmen</b>. Du bist jetzt unser(e) <b>Kellner(in)</b>!
+3. Bestellungen an der <b>DURCHREICHE</b> an Karl geben. Karl kocht.
+4. Fertige Teller an der Durchreiche holen und zum richtigen Tisch bringen.
+   (Notfalls kannst du am <b>HERD</b> auch selbst kochen. Nicht anbrennen lassen!)
 5. Nach dem Essen kommen sie zur <b>KASSE</b>.
 6. Schmutzige Teller → <b>Spüle</b>. Flecken → <b>Mopp</b> (Küche, rechts).
 7. Abends Schild auf <b>CLOSED</b>, aufräumen, Hintertür.
@@ -1138,7 +1143,7 @@ DAYS[0] = async () => { // Prolog: Schule
   await showPhone('Mama ❤️', [
     'Hast du dein Zeugnis? 🎓 Wir sind sooo stolz auf dich!',
     'Schatz, wir müssen dir was sagen. Oma geht es nicht gut. Papa und ich fliegen heute Abend zu ihr – für ein paar Wochen.',
-    'Das heißt: DU übernimmst ab morgen unser Restaurant „Sonne“. 😅',
+    'Das heißt: DU übernimmst ab morgen unser Restaurant „Sonne“ – als Kellner(in). Karl kocht wie immer. 😅',
     'Der Schlüssel liegt unter der Matte. Papa hat dir einen Zettel an die Kasse gelegt.',
     'Du schaffst das! ❤️ Ach ja, und geh nicht in den Kühlraum. Die Tür klemmt.',
   ]);
@@ -1155,8 +1160,13 @@ DAYS[1] = async () => {
   placePlayer(0, 7.2, 0);
   await dayCard('TAG 1', 'Der erste Tag');
   await fade(0, 900);
+  dionLook('karl'); dion.root.visible = true; dion.mode = 'still'; dion.root.position.copy(DION_IDLE); dion.root.rotation.y = 0; dionFace(0);
   say(ME(), 'Okay. Unser Laden. Erst mal Licht.');
   await task('light', 'Mach das Licht an (Schalter neben der Tür)', () => groupOn.main);
+  Snd.sting && (fearTarget = 0.15); await sleep(0.6); fearTarget = 0;
+  await say('KARL', `Ah, da bist du ja, ${NAME()}! Ich bin Karl, ich koch hier schon seit Jahren.`);
+  await say('KARL', 'Du bist ab heute unser Kellner' + (S.char.g === 'f' ? 'in' : '') + '. Bring mir einfach die Bestellungen.');
+  dion.mode = 'work';
   await taskEv('note', 'Lies Papas Zettel an der Kasse', 'note');
   await openClose(2, { gap: 30 });
   say(ME(), 'Geschafft! Jetzt noch aufräumen.');
@@ -1168,11 +1178,19 @@ DAYS[2] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
   await dayCard('TAG 2', 'Zu viel Arbeit');
   await fade(0, 900);
-  say(ME(), 'Gestern war anstrengend. Alleine schaff ich das nicht lange …');
+  dionLook('karl'); dion.root.visible = true; dion.mode = 'work'; dion.root.position.copy(DION_IDLE); dionFace(0);
+  say('KARL', `Morgen, ${NAME()}. Heute kommen mehr Gäste.`);
   await openClose(3, { gap: 26 });
   await cleanTask();
+  dion.mode = 'still';
+  await say('KARL', `${NAME()} … ich muss dir was sagen. Ich hör auf.`);
+  await say('KARL', 'Nachts klopft es im Kühlraum. Und manchmal steht da jemand in der Küche. Ich bin zu alt dafür.');
+  await say(ME(), 'Was?! Und wer kocht jetzt?');
+  await say('KARL', 'Such dir einen Neuen. Mach\'s gut, Kind.');
+  dionTo(-4.2, -4.1, () => { dion.root.visible = false; dion.mode = 'off'; Snd.door(); }, 1.3); dion.mode = 'walk';
   helpSign.visible = true; allow.helpSign = true;
-  say(ME(), 'Ich brauch einen Koch. Ich häng ein Schild ins Fenster.');
+  await sleep(2);
+  say(ME(), 'Ich brauch einen neuen Koch. Ich häng ein Schild ins Fenster.');
   await taskEv('help', 'Häng das Schild „Koch gesucht“ ins Fenster (liegt an der Kasse)', 'helpSign');
   await goHome();
   endDay();
@@ -1351,7 +1369,7 @@ DAYS[8] = async () => {
   const dn = textPlane(0.25, 0.18, ['Bin heute', 'nicht da.', '– D.'], { bg: '#efe8c8', fg: '#333', fs: 9 });
   dn.rotation.x = -Math.PI / 2; dn.position.set(1.2, 1.06, 0.15); R.R.add(dn); ghosts.push(dn);
   W.addIA(dn, () => 'Zettel lesen', () => showNote('<h3>Zettel</h3>Bin heute nicht da. Tut mir leid.\nIch muss etwas zu Ende bringen.\n\n– D.').then(() => fire('dnote')));
-  say(ME(), 'Kein Dion heute? Dann koch ich eben selbst.');
+  say(ME(), 'Kein Dion heute? Ich bin Kellner' + (S.char.g === 'f' ? 'in' : '') + ', kein Koch … egal, dann koch ich eben selbst.');
   await taskEv('dnote', 'Lies den Zettel an der Durchreiche', 'dnote');
   setTimeout(() => { Snd.radio(3); say('RADIO', '… Samstag, der 14. März 1998 … Sturmwarnung für die ganze Region …', 4); }, 4000);
   await openClose(5, { gap: 22, kind: 'faceless' });
@@ -1506,7 +1524,7 @@ let menuAvatar = null, menuDion = null, menuT = 0;
 function buildMenuAvatar() {
   if (menuAvatar) scene.remove(menuAvatar);
   menuAvatar = makePerson(lookOf(S.char)); menuAvatar.position.set(1.0, 0, 5.2); scene.add(menuAvatar);
-  $('mnName').textContent = ME();
+  $('mnName').textContent = ME(); $('mnRole').textContent = (S.char.g === 'f' ? 'KELLNERIN' : 'KELLNER') + ' · RESTAURANT SONNE';
 }
 function swatches(id, list, key) {
   const el = $(id); el.innerHTML = '';

@@ -86,8 +86,8 @@ Der Online-Modus nutzt die **Firebase Realtime Database**, weil sie schnell genu
 ## 🍜 Letzte Bestellung – 3D-Horrorspiel
 Liegt in `restaurant-horror/` (öffnen: `…/schule-/restaurant-horror/`). Braucht kein Firebase.
 
-- **Story:** Du hast die Schule geschafft (Prolog) und übernimmst das Restaurant „Sonne“ deiner Eltern.
-  Erst ein kleiner Restaurant-Simulator (Gäste bedienen, kochen, kassieren, putzen, abends Upgrades kaufen) –
+- **Story:** Du hast die Schule geschafft (Prolog) und arbeitest als Kellner(in) im Restaurant „Sonne“ deiner Eltern.
+  Erst ein kleiner Restaurant-Simulator (Bestellungen aufnehmen, servieren, kassieren, putzen, abends Upgrades kaufen) – Tag 1–2 kocht der alte Koch Karl,
   ab Tag 3 hilft dir der Koch **Dion**, und es wird von Tag zu Tag gruseliger. 8 Tage + Finale (ca. 1–1,5 Stunden).
 - **Figur:** Junge (Medin) oder Mädchen (Lina), Haut, Haare, Frisur und Pulli im Startbildschirm einstellbar.
 - **Steuerung PC:** WASD laufen, Maus umsehen, E / Klick benutzen, Shift rennen, Esc Pause.

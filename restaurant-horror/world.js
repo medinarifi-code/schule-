@@ -180,7 +180,7 @@ export function makePerson(o = {}) {
   const torsoM = o.coat ? L(o.coat) : mShirt;
   const torso = mk(0.42, 0.62, 0.24, torsoM, 0, 1.13, 0);
   if (o.coat) mk(0.44, 0.45, 0.26, L(o.coat), 0, 0.72, 0);
-  if (o.apron) { mk(0.36, 0.7, 0.02, L('#e9e9df'), 0, 0.95, 0.13); }
+  if (o.apron) { mk(0.36, 0.7, 0.02, L(o.apronColor || '#e9e9df'), 0, 0.95, 0.13); }
   // Arme
   const arms = [];
   for (const s of [-1, 1]) {
