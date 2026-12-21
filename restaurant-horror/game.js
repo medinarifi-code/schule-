@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=42';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=42';
+import { Snd } from './audio.js?v=43';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex } from './world.js?v=43';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -214,7 +214,7 @@ function placePlayer(x, z, yaw) { P.x = x; P.z = z; P.yaw = yaw; P.pitch = 0; }
 // Personen (Gäste, Koch, Schüler) sind fest – man läuft nicht durch sie durch
 function collidePeople() {
   const list = [];
-  for (const c of custs) list.push(c.g);
+  for (const c of custs) { if (c.g.visible) list.push(c.g); if (c.m && c.m.g.visible) list.push(c.m.g); }
   if (dion.root.visible && dion.mode !== 'stalk' && !dion.sitting) list.push(dion.root);
   for (const g of ghosts) if (g.visible && g.userData && g.userData.legs) list.push(g);
   for (const g of list) {
@@ -509,7 +509,7 @@ function addPassPlate(order) {
 }
 
 // Spüle, Mülleimer, Mopp, Kasse
-W.addIA(R.sink, () => P.hand && P.hand.type === 'dirty' ? 'Teller spülen' : P.hand && P.hand.type === 'drink' ? 'Glas ausschütten' : null, () => { if (P.hand && P.hand.type === 'drink') dropDrink(); setHand(null); Snd.water(); }, 1.2);
+W.addIA(R.sink, () => H.sink ? 'Wasserhahn zudrehen' : P.hand && P.hand.type === 'dirty' ? 'Teller spülen' : P.hand && P.hand.type === 'drink' ? 'Glas ausschütten' : null, () => { if (H.sink) { H.sink = false; R.sinkStream.visible = false; Snd.click(); return; } if (P.hand && P.hand.type === 'drink') dropDrink(); setHand(null); Snd.water(); }, 1.2);
 W.addIA(R.bin, () => {
   if (!P.hand) return null;
   if (P.hand.type === 'plate' && P.hand.order.special) return '!Die Suppe brauchst du noch!';
@@ -541,9 +541,12 @@ W.addIA(R.register, () => {
   const sum = c.price + c.tip;
   S.money += sum; S.earned += sum; day.earned += sum; S.served++;
   R.regScreen.userData.draw([sum.toFixed(2)]);
-  Snd.cash(); toast(`+${sum} €` + (c.tip ? ` (Trinkgeld ${c.tip} €)` : ''));
+  const card = c.kind === 'normal' && Math.random() < 0.45;
+  if (card) { Snd.click(); setTimeout(() => Snd.coin(), 350); } else Snd.cash();
+  toast(`+${sum} €` + (card ? ' mit Karte' : '') + (c.tip ? ` (Trinkgeld ${c.tip} €)` : ''));
   updateMoney();
-  c.sayLine(c.kind === 'faceless' ? pick(['…', 'Danke.']) : pick(['Hat super geschmeckt!', 'Stimmt so.', 'Gerne wieder!', 'Lecker war\'s.', 'Danke, tschüss!']));
+  c.sayLine(c.kind === 'faceless' ? pick(['…', 'Danke.']) : card ? pick(['Mit Karte, bitte.', 'Kann ich mit Karte zahlen? … Super.', 'Karte geht, oder?']) : pick(['Hat super geschmeckt!', 'Stimmt so.', 'Gerne wieder!', 'Lecker war\'s.', 'Danke, tschüss!']));
+  if (c.kind === 'normal') c.waveT = 1.4;
   c.leave(pathOutFrom(c.g.position.x, c.g.position.z));
   day.served++;
   payQueue.forEach((q, i) => { if (q.state === 'waitPay') q.queueTo(i); });
@@ -677,49 +680,157 @@ const exitPoint = (x) => [x < -2 ? -3 : x > 3 ? 3 : rand(-0.4, 0.4), 13.5];
 function pathIn(t, sx, sz) { const [ax, az] = approach(t); return [...navPath(sx, sz, ax, az), [t.seat.x, t.seat.z]]; }
 function pathOutFrom(x, z) { const [ex, ez] = exitPoint(x); return navPath(x, z, ex, ez); }
 function pathOut(t) { const [ax, az] = approach(t); return [[ax, az], ...pathOutFrom(ax, az)]; }
+// Aussehen eines normalen Gastes
+const SHIRTS_G = ['#7a3a2a', '#2a4a6a', '#4a6a2a', '#6a5a2a', '#5a2a5a', '#8a8a7a', '#2a6a6a', '#b8a888', '#3a3a4a', '#8a2a3a'];
+function guestLook(fem, o = {}) {
+  const old = o.old, child = o.child;
+  return {
+    skin: pick(SKINS), hair: old ? pick(['#b8b8b0', '#d8d8d0', '#8a8a84']) : pick(HAIRS),
+    hairStyle: child ? pick(fem ? ['ponytail', 'long'] : ['short', 'curly']) : old ? pick(fem ? ['bun', 'short'] : ['buzz', 'none', 'short']) : pick(fem ? ['long', 'ponytail', 'bun'] : ['short', 'buzz', 'curly', 'none']),
+    shirt: pick(SHIRTS_G), pants: pick(['#2a2f3a', '#3a3020', '#1a1a1a', '#4a4a52']), shoes: pick(['#1b1b1b', '#3a2a1a', '#d8d8d0']),
+    face: pick(['normal', 'smile']), faceOpts: fem ? { lash: true } : {},
+    scale: child ? rand(0.66, 0.74) : old ? rand(0.9, 0.97) : rand(0.93, 1.07),
+    ...(Math.random() < (old ? 0.55 : 0.18) ? { glasses: pick(['#1a1a1a', '#5a3a1a', '#8a8a8a']) } : {}),
+    ...(!fem && !child && Math.random() < 0.2 ? { beard: true } : {}),
+    ...(!child && Math.random() < 0.12 ? { hat: 'cap', hatColor: pick(['#7a1a1a', '#1a3a7a', '#2a2a2a']) } : !child && Math.random() < 0.1 ? { beanie: pick(['#2a4a6a', '#6a2a2a', '#3a3a3a']) } : {}),
+  };
+}
+// Requisiten für sitzende Gäste: Handy + Speisekarte
+const phoneScrM = new THREE.MeshBasicMaterial({ color: '#8ad0ff' }), menuCardM = new THREE.MeshLambertMaterial({ color: '#e8dcb8' });
+function addProps(g) {
+  const u = g.userData;
+  const ph = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.015, 0.12), phoneScrM); ph.position.set(0, -0.62, 0.06); ph.visible = false; u.arms[1].add(ph); u.phone = ph;
+  const mc = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.012), menuCardM); mc.position.set(0, 1.12, 0.32); mc.rotation.x = -0.45; mc.visible = false; u.body.add(mc); u.menu = mc;
+}
+const NAMES_OLD = ['ÄLTERE DAME', 'ÄLTERER HERR'];
+// Laufen mit Abstand halten (Gäste rempeln sich nicht an)
+function walkersAround(self) {
+  const l = [];
+  for (const c of custs) { if (c.g !== self) l.push(c.g); if (c.m && c.m.g !== self && c.m.g.visible) l.push(c.m.g); }
+  if (dion.root.visible) l.push(dion.root);
+  return l;
+}
+function stepWalker(w, dt, owner) {
+  const g = w.g;
+  if (!w.path.length) return false;
+  const tgt = w.path[0]; const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz);
+  if (d < 0.05) { w.path.shift(); if (!w.path.length && w.then) { const f = w.then; w.then = null; f(); } return true; }
+  const fx = dx / d, fz = dz / d;
+  let sp = w.sp, blocked = false, byPlayer = false;
+  const others = walkersAround(g);
+  const chk = (ox, oz, pl) => { const ex = ox - g.position.x, ez = oz - g.position.z, e = Math.hypot(ex, ez); if (e < 0.75 && (ex * fx + ez * fz) / (e || 1) > 0.45 && e < d + 0.3) { blocked = true; if (pl) byPlayer = true; } };
+  for (const o of others) chk(o.position.x, o.position.z, false);
+  chk(P.x, P.z, true);
+  if (blocked) {
+    w.blockT = (w.blockT || 0) + dt;
+    if (byPlayer && w.blockT > 1.1 && !w.excused && owner && owner.kind === 'normal') { w.excused = true; say(owner.who, pick(['Entschuldigung …', 'Darf ich mal durch?', 'Verzeihung.'])); }
+    sp = w.blockT > 2.5 ? w.sp * 0.6 : 0; // nach kurzem Warten trotzdem weiter
+  } else { w.blockT = 0; }
+  if (sp > 0) { g.position.x += fx * Math.min(d, sp * dt); g.position.z += fz * Math.min(d, sp * dt); }
+  const ty = Math.atan2(dx, dz); let dy = ty - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 7);
+  animPerson(g, dt, sp > 0 ? w.sp : 0);
+  return true;
+}
+// Was ein sitzender Gast gerade tut
+function actPerson(w, dt, cust) {
+  const u = w.g.userData, a = w.act || (w.act = { kind: '', t: 0, yaw: 0 });
+  a.t -= dt;
+  const st = cust.state;
+  if (a.t <= 0) {
+    a.t = rand(3, 7);
+    if (st === 'waitOrder') a.kind = Math.random() < 0.7 ? 'menu' : 'look';
+    else if (st === 'waitFood' || st === 'waitPay') a.kind = cust.m ? pick(['talk', 'talk', 'phone', 'look']) : pick(['phone', 'look', 'look']);
+    else if (st === 'eat') a.kind = 'eat';
+    else a.kind = '';
+    if (cust.kind !== 'normal') a.kind = 'still';
+    a.yaw = rand(-1.1, 1.1);
+  }
+  u.phone.visible = a.kind === 'phone'; u.menu.visible = a.kind === 'menu' && st === 'waitOrder';
+  const hg = u.headG, k = Math.min(1, dt * 4);
+  let yaw = 0, pitch = 0;
+  if (a.kind === 'menu') { u.arms[0].rotation.x = -1.05; u.arms[1].rotation.x = -1.05; pitch = 0.35; }
+  else if (a.kind === 'phone') { u.arms[1].rotation.x = -1.35; pitch = 0.55; }
+  else if (a.kind === 'talk') { pitch = Math.sin(GT * 3 + w.g.id) * 0.08; u.arms[0].rotation.x = -0.6 - Math.max(0, Math.sin(GT * 2.3 + w.g.id)) * 0.6; }
+  else if (a.kind === 'look') yaw = a.yaw;
+  else if (a.kind === 'eat') { u.arms[1].rotation.x = -1.2 + Math.sin(GT * 6 + w.g.id) * 0.3; pitch = 0.3; }
+  // Bestellen wollen: zum Kellner schauen, nach einer Weile Hand heben
+  const dP = dist2(P.x, P.z, w.g.position.x, w.g.position.z);
+  const toP = Math.atan2(P.x - w.g.position.x, P.z - w.g.position.z) - w.g.rotation.y, toPn = Math.atan2(Math.sin(toP), Math.cos(toP));
+  if (w === cust && st === 'waitOrder' && cust.pat < cust.patMax * 0.75 && cust.kind === 'normal') {
+    yaw = clamp(toPn, -1.3, 1.3); pitch = 0; u.menu.visible = false;
+    if (dP < 9 && Math.sin(GT * 1.3) > -0.2) u.arms[0].rotation.x = -2.75;
+  } else if (dP < 2.2 && a.kind !== 'phone' && a.kind !== 'menu') { yaw = clamp(toPn, -1.1, 1.1); pitch = 0; }
+  // Horror: Starren, Kopf-Drehen, alle frieren ein
+  if ((cust.stare && dP < 7) || w.turnT > 0 || (H.freezeT > 0 && cust.sitting)) {
+    yaw = toPn; pitch = 0; u.phone.visible = false; u.menu.visible = false;
+    if (H.freezeT > 0) { u.arms[0].rotation.x = -0.6; u.arms[1].rotation.x = -0.6; }
+  }
+  if (w.turnT > 0) { w.turnT -= dt; hg.rotation.y += clamp(yaw - hg.rotation.y, -dt * 1.1, dt * 1.1); }
+  else hg.rotation.y += (yaw - hg.rotation.y) * k;
+  hg.rotation.x += (pitch - hg.rotation.x) * k;
+}
+
 class Customer {
   constructor(table, kind = 'normal') {
     this.kind = kind; this.table = table; table.cust = this;
-    const fem = Math.random() < 0.5;
+    const fem = Math.random() < 0.5, old = kind === 'normal' && Math.random() < 0.18;
     let look;
     if (kind === 'mantel') look = { skin: '#b8b4a8', hair: '#555', hairStyle: 'buzz', coat: '#26221e', pants: '#1a1a1a', hat: 'fedora', face: 'sad', faceOpts: { eye: '#000' } };
     else if (kind === 'faceless') look = { skin: '#c8c0b0', hair: pick(HAIRS), hairStyle: pick(fem ? ['long', 'bun'] : ['short', 'buzz']), shirt: pick(['#3a3a3a', '#4a4a44', '#2a2a30']), pants: '#1a1a1a', face: 'blank' };
-    else look = { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: pick(fem ? ['long', 'ponytail', 'bun'] : ['short', 'buzz', 'curly', 'none']),
-      shirt: pick(['#7a3a2a', '#2a4a6a', '#4a6a2a', '#6a5a2a', '#5a2a5a', '#8a8a7a', '#2a6a6a']), pants: pick(['#2a2f3a', '#3a3020', '#1a1a1a']),
-      face: pick(['normal', 'smile']), faceOpts: fem ? { lash: true } : {}, scale: rand(0.92, 1.06), ...(Math.random() < 0.15 ? { hat: 'cap', hatColor: pick(['#7a1a1a', '#1a3a7a', '#2a2a2a']) } : {}) };
-    this.who = kind === 'mantel' ? 'MANN IM MANTEL' : fem ? 'KUNDIN' : 'GAST';
-    this.faceStyle = look.face; this.g = makePerson(look); this.g.position.set(rand(-0.4, 0.4), 0, 12); scene.add(this.g);
+    else look = guestLook(fem, { old });
+    this.who = kind === 'mantel' ? 'MANN IM MANTEL' : old ? NAMES_OLD[fem ? 0 : 1] : fem ? 'KUNDIN' : 'GAST';
+    this.faceStyle = look.face; this.g = makePerson(look); addProps(this.g);
+    this.g.position.set(rand(-0.4, 0.4), 0, 12); scene.add(this.g);
+    this.sp = kind === 'faceless' ? 0.9 : old ? rand(0.8, 0.98) : rand(1.1, 1.45);
     this.dish = kind === 'mantel' ? 'Suppe' : pick(menuDishes());
-    this.price = PRICES[this.dish]; this.tip = 0;
+    this.tip = 0;
     this.bubble = textSprite('', '#ffe27a'); this.bubble.visible = false; this.g.add(this.bubble); this.bubble.position.y = 2.05;
     this.state = 'walk'; this.path = []; this.sitting = false; this.pat = 0; this.patMax = 1; this.t = 0;
     this.drink = kind === 'normal' && Math.random() < 0.6 ? pick(drinkList()) : null;
+    this.stare = kind === 'normal' && S.day >= 5 && Math.random() < 0.12;
+    // Begleitung (Freund/in oder Kind) – nur drinnen, dort gibt es den zweiten Stuhl gut erreichbar
+    this.foods = [{ who: 'lead', dish: this.dish }];
+    if (kind === 'normal' && table.z < 8 && Math.random() < 0.4) {
+      const child = !old && Math.random() < 0.3, f2 = Math.random() < 0.5;
+      const ml = guestLook(f2, { child, old: old && Math.random() < 0.7 });
+      const mg = makePerson(ml); addProps(mg); mg.position.set(this.g.position.x + 0.55, 0, 12.7); scene.add(mg);
+      this.m = { g: mg, path: [], then: null, sp: this.sp, sitting: false, child };
+      if (child && this.dish === 'Pizza') this.foods[0].dish = 'Pommes';
+      this.foods.push({ who: 'mate', dish: child ? pick(['Pommes', 'Burger'].filter(d => menuDishes().includes(d))) : pick(menuDishes()) });
+      const s2 = table.seat2, ax = s2.x, az = s2.z - 0.62;
+      this.m.path = [...navPath(mg.position.x, mg.position.z, ax, az), [s2.x, s2.z]].map(p => new THREE.Vector3(p[0], 0, p[1]));
+      this.m.then = () => { this.m.sitting = true; mg.position.set(s2.x, 0, s2.z - 0.02); mg.rotation.y = 0; };
+    }
+    this.dish = this.foods[0].dish;
+    this.price = this.foods.reduce((a, f) => a + PRICES[f.dish], 0);
     this.go(pathIn(table, this.g.position.x, this.g.position.z), () => this.sit());
     this.ia = W.addIA(this.g, () => this.label(), () => this.use());
+    if (this.m) linkIA(this.m.g, this.ia);
     custs.push(this);
   }
   go(path, then) { this.path = path.map(p => new THREE.Vector3(p[0], 0, p[1])); this.then = then; this.state = this.state === 'leave' ? 'leave' : 'walk'; this.sitting = false; }
   sayLine(t) { say(this.who, t); }
   sit() {
     this.sitting = true; this.g.position.set(this.table.seat.x, 0, this.table.seat.z + 0.02); this.g.rotation.y = Math.PI;
-    this.state = 'waitOrder'; this.pat = this.patMax = 45 * (S.upg.juke ? 1.25 : 1);
+    this.state = 'waitOrder'; this.pat = this.patMax = 45 * (S.upg.juke ? 1.25 : 1) * (this.m ? 1.15 : 1);
     if (dist2(P.x, P.z, this.g.position.x, this.g.position.z) < 7) {
       if (this.kind === 'faceless') this.sayLine('…');
       else if (this.kind === 'mantel') this.sayLine('…');
-      else this.sayLine(S.day >= 5 && Math.random() < 0.35 ? pick(CREEPY) : pick(GREET));
+      else this.sayLine(S.day >= 5 && Math.random() < 0.35 ? pick(CREEPY) : this.m ? pick(['Hallo! Wir sind zu zweit.', 'Hi! Ist hier frei? Für zwei.', 'Guten Tag! Ein Tisch für zwei.']) : pick(GREET));
     }
   }
+  unserved() { return this.foods.filter(f => !f.served); }
   label() {
     if (P.hand && P.hand.type === 'drink') {
       if (P.hand.order.cust === this && ['waitFood', 'eat'].includes(this.state)) return 'Getränk servieren: ' + P.hand.drink;
       if (['waitOrder', 'waitFood', 'eat'].includes(this.state)) return '!Das Getränk ist für T' + P.hand.order.table.name;
     }
     switch (this.state) {
-      case 'waitOrder': return 'Bestellung aufnehmen';
+      case 'waitOrder': return this.m ? 'Bestellung aufnehmen (2 Personen)' : 'Bestellung aufnehmen';
       case 'waitFood':
-        if (P.hand && P.hand.type === 'plate') return P.hand.order.cust === this ? 'Servieren: ' + this.dish : `!Falsch – das ist für ${P.hand.order.table ? 'T' + P.hand.order.table.name : '???'}`;
-        return '!Wartet auf: ' + this.dish;
-      case 'eat': return '!Isst gerade';
+        if (P.hand && P.hand.type === 'plate') return P.hand.order.cust === this ? 'Servieren: ' + P.hand.order.dish : `!Falsch – das ist für ${P.hand.order.table ? 'T' + P.hand.order.table.name : '???'}`;
+        return '!Wartet auf: ' + this.unserved().map(f => f.dish).join(' + ');
+      case 'eat': return '!' + (this.m ? 'Essen gerade' : 'Isst gerade');
       case 'waitPay': case 'toRegister': return '!Wartet an der Kasse';
     }
     return null;
@@ -733,98 +844,145 @@ class Customer {
       return;
     }
     if (this.state === 'waitOrder') {
-      const o = { id: nextOrderId++, cust: this, table: this.table, dish: this.dish, status: 'new' };
-      orders.push(o); this.order = o;
+      this.orders = this.foods.map(f => { const o = { id: nextOrderId++, cust: this, table: this.table, dish: f.dish, status: 'new', food: f }; f.order = o; orders.push(o); return o; });
+      this.order = this.orders[0];
       if (this.drink) { this.drinkOrder = { id: nextOrderId++, cust: this, table: this.table, dish: this.drink, drink: true, status: 'bar' }; orders.push(this.drinkOrder); }
       if (this.kind === 'normal' && S.day >= 6 && Math.random() < 0.25) { setFace(this.g, 'dark'); Snd.sting(); fearTarget = Math.max(fearTarget, 0.4); setTimeout(() => { setFace(this.g, this.faceStyle || 'normal'); fearTarget = baseFear(); }, 450); }
       if (this.kind === 'faceless' && Math.random() < 0.2) setTimeout(() => jumpscare('faceless', 500), 1200);
+      const art = (d) => d === 'Pommes' ? 'Pommes' : d === 'Suppe' ? 'die Suppe' : d === 'Pizza' ? 'eine Pizza' : 'einen ' + d;
       if (this.kind === 'mantel') { this.sayLine('Die Suppe. Wie immer. Die von Dion.'); fire('mantelOrdered'); }
       else if (this.kind === 'faceless') this.sayLine(Math.random() < 0.5 ? pick(FACELESS) : this.dish + '.');
-      else this.sayLine(pick(ORDER_LINES).replace('{d}', this.dish === 'Pommes' ? 'Pommes' : this.dish === 'Suppe' ? 'die Suppe' : 'einen ' + this.dish).replace('einen Pizza', 'eine Pizza') + (this.drink ? ' Und ' + ({ Wasser: 'ein Wasser', Cola: 'eine Cola', Saft: 'einen Saft', Kaffee: 'einen Kaffee' })[this.drink] + '.' : ''));
+      else {
+        const line = this.m ? `Wir nehmen ${art(this.foods[0].dish)} und ${art(this.foods[1].dish)}${this.m.child ? ' fürs Kind' : ''}.` : pick(ORDER_LINES).replace('{d}', art(this.dish));
+        this.sayLine(line + (this.drink ? ' Und ' + ({ Wasser: 'ein Wasser', Cola: 'eine Cola', Saft: 'einen Saft', Kaffee: 'einen Kaffee' })[this.drink] + '.' : ''));
+      }
       if (this.drink && !flags.barHint) { flags.barHint = true; setTimeout(() => toast('Getränke gibt es an der BAR hinter der Theke!'), 2500); }
-      this.state = 'waitFood'; this.pat = this.patMax = (S.dion ? 120 : 110) * (S.upg.juke ? 1.25 : 1);
+      this.state = 'waitFood'; this.pat = this.patMax = (S.dion ? 120 : 110) * (S.upg.juke ? 1.25 : 1) * (this.m ? 1.2 : 1);
       Snd.click();
       if (S.day <= 3 && !flags.cookHint) { flags.cookHint = true; toast(`Gib die Bestellung an der Durchreiche an ${COOK()}!`); }
     } else if (this.state === 'waitFood' && P.hand && P.hand.type === 'plate' && P.hand.order.cust === this) {
-      const o = P.hand.order; o.status = 'served'; setHand(null); Snd.plate();
-      this.plate = makeDish(this.dish); this.plate.position.set(this.table.x, 0.775, this.table.z + 0.22); scene.add(this.plate); linkIA(this.plate, this.ia);
+      const o = P.hand.order, f = this.foods.find(f => f.order === o && !f.served); if (!f) return;
+      o.status = 'served'; setHand(null); Snd.plate(); f.served = true;
+      f.plate = makeDish(f.dish); f.plate.position.set(this.table.x, 0.775, this.table.z + (f.who === 'lead' ? 0.22 : -0.22)); scene.add(f.plate); linkIA(f.plate, this.ia);
+      if (this.unserved().length) { this.sayLine(pick(['Danke! Das andere kommt gleich?', 'Super, eins fehlt noch.'])); return; }
       const frac = this.pat / this.patMax;
       const dirt = spills.length;
       this.tip = Math.max(0, Math.round(this.price * (0.05 + 0.4 * frac) * (S.upg.decor ? 1.3 : 1) * beautyMult() - dirt));
+      this.plate = this.foods[0].plate;
       if (this.kind === 'mantel') { fire('mantelServed'); this.sayLine('Er hat sich kein bisschen verändert.'); this.state = 'vanish'; this.t = 0; return; }
-      if (this.kind !== 'faceless') this.sayLine(pick(['Danke!', 'Sieht lecker aus.', 'Endlich.', 'Mmh!', 'Super, danke.']));
-      this.state = 'eat'; this.t = rand(7, 10);
+      if (this.kind !== 'faceless') this.sayLine(pick(['Danke!', 'Sieht lecker aus.', 'Endlich.', 'Mmh!', 'Super, danke.', 'Guten Appetit!']));
+      this.state = 'eat'; this.t = this.tMax = rand(8, 12);
     }
   }
   queueTo(i) {
     const [x, z] = PAY_SPOTS[Math.min(i, PAY_SPOTS.length - 1)];
-    const st = this.state;
     const keep = this.pat;
     this.go(navPath(this.g.position.x, this.g.position.z, x, z), () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = keep; });
     this.state = 'toRegister';
   }
+  clearTable() {
+    this.foods.forEach(f => { if (f.plate) { scene.remove(f.plate); f.plate = null; } }); this.plate = null;
+    if (this.glass) { scene.remove(this.glass); this.glass = null; }
+  }
   finishEating() {
-    scene.remove(this.plate); this.plate = null;
-    const dp = makeDish('', true); dp.position.set(this.table.x, 0.775, this.table.z + 0.22); scene.add(dp); linkIA(dp, this.table.ia);
-    this.table.dirty = dp;
+    const n = this.foods.filter(f => f.served).length || 1;
+    this.clearTable();
+    const dg = new THREE.Group();
+    for (let i = 0; i < n; i++) { const dp = makeDish('', true); dp.position.set(this.table.x, 0.775, this.table.z + (i ? -0.22 : 0.22)); dg.add(dp); }
+    scene.add(dg); linkIA(dg, this.table.ia); this.table.dirty = dg;
     if (Math.random() < 0.4) addSpill(this.table.x + rand(-0.6, 0.6), this.table.z + rand(1.0, 1.3));
     this.freeSeat();
     const t = this.table; const idx = payQueue.length; payQueue.push(this);
     const [qx, qz] = PAY_SPOTS[Math.min(idx, PAY_SPOTS.length - 1)];
-    if (this.glass) { scene.remove(this.glass); this.glass = null; }
     if (this.drinkOrder && this.drinkOrder.status !== 'served') this.drinkOrder.void = true;
     const [ax, az] = approach(t); const path = [[ax, az], ...navPath(ax, az, qx, qz)];
     this.go(path, () => { this.state = 'waitPay'; this.g.rotation.y = Math.PI; this.pat = this.patMax = 70; });
     this.state = 'toRegister';
+    // Begleitung wartet vorne am Eingang
+    if (this.m) {
+      const m = this.m, s2 = t.seat2, ax2 = s2.x, az2 = s2.z - 0.62, wx = rand(0.9, 1.5), wz = rand(6.6, 7.1);
+      m.sitting = false; m.act = null; m.g.userData.phone.visible = false;
+      m.path = [[ax2, az2], ...navPath(ax2, az2, wx, wz)].map(p => new THREE.Vector3(p[0], 0, p[1]));
+      m.then = () => { m.g.rotation.y = Math.PI; };
+    }
   }
   freeSeat() { if (this.table.cust === this) this.table.cust = null; }
-  leave(path) { this.freeSeat(); this.bubble.visible = false; this.state = 'leave'; this.path = path.map(p => new THREE.Vector3(p[0], 0, p[1])); this.sitting = false; this.then = () => this.remove(); }
+  mateOut(fromSeat) {
+    const m = this.m; if (!m || m.leaving) return; m.leaving = true; m.sitting = false; m.g.userData.phone.visible = false; m.g.userData.menu.visible = false;
+    const s2 = this.table.seat2, st = fromSeat ? [s2.x, s2.z - 0.62] : [m.g.position.x, m.g.position.z];
+    const [ex, ez] = exitPoint(st[0]);
+    m.path = [st, ...navPath(st[0], st[1], ex + 0.5, ez)].map(p => new THREE.Vector3(p[0], 0, p[1]));
+    m.then = () => { m.out = true; m.g.visible = false; };
+    m.delay = 0.6;
+  }
+  leave(path) {
+    const fromSeat = this.sitting;
+    this.freeSeat(); this.bubble.visible = false; this.state = 'leave'; this.path = path.map(p => new THREE.Vector3(p[0], 0, p[1])); this.sitting = false;
+    this.g.userData.phone.visible = false; this.g.userData.menu.visible = false;
+    this.then = () => { this.leadOut = true; this.g.visible = false; };
+    if (this.m) this.mateOut(fromSeat || this.m.sitting);
+  }
   angry() {
-    if (this.order) this.order.void = true;
+    (this.orders || [this.order]).forEach(o => { if (o) o.void = true; });
     if (this.drinkOrder) this.drinkOrder.void = true;
-    this.sayLine(this.kind === 'faceless' ? '…' : pick(['Das dauert mir zu lange!', 'Ich geh woanders hin.', 'Unglaublich …', 'Na toll.']));
+    this.clearTable();
+    this.sayLine(this.kind === 'faceless' ? '…' : pick(['Das dauert mir zu lange!', 'Ich geh woanders hin.', 'Unglaublich …', 'Na toll.', 'Komm, wir gehen.']));
     const i = payQueue.indexOf(this); if (i >= 0) payQueue.splice(i, 1);
     const t = this.table;
     this.leave(this.state === 'waitPay' || this.state === 'toRegister' ? pathOutFrom(this.g.position.x, this.g.position.z) : pathOut(t));
     day.lost++; Snd.error();
     payQueue.forEach((q, j) => { if (q.state === 'waitPay') q.queueTo(j); });
   }
-  remove() { scene.remove(this.g); if (this.plate) scene.remove(this.plate); if (this.glass) scene.remove(this.glass); if (this.drinkOrder && this.drinkOrder.status !== 'served') this.drinkOrder.void = true; const i = custs.indexOf(this); if (i >= 0) custs.splice(i, 1); this.freeSeat(); W.removeIA(this.ia); }
+  remove() {
+    scene.remove(this.g); if (this.m) scene.remove(this.m.g);
+    this.clearTable();
+    if (this.drinkOrder && this.drinkOrder.status !== 'served') this.drinkOrder.void = true;
+    const i = custs.indexOf(this); if (i >= 0) custs.splice(i, 1); this.freeSeat(); W.removeIA(this.ia);
+  }
   update(dt) {
-    const g = this.g;
-    if (this.path.length) {
-      const tgt = this.path[0]; const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz);
-      const sp = this.kind === 'faceless' ? 0.9 : 1.25;
-      if (d < 0.05) { this.path.shift(); if (!this.path.length && this.then) { const f = this.then; this.then = null; f(); } }
-      else {
-        g.position.x += dx / d * Math.min(d, sp * dt); g.position.z += dz / d * Math.min(d, sp * dt);
-        const ty = Math.atan2(dx, dz); let dy = ty - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 8);
-      }
-      animPerson(g, dt, this.path.length ? sp : 0);
-    } else animPerson(g, dt, 0, this.sitting);
-    // Kopf schaut zum Spieler
-    const hg = g.userData.headG;
-    if (dist2(P.x, P.z, g.position.x, g.position.z) < 4) {
-      const ang = Math.atan2(P.x - g.position.x, P.z - g.position.z) - g.rotation.y;
-      hg.rotation.y += (clamp(Math.atan2(Math.sin(ang), Math.cos(ang)), -1, 1) - hg.rotation.y) * Math.min(1, dt * 4);
-    } else hg.rotation.y *= 0.95;
+    const g = this.g, u = g.userData;
+    if (this.path.length) stepWalker(this, dt, this);
+    else animPerson(g, dt, 0, this.sitting);
+    if (this.sitting) actPerson(this, dt, this);
+    else if (!this.path.length) { // steht (z. B. an der Kasse): schaut sich um, zum Spieler wenn nah
+      const toP = Math.atan2(P.x - g.position.x, P.z - g.position.z) - g.rotation.y, n = Math.atan2(Math.sin(toP), Math.cos(toP));
+      const want = dist2(P.x, P.z, g.position.x, g.position.z) < 6 ? clamp(n, -1, 1) : Math.sin(GT * 0.4 + g.id) * 0.5;
+      u.headG.rotation.y += (want - u.headG.rotation.y) * Math.min(1, dt * 3); u.headG.rotation.x *= 0.9;
+    } else { u.headG.rotation.y *= 0.9; u.headG.rotation.x *= 0.9; }
+    if (this.waveT > 0) { this.waveT -= dt; u.armsFixed = this.waveT > 0; u.arms[0].rotation.x = -2.8 + Math.sin(GT * 12) * 0.25; }
+    // Begleitung
+    const m = this.m;
+    if (m && !m.out) {
+      if (m.delay > 0) { m.delay -= dt; animPerson(m.g, dt, 0, m.sitting); }
+      else if (m.path.length) stepWalker(m, dt, this);
+      else animPerson(m.g, dt, 0, m.sitting);
+      if (m.sitting) actPerson(m, dt, this);
+      else if (!m.path.length && !m.leaving) { const hg = m.g.userData.headG; hg.rotation.y += (Math.sin(GT * 0.5 + 2) * 0.6 - hg.rotation.y) * Math.min(1, dt * 2); }
+    }
+    if (this.leadOut && (!m || m.out)) { this.remove(); return; }
     // Zustände
     const b = this.bubble; b.position.y = this.sitting ? 1.75 : 2.05;
     if (this.state === 'waitOrder' || this.state === 'waitFood' || this.state === 'waitPay') {
       if (this.kind !== 'mantel' || this.state !== 'waitFood') this.pat -= dt;
       const f = clamp(this.pat / this.patMax, 0, 1), col = f > 0.5 ? '#9aff7a' : f > 0.2 ? '#ffe27a' : '#ff5a4a';
       b.visible = true;
-      const txt = this.state === 'waitOrder' ? '!' : this.state === 'waitFood' ? SHORT[this.dish] + (this.drinkOrder && this.drinkOrder.status !== 'served' && !this.drinkOrder.void ? '+' : '') : '€';
+      const un = this.unserved();
+      const txt = this.state === 'waitOrder' ? (this.m ? '!!' : '!') : this.state === 'waitFood' ? (un.length ? SHORT[un[0].dish] : '') + (un.length > 1 || (this.drinkOrder && this.drinkOrder.status !== 'served' && !this.drinkOrder.void) ? '+' : '') : '€';
       if (b.userData.last !== txt + col) { b.userData.set(txt, col); b.userData.last = txt + col; }
       if (this.pat <= 0 && this.kind !== 'mantel') this.angry();
     } else b.visible = false;
-    if (this.state === 'eat') { this.t -= dt; g.userData.arms[1].rotation.x = -1.2 + Math.sin(GT * 6) * 0.3; if (this.t <= 0) this.finishEating(); }
+    if (this.state === 'eat') {
+      this.t -= dt;
+      const k = clamp(this.t / (this.tMax || 10), 0.15, 1);
+      this.foods.forEach(f => f.plate && f.plate.children.forEach((c, i) => { if (i) c.scale.setScalar(k); }));
+      if (this.t <= 0) this.finishEating();
+    }
     if (this.state === 'vanish') {
       this.t += dt;
       if (this.t > 2.5 && !this.gone) {
         this.gone = true; flicker(null, 1.0); Snd.sting();
         setTimeout(() => {
-          scene.remove(this.plate); this.plate = null;
+          this.clearTable();
           R.newspaper.position.set(this.table.x, 0.78, this.table.z + 0.15); R.newspaper.visible = true;
           if (custs.indexOf(this) < 0) return;
           this.remove(); jumpscare('mantel', 650);
@@ -847,7 +1005,9 @@ function updateCustomers(dt) {
   }
   for (let i = custs.length - 1; i >= 0; i--) custs[i] && custs[i].update(dt);
   // Eingangstür öffnet sich
-  let near = custs.some(c => Math.abs(c.g.position.x) < 1.6 && Math.abs(c.g.position.z - 8) < 1.6) || (dion.root.visible && Math.abs(dion.root.position.x) < 1.6 && Math.abs(dion.root.position.z - 8) < 1.6) || flags.doorOpen || doorS.open;
+  const atDoor = (g) => g.visible && Math.abs(g.position.x) < 1.6 && Math.abs(g.position.z - 8) < 1.6;
+  if (doorS.ghostT > 0) doorS.ghostT -= dt;
+  let near = doorS.ghostT > 0 || custs.some(c => atDoor(c.g) || (c.m && atDoor(c.m.g))) || (dion.root.visible && Math.abs(dion.root.position.x) < 1.6 && Math.abs(dion.root.position.z - 8) < 1.6) || flags.doorOpen || doorS.open;
   const tgt = near ? -1.3 : 0; R.door.rotation.y += (tgt - R.door.rotation.y) * Math.min(1, dt * 5);
   R.doorBlock.on = R.door.rotation.y > -1.0;
   // Türglocke bimmelt beim Öffnen
@@ -1093,17 +1253,141 @@ async function windowFace(x) {
   Snd.knock(); await sleep(0.4); Snd.sting(); fearTarget = 0.35;
   await sleep(1.8); f.visible = false; fearTarget = 0;
 }
+// ---------- Weitere Horror-Events ----------
+const H = { freezeT: 0, ring: 0, ringT: 0, sink: false, sinkT: 0, prints: [], printQ: [], printT: 0, t7: null, writing: null };
+const camFwd = () => [-Math.sin(P.yaw), -Math.cos(P.yaw)];
+function inView(x, z, cos = 0.5) { const [fx, fz] = camFwd(), dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) || 1; return (dx * fx + dz * fz) / d > cos; }
+const seatedPeople = () => { const l = []; custs.forEach(c => { if (c.sitting && c.state !== 'leave') { l.push([c, c]); if (c.m && c.m.sitting) l.push([c.m, c]); } }); return l; };
+// Tür geht auf, Glocke bimmelt – niemand kommt rein
+function doorGhost() {
+  doorS.ghostT = 3.2; setTimeout(() => { Snd.step(true); }, 900); setTimeout(() => Snd.step(true), 1400);
+  setTimeout(() => { if (dist2(P.x, P.z, 0, 7) < 8) say(ME(), pick(['Hallo? … Kommen Sie rein?', 'Da ist niemand.', 'Der Wind … bestimmt nur der Wind.'])); }, 2200);
+  return true;
+}
+// Alle Gäste erstarren und starren dich an
+function freezeGuests() {
+  if (seatedPeople().length < 2) return false;
+  H.freezeT = 4.5; Snd.hum(0); fearTarget = Math.max(fearTarget, 0.55); Snd.drone(0.7);
+  setTimeout(() => { Snd.whisper(); say('ALLE GÄSTE', pick(['Tisch sieben ist frei.', 'Er kocht noch.', 'Wir warten auf ihn.'])); }, 1600);
+  setTimeout(() => { fearTarget = baseFear(); }, 4600);
+  return true;
+}
+// Ein Gast hinter dir dreht den Kopf ganz nach hinten
+function headTurn() {
+  const c = seatedPeople().filter(([w]) => { const g = w.g, d = dist2(P.x, P.z, g.position.x, g.position.z); if (d > 6 || d < 1.2) return false;
+    const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y), dx = P.x - g.position.x, dz = P.z - g.position.z; return (fx * dx + fz * dz) / d < -0.2; });
+  if (!c.length) return false;
+  const [w] = pick(c); w.turnT = 6; Snd.creak(); setTimeout(() => Snd.creak(), 700);
+  return true;
+}
+// Telefon klingelt
+const PHONE_LINES = ['(Rauschen) … ist Tisch sieben noch frei? …', '… ist Dion schon in der Küche? … (Rauschen)', 'Restaurant Sonne? … Wir reservieren. Für den 14. März. 1998.', '(Atmen) … … …', '… du stehst an seinem Platz. …', 'Hier ist … Karl. … Geh nicht in den Kühlraum. … (Klick)'];
+function phoneRing() { if (H.ring > 0) return false; H.ring = 9; H.ringT = 0; return true; }
+W.addIA(R.wallPhone, () => H.ring > 0 ? 'Telefon abnehmen' : '!Telefon', () => {
+  if (H.ring <= 0) return;
+  H.ring = 0; Snd.click(); Snd.radio(2.5);
+  say('TELEFON', S.day <= 3 ? '(nur Rauschen) … … (aufgelegt)' : pick(PHONE_LINES), 4);
+  if (S.day >= 6) setTimeout(() => { Snd.whisper(); fearTarget = Math.max(fearTarget, 0.4); setTimeout(() => fearTarget = baseFear(), 2500); }, 3500);
+});
+// Flasche fällt an der Bar runter
+function bottleFall() {
+  Snd.glass(); addSpill(rand(-4.6, -2.3), 0.8);
+  setTimeout(() => say(ME(), dist2(P.x, P.z, -3.3, 0.8) < 5 ? pick(['Die Flasche ist einfach … runtergefallen?', 'Ich hab sie nicht mal angefasst.']) : 'Das klang wie Glas … an der Bar.'), 900);
+  return true;
+}
+// Wasserhahn dreht sich von selbst auf
+function faucetOn() { if (H.sink) return false; H.sink = true; H.sinkT = 0; R.sinkStream.visible = true; setTimeout(() => say(ME(), 'Läuft da … Wasser? In der Küche?'), 1500); return true; }
+// Radio geht von selbst an
+function radioGhost() {
+  Snd.radio(3.5);
+  say('RADIO', pick(['… wird weiterhin der 19-jährige Koch Dion K. vermisst …', '… zuletzt gesehen im Restaurant Sonne, am Abend des 14. März 1998 …', '… die Polizei bittet um Hinweise. Er trug eine weiße Kochjacke …']), 4.5);
+  return true;
+}
+// Schrift am Fenster
+function windowWriting() {
+  if (H.writing) return false;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(232,236,239,0.85)';
+  const txt = pick(['TISCH 7', 'ER IST HIER', 'HILF MIR', 'KÜHLRAUM']);
+  let fs = 26; g.font = `bold ${fs}px monospace`; while (g.measureText(txt).width > 118 && fs > 10) { fs--; g.font = `bold ${fs}px monospace`; }
+  const tw = g.measureText(txt).width, x0 = (128 - tw) / 2;
+  [...txt].forEach((ch, i) => { g.save(); g.translate(x0 + i * tw / txt.length, 36 + Math.sin(i * 1.7) * 3); g.rotate(Math.sin(i * 2.3) * 0.12); g.fillText(ch, 0, 0); g.restore(); });
+  for (let i = 0; i < 7; i++) { const x = x0 + Math.random() * tw; g.fillRect(x, 36 + Math.random() * 4, 1.5, 6 + Math.random() * 16); }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false }));
+  const x = pick([-3.2, 3.2]); m.position.set(x, 1.6, 7.86); m.rotation.y = Math.PI; scene.add(m);
+  H.writing = { m, t: 0 };
+  return true;
+}
+// Nasse Fußspuren vom Kühlraum bis zu Tisch 7
+function footprints() {
+  if (H.printQ.length || H.prints.length) return false;
+  const pts = [[5.2, -4.0], [4.1, -2.6], [4.1, 0.3], [2.6, 2.4], [0.8, 4.6], [0, 5.5]];
+  let side = 1;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], d = Math.hypot(bx - ax, bz - az), n = Math.floor(d / 0.42), nx = -(bz - az) / d, nz = (bx - ax) / d, yaw = Math.atan2(bx - ax, bz - az);
+    for (let k = 0; k < n; k++) { const t = k / n; H.printQ.push([ax + (bx - ax) * t + nx * 0.1 * side, az + (bz - az) * t + nz * 0.1 * side, yaw]); side = -side; }
+  }
+  H.printT = 0; return true;
+}
+const printM = new THREE.MeshBasicMaterial({ color: '#101814', transparent: true, opacity: 0.75, depthWrite: false });
+// Blasser Gast an Tisch 7, den es nicht gibt
+function table7Ghost() {
+  if (H.t7 || R.table7.visible || inView(0, 5.9, 0.2) || dist2(P.x, P.z, 0, 5.9) < 3) return false;
+  const g = makePerson({ skin: '#b8b8b0', hair: '#2a2a2a', hairStyle: 'short', shirt: '#d8d8d0', pants: '#1a1a1a', face: 'blank', apron: true, hat: 'chef' });
+  g.position.set(0, 0, 6.67); g.rotation.y = Math.PI; animPerson(g, 0, 0, true); scene.add(g);
+  R.table7.visible = true; H.t7 = { g, t: 0, look: 0 };
+  return true;
+}
+function endT7(scare) {
+  const s = H.t7; if (!s) return; scene.remove(s.g); H.t7 = null;
+  if (!finale.active) R.table7.visible = false;
+  if (scare) { flicker(null, 0.8); Snd.sting(); fearTarget = Math.max(fearTarget, 0.5); setTimeout(() => fearTarget = baseFear(), 2000); }
+}
+function updateHorror(dt) {
+  if (H.freezeT > 0) H.freezeT -= dt;
+  if (H.ring > 0) { H.ringT -= dt; if (H.ringT <= 0) { H.ringT = 1.7; H.ring--; Snd.ring(); } R.handset.rotation.z = Math.sin(GT * 60) * 0.08 * (H.ringT > 1.1 ? 1 : 0); } else R.handset.rotation.z = 0;
+  if (H.sink) { H.sinkT -= dt; if (H.sinkT <= 0) { H.sinkT = 1.0; if (dist2(P.x, P.z, 3, -5.6) < 10) Snd.water(); } }
+  if (H.printQ.length) { H.printT -= dt; if (H.printT <= 0) { H.printT = 0.38; const [x, z, yaw] = H.printQ.shift();
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.26), printM); m.rotation.x = -Math.PI / 2; m.rotation.z = -yaw; m.position.set(x, 0.013, z); scene.add(m); H.prints.push(m);
+      if (dist2(P.x, P.z, x, z) < 5.5) Snd.step(true);
+      if (!H.printQ.length) { setTimeout(() => say(ME(), 'Nasse Fußspuren … vom Kühlraum … bis zu … Tisch 7?'), 600); H.printFade = 25; } } }
+  if (H.printFade > 0) { H.printFade -= dt; if (H.printFade <= 0) { H.prints.forEach(m => scene.remove(m)); H.prints = []; } }
+  if (H.writing) { const w = H.writing; w.t += dt; w.m.material.opacity = w.t < 5 ? w.t / 5 * 0.8 : w.t < 18 ? 0.8 : Math.max(0, 0.8 - (w.t - 18) / 4); if (w.t > 22) { scene.remove(w.m); H.writing = null; } }
+  if (H.t7) {
+    const s = H.t7; s.t += dt;
+    const d2 = dist2(P.x, P.z, 0, 6.6);
+    if (inView(0, 6.2, 0.93) && d2 < 5.5) s.look += dt; 
+    s.g.userData.headG.rotation.y = clamp(Math.atan2(P.x, P.z - 6.67) - Math.PI, -1.2, 1.2) * 0 + Math.sin(GT) * 0.05;
+    if (d2 < 2.1 || s.look > 0.9) endT7(true); else if (s.t > 16) endT7(false);
+  }
+}
+function resetHorror() {
+  H.freezeT = 0; H.ring = 0; H.sink = false; R.sinkStream.visible = false;
+  H.prints.forEach(m => scene.remove(m)); H.prints = []; H.printQ = []; H.printFade = 0;
+  if (H.writing) { scene.remove(H.writing.m); H.writing = null; }
+  if (H.t7) { scene.remove(H.t7.g); H.t7 = null; }
+  doorS.ghostT = 0;
+}
+
 let scareT = 45;
 function updateScares(dt) {
-  updateShade(dt);
-  if (finale.active || S.day < 4 || S.day > 8 || modal) return;
+  updateShade(dt); updateHorror(dt);
+  if (finale.active || S.day < 3 || S.day > 8 || modal) return;
   scareT -= dt; if (scareT > 0) return;
-  scareT = rand(30, 60) / (1 + (S.day - 4) * 0.25);
-  const opts = ['peek', 'knock', 'whisper', 'peek'];
-  if (S.day >= 5) opts.push('steps', 'peek');
-  if (S.day >= 6) opts.push('jump');
+  if (S.day === 3) { // nur ganz leise Vorboten
+    scareT = rand(70, 110);
+    if (!pick([doorGhost, phoneRing])()) Snd.knock();
+    return;
+  }
+  scareT = rand(26, 50) / (1 + (S.day - 4) * 0.25);
+  const opts = ['peek', 'knock', 'whisper', 'door', 'phone', 'bottle', 'turn'];
+  if (S.day >= 5) opts.push('steps', 'peek', 'faucet', 'prints', 'radio', 'writing');
+  if (S.day >= 6) opts.push('jump', 'freeze', 'freeze', 't7', 't7');
   if (S.day >= 7) opts.push('blackout', 'blackout');
   const e = pick(opts);
+  const EV = { door: doorGhost, phone: phoneRing, bottle: bottleFall, turn: headTurn, faucet: faucetOn, prints: footprints, radio: radioGhost, writing: windowWriting, freeze: freezeGuests, t7: table7Ghost };
+  if (EV[e]) { if (!EV[e]()) { if (!peek()) Snd.whisper(); } return; }
   if (e === 'peek') { if (!peek()) Snd.whisper(); }
   else if (e === 'knock') { Snd.knock(); if (Math.random() < 0.4) say(ME(), pick(['Das kam aus dem Kühlraum …', 'Hallo? Ist da jemand?'])); }
   else if (e === 'whisper') Snd.whisper();
@@ -1299,7 +1583,7 @@ function resetDay() {
   scene.fog.near = 5; scene.fog.far = 20; scene.background.set('#0a120c'); scene.fog.color.set('#0a120c');
   ambBase = 0.5; lightMult = S.upg.lamps ? 1.3 : 1; darkAmb = 0.1; darkHemi = 0.06;
   if (S.day >= 4 && S.day <= 8) { const k = S.day - 3; ambBase = 0.5 - k * 0.05; lightMult *= 1 - k * 0.05; scene.fog.far = 20 - k * 1.3; }
-  scareT = rand(35, 55); shade.visible = false; scaring = false; fearTarget = baseFear();
+  scareT = rand(35, 55); shade.visible = false; scaring = false; fearTarget = baseFear(); resetHorror();
   Snd.drone(0); Snd.heart(0); Snd.music(false); musicJuke = false;
   $('sub').classList.add('hidden'); P.lockMove = false;
   R.regScreen.userData.draw(['0.00']);
