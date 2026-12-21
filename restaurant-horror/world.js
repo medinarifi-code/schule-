@@ -408,13 +408,43 @@ export function buildRestaurant(W) {
 
   // ---- Eingangstür ----
   const doorPivot = new THREE.Group(); doorPivot.position.set(-0.6, 0, 8); R.add(doorPivot);
-  const doorM = new THREE.MeshLambertMaterial({ color: '#4a5a4a' });
-  const dp = W.box(doorPivot, 1.2, 2.3, 0.06, doorM, 0.6, 0, 0);
-  const dglass = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), glassM); dglass.position.set(0.6, 1.4, 0.04); doorPivot.add(dglass);
+  // Glastür mit Alurahmen
+  const doorM = mat('#9aa09a'), brass = mat('#d8b860');
+  W.box(doorPivot, 0.1, 2.3, 0.06, doorM, 0.05, 0, 0); W.box(doorPivot, 0.1, 2.3, 0.06, doorM, 1.15, 0, 0);
+  W.box(doorPivot, 1.2, 0.1, 0.06, doorM, 0.6, 2.2, 0); W.box(doorPivot, 1.2, 0.32, 0.06, doorM, 0.6, 0, 0);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.9), new THREE.MeshLambertMaterial({ color: '#a8c8c8', emissive: '#0a1410', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+  pane.position.set(0.6, 1.26, 0); doorPivot.add(pane);
+  // Druckstange innen, Griff außen
+  W.box(doorPivot, 0.8, 0.05, 0.05, brass, 0.6, 1.0, -0.09); for (const hx of [0.25, 0.95]) W.box(doorPivot, 0.04, 0.04, 0.07, brass, hx, 1.005, -0.06);
+  W.box(doorPivot, 0.04, 0.5, 0.04, brass, 1.0, 0.8, 0.09); for (const hy of [0.85, 1.25]) W.box(doorPivot, 0.04, 0.04, 0.07, brass, 1.0, hy, 0.055);
   refs.door = doorPivot;
-  // Türgriffe innen + außen, Türrahmen
-  for (const zz of [-0.07, 0.07]) W.box(doorPivot, 0.05, 0.05, 0.05, mat('#c9c4a0'), 1.05, 1.0, zz), W.box(doorPivot, 0.22, 0.04, 0.04, mat('#c9c4a0'), 0.98, 1.05, zz * 1.6);
-  W.box(R, 0.08, 2.36, 0.26, mDark, -0.64, 0, 8); W.box(R, 0.08, 2.36, 0.26, mDark, 0.64, 0, 8); W.box(R, 1.36, 0.08, 0.26, mDark, 0, 2.3, 8);
+  // Holz-Türrahmen
+  const frameM = mat('#a87a4a', 'wood');
+  W.box(R, 0.1, 2.4, 0.3, frameM, -0.65, 0, 8); W.box(R, 0.1, 2.4, 0.3, frameM, 0.65, 0, 8); W.box(R, 1.4, 0.12, 0.3, frameM, 0, 2.3, 8);
+  W.box(R, 1.4, 0.03, 0.32, mat('#6a6a62'), 0, 0, 8); // Schwelle
+  // Türglocke über der Tür (innen)
+  const bellG = new THREE.Group(); bellG.position.set(0.35, 2.22, 7.84); R.add(bellG); refs.doorBell = bellG;
+  W.box(bellG, 0.02, 0.1, 0.02, brass, 0, 0, 0);
+  const bl = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.1, 6, 1, true), brass); bl.position.y = -0.04; bellG.add(bl);
+  // Fußmatten
+  const matIn = textPlane(1.3, 0.7, ['WILLKOMMEN'], { bg: '#5a1a14', fg: '#d8b880', border: '#3a0a08', fs: 11, px: 96 });
+  matIn.rotation.x = -Math.PI / 2; matIn.position.set(0, 0.006, 7.45); R.add(matIn);
+  const matOut = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), mat('#3a3a32')); matOut.rotation.x = -Math.PI / 2; matOut.position.set(0, 0.01, 8.5); R.add(matOut);
+  // Markise über dem Eingang
+  { const c = document.createElement('canvas'); c.width = 16; c.height = 4; const g = c.getContext('2d');
+    for (let i = 0; i < 16; i++) { g.fillStyle = i % 4 < 2 ? '#a82a22' : '#efe6d0'; g.fillRect(i, 0, 1, 4); }
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    const am = new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
+    const aw = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.15), am); aw.position.set(0, 2.2, 8.55); aw.rotation.x = -Math.PI / 2 + 0.45; R.add(aw);
+    const val = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.16), am); val.position.set(0, 1.88, 9.07); R.add(val);
+    for (const ax of [-1.15, 1.15]) W.box(R, 0.03, 0.03, 1.1, mDark, ax, 2.0, 8.55).rotation.x = -0.45; }
+  // Wandlampen neben der Tür
+  for (const lx of [-0.95, 0.95]) { W.box(R, 0.12, 0.05, 0.14, mDark, lx, 2.0, 8.16); W.box(R, 0.1, 0.18, 0.1, new THREE.MeshBasicMaterial({ color: '#ffe0a0' }), lx, 1.82, 8.2); }
+  // Kundenstopper (Aufsteller) auf dem Bürgersteig
+  { const st = new THREE.Group(); st.position.set(1.7, 0, 8.85); st.rotation.y = -0.3; R.add(st);
+    const board = textPlane(0.55, 0.75, ['HEUTE', 'SUPPE', '6 €', 'BURGER', '9 €'], { bg: '#1a221a', fg: '#e8eedd', border: '#8a6a3a', fs: 7, px: 64 });
+    for (const sgn of [1, -1]) { const b = board.clone(); b.position.set(0, 0.42, sgn * 0.12); b.rotation.x = sgn * 0.25; if (sgn < 0) b.rotation.y = Math.PI; st.add(b); }
+    W.col(1.4, 2.0, 8.6, 9.1); }
   // Schild OPEN/CLOSED: hängt an einer Kordel, zwei Seiten, wird umgedreht
   const signPivot = new THREE.Group(); signPivot.position.set(0.6, 1.72, 0); doorPivot.add(signPivot);
   const sIn = textPlane(0.5, 0.25, ['GESCHLOSSEN'], { bg: '#2a1a1a', fg: '#ff5a4a', border: '#c9c4a0', fs: 14, px: 192 });
