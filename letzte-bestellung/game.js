@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=51';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=51';
+import { Snd } from './audio.js?v=52';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, monsterize, twitch, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=52';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -41,7 +41,7 @@ function EXT() { if (!S.ext) S.ext = freshExt(); return S.ext; }
 const extBonus = () => { const e = EXT(); return (e.boxes ? 1 : 0) + (e.plants ? 1 : 0) + (e.lights ? 1 : 0); };
 let S = freshState({ g: 'm', skin: 1, hair: 0, style: 0, shirt: 0 });
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.char) return s; } catch (e) {} return null; }
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.char) { if (s.day > 10) s.day = 9; return s; } } catch (e) {} return null; }
 const NAME = () => S.char.g === 'f' ? 'Lina' : 'Medin';
 const ME = () => NAME().toUpperCase();
 const CHEF = () => S.char.g === 'f' ? 'Chefin' : 'Chef';
@@ -238,7 +238,7 @@ function collide(axis) {
 }
 function updatePlayer(dt) {
   const sens = isMobile ? 0.0042 : 0.0024;
-  P.yaw -= look.dx * sens; P.pitch = clamp(P.pitch - look.dy * sens, -1.35, 1.35);
+  P.turnV = THREE.MathUtils.lerp(P.turnV || 0, look.dx * sens / Math.max(dt, 0.001), 0.3); P.yaw -= look.dx * sens; P.pitch = clamp(P.pitch - look.dy * sens, -1.35, 1.35);
   look.dx = look.dy = 0;
   let f = 0, s = 0;
   if (!P.lockMove) {
@@ -257,6 +257,9 @@ function updatePlayer(dt) {
   }
   camera.position.set(P.x, P.eye + Math.sin(P.bob) * 0.035, P.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+  if (shake.t > 0) { shake.t -= dt; const a = shake.a * Math.max(0, shake.t / shake.d); camera.rotation.x += (Math.random() - 0.5) * a * 0.09; camera.rotation.y += (Math.random() - 0.5) * a * 0.09; camera.position.y += (Math.random() - 0.5) * a * 0.06; }
+  if (handPopT > 0) { handPopT = Math.max(0, handPopT - dt * 3.2); const k = 1 - handPopT; handHold.scale.setScalar(0.55 + 0.45 * k + Math.sin(k * Math.PI) * 0.18); } else handHold.scale.setScalar(1);
+  handHold.rotation.z = THREE.MathUtils.lerp(handHold.rotation.z, -P.turnV * 0.04, Math.min(1, dt * 8)); handHold.position.y = -0.33 + Math.sin(P.bob) * 0.012;
   hands.position.set(Math.cos(P.bob * 0.5) * 0.012, Math.abs(Math.sin(P.bob * 0.5)) * 0.012, 0);
   // Arme: halten etwas oder hängen
   const holding = !!P.hand;
@@ -280,6 +283,7 @@ function setHand(item) {
   handHold.clear();
   P.hand = item;
   if (P.hand2 && P.hand2.mesh) { const m2 = P.hand2.mesh; m2.position.set(-0.34, 0, 0.02); m2.rotation.set(0, 0, 0); handHold.add(m2); setLayer(m2, 2); }
+  if (item) handPop();
   if (item && item.mesh) { item.mesh.position.set(0, 0, 0); item.mesh.rotation.set(0, 0, 0); handHold.add(item.mesh); setLayer(item.mesh, 2); }
   if (item && item.type === 'mop') {
     const m = new THREE.Group();
@@ -291,7 +295,7 @@ function setHand(item) {
 }
 function updateHandHUD() {
   const h = P.hand; let t = '';
-  if (h) t = 'IN DER HAND: ' + (h.type === 'plate' ? (h.order.dish + (h.order.table ? ' (T' + h.order.table.name + ')' : h.order.t7 ? ' (T7?)' : '')) : h.type === 'dirty' ? 'Schmutziger Teller' : h.type === 'mop' ? 'Mopp' : h.type === 'drink' ? h.drink + ' (T' + h.order.table.name + ')' : h.name);
+  if (h) t = 'IN DER HAND: ' + (h.type === 'plate' ? (h.order.dish + (h.order.table ? ' (T' + h.order.table.name + ')' : h.order.t7 ? ' (T7?)' : '')) : h.type === 'dirty' ? (h.n > 1 ? `${h.n} schmutzige Teller` : 'Schmutziger Teller') : h.type === 'mop' ? 'Mopp' : h.type === 'drink' ? h.drink + ' (T' + h.order.table.name + ')' : h.name);
   if (P.hand2) t += ' + ' + P.hand2.order.dish + (P.hand2.order.table ? ' (T' + P.hand2.order.table.name + ')' : '');
   if (inv.size) t += (t ? ' · ' : '') + 'TASCHE: ' + [...inv].join(', ');
   $('hand').textContent = t;
@@ -322,7 +326,36 @@ function say(name, text, dur) {
 }
 let toastTO = 0;
 function toast(t, color = '#ffe27a') { const el = $('toast'); el.textContent = t; el.style.color = color; el.style.opacity = 1; clearTimeout(toastTO); toastTO = setTimeout(() => el.style.opacity = 0, 1600); }
-function updateMoney() { $('money').textContent = S.money + ' €'; }
+let moneyShown = null, moneyAnim = 0;
+function updateMoney() {
+  const el = $('money');
+  if (moneyShown === null || Math.abs(S.money - moneyShown) > 400) { moneyShown = S.money; el.textContent = S.money + ' €'; return; }
+  if (S.money !== moneyShown) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add(S.money > moneyShown ? 'bump' : 'bumpDown'); }
+  cancelAnimationFrame(moneyAnim);
+  const from = moneyShown, to = S.money, t0 = performance.now();
+  const f = () => { const k = Math.min(1, (performance.now() - t0) / 600); moneyShown = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); el.textContent = moneyShown + ' €'; if (k < 1) moneyAnim = requestAnimationFrame(f); };
+  f();
+}
+// ---------- Juice: schwebende Texte, Kamerawackeln, Hand-Pop, Serie ----------
+const _pv = new THREE.Vector3();
+function popup(text, x, y, z, color = '#ffe27a', big = false) {
+  _pv.set(x, y, z).project(camera); if (_pv.z > 1) return;
+  const d = document.createElement('div'); d.className = 'pop' + (big ? ' big' : ''); d.textContent = text; d.style.color = color;
+  d.style.left = ((_pv.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - _pv.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
+}
+const shake = { t: 0, d: 1, a: 0 };
+function shakeCam(dur, amp) { if (amp >= shake.a * (shake.t / shake.d)) { shake.t = shake.d = dur; shake.a = amp; } }
+let handPopT = 0;
+function handPop() { handPopT = 1; }
+function addStreak(happy, x, z) {
+  if (!happy) { if (day.streak >= 3) toast('Serie verloren!', '#ff8d80'); day.streak = 0; renderStreak(); return 0; }
+  day.streak = (day.streak || 0) + 1; renderStreak();
+  const bonus = day.streak >= 3 ? Math.min(5, day.streak - 1) : 0;
+  if (bonus) { popup(`SERIE ×${day.streak}  +${bonus} €`, x, 2.1, z, '#9aff7a', true); Snd.ding(); }
+  return bonus;
+}
+function renderStreak() { const el = $('streak'); const n = day.streak || 0; el.textContent = n >= 2 ? `SERIE ×${n}` : ''; el.classList.remove('pulse'); void el.offsetWidth; if (n >= 2) el.classList.add('pulse'); }
 function fade(to, ms = 800) { const f = $('fade'); f.style.transition = `opacity ${ms}ms`; f.style.opacity = to; return new Promise(r => setTimeout(r, ms)); }
 function redFlash() { const f = $('redflash'); f.style.opacity = 0.6; setTimeout(() => f.style.opacity = 0, 150); }
 function openModal(m) { modal = m; unlock(); useDown = false; }
@@ -558,7 +591,7 @@ function addPassPlate(order) {
 }
 
 // Spüle, Mülleimer, Mopp, Kasse
-W.addIA(R.sink, () => H.sink ? 'Wasserhahn zudrehen' : P.hand && P.hand.type === 'dirty' ? 'Teller spülen' : P.hand && P.hand.type === 'drink' ? 'Glas ausschütten' : null, () => { if (H.sink) { H.sink = false; R.sinkStream.visible = false; Snd.click(); return; } if (P.hand && P.hand.type === 'drink') dropDrink(); setHand(null); Snd.water(); }, 1.2);
+W.addIA(R.sink, () => H.sink ? 'Wasserhahn zudrehen' : P.hand && P.hand.type === 'dirty' ? (P.hand.n > 1 ? `${P.hand.n} Teller spülen` : 'Teller spülen') : P.hand && P.hand.type === 'drink' ? 'Glas ausschütten' : null, () => { if (H.sink) { H.sink = false; R.sinkStream.visible = false; Snd.click(); return; } if (P.hand && P.hand.type === 'drink') dropDrink(); setHand(null); Snd.water(); }, 1.2);
 W.addIA(R.bin, () => {
   if (!P.hand) return null;
   if (P.hand.type === 'plate' && P.hand.order.special) return '!Die Suppe brauchst du noch!';
@@ -593,7 +626,11 @@ W.addIA(R.register, () => {
 function finishPay(c, card, lost) {
   if (payQueue.indexOf(c) < 0) return;
   payQueue.splice(payQueue.indexOf(c), 1);
+  const bonus = addStreak(!!c.happy && !lost, c.g.position.x, c.g.position.z);
+  c.tip += bonus;
   const sum = c.price + c.tip;
+  popup(`+${sum - lost} €`, c.g.position.x, 2.2, c.g.position.z, lost ? '#ff8d80' : '#ffe27a', true);
+  if (c.kind === 'normal') setTimeout(() => popup('★'.repeat(c.stars || 2) + '☆'.repeat(3 - (c.stars || 2)), c.g.position.x, 2.6, c.g.position.z, '#ffd24a'), 350);
   S.money += sum - lost; S.earned += sum - lost; day.earned += sum - lost; S.served++;
   R.regScreen.userData.draw([c.price.toFixed(2)]);
   if (card) { Snd.click(); setTimeout(() => Snd.coin(), 350); } else Snd.cash();
@@ -737,11 +774,17 @@ W.addIA(R.bar, () => {
 TABLES.forEach(t => {
   t.ia = W.addIA(t.g, () => {
     if (t.dirty && !P.hand) return 'Abräumen';
+    if (t.dirty && P.hand && P.hand.type === 'dirty') return P.hand.n < 6 ? `Abräumen (Stapel: ${P.hand.n + 1})` : '!Stapel ist voll – erst spülen';
     if (t.dirty) return '!Erst Hände frei machen';
     return null;
   }, () => {
-    if (!t.dirty || P.hand) return;
-    scene.remove(t.dirty); t.dirty = null; setHand({ type: 'dirty', mesh: makeDish('', true) }); Snd.plate();
+    if (!t.dirty) return;
+    if (P.hand && P.hand.type === 'dirty' && P.hand.n < 6) { // auf den Stapel
+      scene.remove(t.dirty); t.dirty = null; const m = makeDish('', true); m.position.y = P.hand.n * 0.035; m.rotation.y = (Math.random() - 0.5) * 0.5; P.hand.mesh.add(m); P.hand.n++; setLayer(m, 2);
+      handPop(); Snd.plate(); popup('×' + P.hand.n, t.x, 1.1, t.z, '#e8eedd'); updateHandHUD(); return;
+    }
+    if (P.hand) return;
+    scene.remove(t.dirty); t.dirty = null; const st = new THREE.Group(); st.add(makeDish('', true)); setHand({ type: 'dirty', n: 1, mesh: st }); Snd.plate();
   });
 });
 function setupTables() {
@@ -1017,6 +1060,7 @@ class Customer {
         this.sayLine(line + (this.drink ? ' Und ' + ({ Wasser: 'ein Wasser', Cola: 'eine Cola', Saft: 'einen Saft', Kaffee: 'einen Kaffee' })[this.drink] + '.' : ''));
       }
       if (this.drink && !flags.barHint) { flags.barHint = true; setTimeout(() => toast('Getränke gibt es an der BAR hinter der Theke!'), 2500); }
+      popup('BESTELLT', this.table.x, 1.5, this.table.z, '#e8eedd');
       this.state = 'waitFood'; this.pat = this.patMax = (S.dion ? 170 : 160) * (S.upg.juke ? 1.25 : 1) * (this.m ? 1.2 : 1);
       Snd.click();
       if (S.day <= 3 && !flags.cookHint) { flags.cookHint = true; toast(`Gib die Bestellung an der Durchreiche an ${COOK()}!`); }
@@ -1029,6 +1073,8 @@ class Customer {
       const frac = this.pat / this.patMax;
       const dirt = spills.length;
       this.tip = Math.max(0, Math.round(this.price * (0.05 + 0.4 * frac) * (S.upg.decor ? 1.3 : 1) * beautyMult() - dirt));
+      this.happy = frac > 0.35; this.stars = frac > 0.65 ? 3 : frac > 0.35 ? 2 : 1;
+      popup(frac > 0.65 ? 'SCHNELL! ✓' : '✓', this.table.x, 1.4, this.table.z, frac > 0.65 ? '#9aff7a' : '#e8eedd');
       this.plate = this.foods[0].plate;
       if (this.kind === 'mantel') { fire('mantelServed'); this.sayLine('Er hat sich kein bisschen verändert.'); this.state = 'vanish'; this.t = 0; return; }
       if (this.kind !== 'faceless') this.sayLine(pick(['Danke!', 'Sieht lecker aus.', 'Endlich.', 'Mmh!', 'Super, danke.', 'Guten Appetit!']));
@@ -1084,6 +1130,7 @@ class Customer {
     if (this.m) this.mateOut(fromSeat || this.m.sitting);
   }
   angry() {
+    addStreak(false); popup('✗ WÜTEND', this.g.position.x, 2.0, this.g.position.z, '#ff6a5a'); shakeCam(0.25, 0.3);
     (this.orders || [this.order]).forEach(o => { if (o) o.void = true; });
     if (this.drinkOrder) this.drinkOrder.void = true;
     this.clearTable();
@@ -1198,6 +1245,7 @@ function dionLook(kind) {
     : kind === 'pale' ? { ...base, skin: '#cfc4b0', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'sad' }
     : { ...base, shirt: '#e9e9df', apron: true, hat: 'chef', face: 'smile' };
   dion.model = makePerson(L); dion.root.add(dion.model);
+  if (kind === 'dark') monsterize(dion.model);
   linkIA(dion.root, dionIA);
 }
 const dionIA = W.addIA(dion.root, () => dionLabel(), () => dionUse());
@@ -1209,9 +1257,9 @@ function dionLabel() {
 }
 const COOK = () => dion.name || 'Dion';
 const KARL_CHAT = ['Ich koch hier schon seit 2001. Dein Papa war mein bester Chef.', 'Bring mir die Bestellungen an die Durchreiche, ich mach den Rest.', 'Hörst du das manchmal? Dieses Klopfen aus dem Kühlraum?'];
-// Horror-Stufe je Tag (15 Tage → Stufen 1..9 wie im ursprünglichen Ablauf)
-const LAST_DAY = 15;
-const HL = [0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7, 8, 9];
+// Horror-Stufe je Tag (10 Tage → Stufen 1..9)
+const LAST_DAY = 10;
+const HL = [0, 1, 2, 4, 5, 6, 6, 7, 7, 8, 9];
 function LV() { return S.day >= LAST_DAY ? 9 : HL[S.day] || 0; }
 const DION_CHAT = {
   3: ['Ich liebe diese Küche. Fühlt sich an wie zu Hause.', 'Gib mir einfach die Bestellungen an der Durchreiche, ich mach den Rest.'],
@@ -1350,38 +1398,95 @@ async function caught() {
 }
 
 // ---------- Jumpscares & Grusel-Ereignisse ----------
-function drawScare(style) {
-  const g = $('jumpImg').getContext('2d');
-  const R2 = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  if (style === 'mantel') {
-    R2('#8a8478', 0, 0, 48, 48); R2('#111', 0, 0, 48, 11); R2('#111', 6, 9, 36, 3);
-    R2('#000', 10, 17, 9, 14); R2('#000', 29, 17, 9, 14); R2('#d8d0c0', 13, 22, 2, 2); R2('#d8d0c0', 33, 22, 2, 2);
-    R2('#000', 15, 36, 18, 12); R2('#3a0000', 18, 40, 12, 8);
-  } else if (style === 'faceless') {
-    R2('#c8c0b0', 0, 0, 48, 48); R2('#1a1410', 0, 0, 48, 7);
-    R2('#000', 11, 22, 26, 22); R2('#2a0000', 15, 27, 18, 14); R2('#b8b0a0', 11, 22, 3, 3); R2('#b8b0a0', 34, 22, 3, 3);
-  } else {
-    R2('#bdb8aa', 0, 0, 48, 48); R2('#f2f2ea', 0, 0, 48, 8);
-    R2('#000', 9, 16, 11, 11); R2('#000', 28, 16, 11, 11); R2('#000', 13, 33, 22, 13);
-    R2('#e6ffd0', 13, 20, 3, 3); R2('#e6ffd0', 33, 20, 3, 3); R2('#3a0000', 17, 37, 14, 9);
-    R2('#8a8478', 18, 27, 2, 6); R2('#8a8478', 29, 27, 2, 5);
+// ---------- Jumpscare: animiertes Monstergesicht ----------
+const JS = 128;
+function drawScare(style, t = 0.5, glitch = 0) {
+  const cv = $('jumpImg'); if (cv.width !== JS) { cv.width = cv.height = JS; }
+  const g = cv.getContext('2d');
+  const R2 = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  // Hintergrund: fast schwarz mit roter Glut
+  R2('#050000', 0, 0, JS, JS);
+  const grd = g.createRadialGradient(64, 70, 10, 64, 70, 90); grd.addColorStop(0, '#3a0000'); grd.addColorStop(1, '#000'); g.fillStyle = grd; g.fillRect(0, 0, JS, JS);
+  g.save();
+  // Gesicht stürzt auf dich zu & zittert
+  const sc = 0.82 + t * 0.55, jx = (Math.random() - 0.5) * 7 * (1 + t), jy = (Math.random() - 0.5) * 7 * (1 + t);
+  g.translate(64 + jx, 66 + jy); g.rotate((Math.random() - 0.5) * 0.08 + Math.sin(t * 40) * 0.03); g.scale(sc, sc * (1 + t * 0.12)); g.translate(-64, -64);
+  const open = Math.min(1, t * 1.6); // Mund öffnet sich
+  if (style === 'faceless') {
+    R2('#c8c0ae', 22, 6, 84, 116); R2('#b0a894', 22, 6, 6, 116); R2('#b0a894', 100, 6, 6, 116);
+    R2('#120c08', 20, 0, 88, 12);
+    // Mund reißt senkrecht auf – vom Kinn bis zur Stirn
+    const h = 20 + open * 86, w = 10 + open * 34;
+    R2('#000', 64 - w / 2, 118 - h, w, h); R2('#3a0000', 64 - w / 2 + 4, 122 - h, w - 8, h - 10);
+    g.fillStyle = '#e8e0bc'; for (let y = 120 - h; y < 116; y += 6) { R2('#e8e0bc', 64 - w / 2, y, 5, 3); R2('#e8e0bc', 64 + w / 2 - 5, y + 3, 5, 3); }
+    R2('#ff2a1a', 61, 124 - h + h * 0.35, 6, 6);
+  } else if (style === 'mantel') {
+    R2('#1a1612', 8, 0, 112, 30); R2('#0c0a08', 0, 26, 128, 8);
+    R2('#4a443c', 22, 34, 84, 90);
+    R2('#000', 30, 50, 24, 20); R2('#000', 74, 50, 24, 20);
+    R2('#fff0c0', 40, 58, 4, 4); R2('#fff0c0', 84, 58, 4, 4);
+    const mw = 60 + open * 20; R2('#000', 64 - mw / 2, 86, mw, 14 + open * 22);
+    for (let x = 64 - mw / 2 + 2; x < 64 + mw / 2 - 4; x += 6) { R2('#d8d0b0', x, 86, 4, 6); R2('#d8d0b0', x + 3, 94 + open * 16, 4, 6); }
+  } else { // Dion / Koch-Monster
+    R2('#e8e4da', 28, 0, 72, 16); R2('#cfcabc', 22, 10, 84, 10); // dreckige Kochmütze
+    R2('#a8a494', 20, 20, 88, 104); R2('#bdb8a8', 26, 22, 76, 100);
+    // Risse & Adern
+    g.fillStyle = 'rgba(30,0,10,.6)'; for (const [x, y, l, dx] of [[34, 28, 22, 1], [92, 30, 18, -1], [40, 100, 14, 1], [86, 96, 16, -1], [64, 22, 10, 0]]) for (let i = 0; i < l; i++) g.fillRect(x + Math.round(Math.sin(i * 1.7) * 2) + i * dx * 0.4, y + i, 2, 2);
+    // riesige leere Augen
+    const ey = 44;
+    R2('#000', 30, ey, 26, 26); R2('#000', 72, ey, 26, 26); R2('#000', 33, ey - 3, 20, 3); R2('#000', 75, ey - 3, 20, 3);
+    const px = Math.sin(t * 30) * 2; R2('#ff2a1a', 41 + px, ey + 10, 5, 5); R2('#ff2a1a', 83 + px, ey + 10, 5, 5); R2('#fff', 41 + px, ey + 10, 2, 2); R2('#fff', 83 + px, ey + 10, 2, 2);
+    // schwarze Tränen laufen herunter
+    const tr = 10 + t * 50; for (const [x, k] of [[34, 1], [50, 0.7], [76, 0.9], [93, 1.2]]) R2('#0a0000', x, ey + 26, 3, tr * k);
+    // Mund reißt bis zu den Ohren auf
+    const mh = 8 + open * 34, mw = 70 + open * 18;
+    R2('#000', 64 - mw / 2, 88, mw, mh); R2('#2a0000', 64 - mw / 2 + 6, 92, mw - 12, mh - 6);
+    R2('#000', 64 - mw / 2 - 6, 84, 8, 6); R2('#000', 64 + mw / 2 - 2, 84, 8, 6);
+    for (let x = 64 - mw / 2 + 2; x < 64 + mw / 2 - 3; x += 5) { R2('#e8dfb4', x, 88, 3, 6 + (x % 3)); R2('#e8dfb4', x + 2, 88 + mh - 7, 3, 7); }
+    R2('#8a0000', 50, 88 + mh, 3, 10 + t * 20); R2('#8a0000', 79, 88 + mh, 3, 6 + t * 26);
   }
-  // Rauschen & Risse
-  for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'; g.fillRect(Math.random() * 48 | 0, Math.random() * 48 | 0, 1, 1); }
-  for (let i = 0; i < 3; i++) { const y = Math.random() * 48 | 0; g.fillStyle = 'rgba(120,0,0,.35)'; g.fillRect(0, y, 48, 1); }
+  g.restore();
+  // Störbild: verschobene Streifen, Rauschen, Scanlines
+  const img = g.getImageData(0, 0, JS, JS);
+  for (let k = 0; k < 3 + glitch * 8; k++) {
+    const y = Math.random() * JS | 0, hh = 1 + Math.random() * 6 | 0, sh = ((Math.random() - 0.5) * 30 * (0.4 + glitch)) | 0;
+    for (let yy = y; yy < Math.min(JS, y + hh); yy++) { const row = img.data.slice(yy * JS * 4, (yy + 1) * JS * 4); for (let x = 0; x < JS; x++) { const sx = (x - sh + JS) % JS; for (let c = 0; c < 4; c++) img.data[(yy * JS + x) * 4 + c] = row[sx * 4 + c]; } }
+  }
+  for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - 0.5) * 50; img.data[i] += n + 10; img.data[i + 1] += n * 0.6; img.data[i + 2] += n * 0.6; if (((i / 4 / JS) | 0) % 2) { img.data[i] *= 0.8; img.data[i + 1] *= 0.75; img.data[i + 2] *= 0.75; } }
+  g.putImageData(img, 0, 0);
 }
 let scaring = false;
 async function jumpscare(style = 'dion', ms = 700) {
   if (modal || scaring || mode !== 'play') return;
-  scaring = true; drawScare(style);
-  $('jump').classList.remove('hidden'); modal = 'jump'; Snd.scream(); redFlash(); fear = 1;
-  await new Promise(r => setTimeout(r, ms));
-  $('jump').classList.add('hidden'); if (modal === 'jump') modal = null; scaring = false;
-  fearTarget = Math.max(fearTarget, 0.25);
+  scaring = true; modal = 'jump'; lastScare = GT;
+  const el = $('jump'), cv = $('jumpImg');
+  // 1) kurzer Moment absoluter Schwärze und Stille
+  drawScare(style, 0, 0); cv.style.opacity = 0; el.classList.remove('hidden'); el.style.background = '#000';
+  await new Promise(r => setTimeout(r, 90 + Math.random() * 120));
+  // 2) KNALL
+  cv.style.opacity = 1; Snd.scream2(); redFlash(); fear = 1; shakeCam(0.6, 0.9);
+  const dur = Math.max(ms, 650), t0 = performance.now();
+  await new Promise(res => {
+    const f = () => {
+      const k = (performance.now() - t0) / dur;
+      if (k >= 1) return res();
+      const blink = Math.random() < 0.07; // einzelne Schwarz-/Weißbilder
+      el.style.background = blink ? (Math.random() < 0.5 ? '#fff' : '#000') : '#000';
+      cv.style.opacity = blink ? 0.15 : 1; cv.style.filter = `contrast(${1.4 + k}) saturate(${1.2 + k}) ${Math.random() < 0.12 ? 'invert(1)' : ''}`;
+      drawScare(style, k, k > 0.7 ? 1 : 0.3);
+      requestAnimationFrame(f);
+    };
+    f();
+  });
+  // 3) harter Schnitt ins Schwarze, dann zurück – Herz rast
+  cv.style.opacity = 0; await new Promise(r => setTimeout(r, 140));
+  el.classList.add('hidden'); cv.style.opacity = 1; cv.style.filter = ''; if (modal === 'jump') modal = null; scaring = false;
+  Snd.heart(0.8); setTimeout(() => Snd.heart(0), 4000);
+  fearTarget = Math.max(fearTarget, 0.35);
 }
 // Schattengestalt, die kurz irgendwo steht und verschwindet, wenn man hinschaut
 const shade = makePerson({ skin: '#0d0d0d', hair: '#000', shirt: '#080808', pants: '#040404', face: 'dark', hat: 'chef' });
-shade.visible = false; scene.add(shade);
+shade.visible = false; scene.add(shade); monsterize(shade);
 const peekS = { t: 0, seen: 0 };
 function peek() {
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -1409,7 +1514,7 @@ async function blackoutScare() {
   const sx = P.x - Math.sin(P.yaw) * 1.3, sz = P.z - Math.cos(P.yaw) * 1.3;
   const show = W.los(P.x, P.z, sx, sz);
   if (show) { shade.position.set(sx, 0, sz); shade.rotation.y = Math.atan2(P.x - sx, P.z - sz); shade.visible = true; peekS.t = 0.5; peekS.seen = -99; }
-  power = true; Snd.buzz(); if (show) Snd.sting();
+  power = true; Snd.buzz(); if (show) { Snd.sting(); shakeCam(0.4, 0.6); }
   await sleep(0.5); shade.visible = false; fearTarget = baseFear();
 }
 async function windowFace(x) {
@@ -1538,9 +1643,9 @@ function resetHorror() {
 
 // ======== Neue Schreckmomente: kommen unerwartet ========
 const stalker = makePerson({ skin: '#d8d4c8', hair: '#050505', shirt: '#0a0a0a', pants: '#050505', face: 'blank', hat: 'chef' });
-stalker.visible = false; scene.add(stalker);
+stalker.visible = false; scene.add(stalker); monsterize(stalker);
 const closeF = makePerson({ skin: '#cfc8b8', hair: '#050505', shirt: '#111', pants: '#050505', face: 'dark' });
-closeF.visible = false; scene.add(closeF);
+closeF.visible = false; scene.add(closeF); monsterize(closeF);
 const BH = { on: false, t: 0, ang: 0, seen: 0 };
 let lastScare = -99; // GT des letzten Schrecks
 const scareOk = (gap = 20) => !finale.active && !modal && !scaring && mode === 'play' && GT - lastScare > gap && !P.lockMove;
@@ -1561,11 +1666,11 @@ function updateBehind(dt) {
   stalker.visible = okPos; stalker.position.set(bx, 0, bz); stalker.rotation.y = Math.atan2(P.x - bx, P.z - bz);
   if (okPos && inView(bx, bz, 0.82)) {
     BH.seen += dt;
-    if (BH.seen > 0.05 && !BH.hit) { BH.hit = true; Snd.sting(); Snd.scream(); redFlash(); fear = 1; fearTarget = 0.7; setFace(stalker, 'dark'); setTimeout(() => endBehind(), 320); }
+    if (BH.seen > 0.05 && !BH.hit) { BH.hit = true; Snd.sting(); Snd.scream2(); redFlash(); fear = 1; shakeCam(0.7, 1); fearTarget = 0.7; setTimeout(() => endBehind(), 320); }
   }
   if (BH.t > 7 && !BH.hit) { Snd.whisper(); say('???', pick([`${NAME()} …`, 'Ich bin direkt hinter dir.', 'Nicht umdrehen.']), 1.8); endBehind(); }
 }
-function endBehind() { BH.on = false; BH.hit = false; stalker.visible = false; setFace(stalker, 'blank'); Snd.heart(0); setTimeout(() => { fearTarget = baseFear(); }, 1200); }
+function endBehind() { BH.on = false; BH.hit = false; stalker.visible = false; setFace(stalker, 'monster'); Snd.heart(0); setTimeout(() => { fearTarget = baseFear(); }, 1200); }
 // Licht aus – wenn es wieder angeht, steht jemand direkt vor dir
 async function closeFace() {
   if (!power || flashOn) return false;
@@ -1574,7 +1679,7 @@ async function closeFace() {
   lastScare = GT;
   power = false; Snd.switchOff(); await sleep(rand(0.9, 2.2));
   closeF.position.set(x, 0, z); closeF.rotation.y = Math.atan2(P.x - x, P.z - z); closeF.visible = true;
-  power = true; Snd.buzz(); Snd.scream(); fear = 1; fearTarget = 0.8; redFlash();
+  power = true; Snd.buzz(); Snd.scream2(); fear = 1; fearTarget = 0.8; redFlash(); shakeCam(0.6, 1);
   await sleep(0.32); closeF.visible = false; flicker(null, 1.0);
   await sleep(1.5); fearTarget = baseFear(); return true;
 }
@@ -1584,7 +1689,7 @@ async function silenceScare() {
   const hadMusic = musicJuke; if (musicJuke) Snd.music(false); Snd.drone(0); Snd.hum(0);
   LIGHTS.forEach(l => { if (l.group !== 'street') l.flick = 0; });
   fearTarget = 0.35; await sleep(rand(3, 6));
-  Snd.slam(); flicker(null, 1.6); fear = 0.9; fearTarget = 0.6;
+  Snd.slam(); flicker(null, 1.6); fear = 0.9; fearTarget = 0.6; shakeCam(0.5, 0.8);
   if (Math.random() < 0.6) setTimeout(() => peek(), 300);
   await sleep(2); if (hadMusic && musicJuke) Snd.music(true, 0.06); fearTarget = baseFear(); return true;
 }
@@ -1642,6 +1747,8 @@ function nextGap() {
 }
 function updateScares(dt) {
   updateShade(dt); updateHorror(dt); updateBehind(dt);
+  for (const m of [shade, stalker, closeF]) if (m.visible) twitch(m, GT);
+  if (dion.model && dion.look === 'dark' && dion.root.visible) twitch(dion.model, GT);
   if (finale.active || LV() < 2 || LV() > 8 || modal) return;
   scareT -= dt; if (scareT > 0) return;
   scareT = nextGap();
@@ -1843,7 +1950,7 @@ function resetDay() {
   power = true; flashOn = false; flickerRate = 0; fear = fearTarget = 0; warm = 0;
   Object.assign(groupOn, { main: true, kitchen: true, bath: true, anbau: S.anbau, cold: true, street: true });
   LIGHTS.forEach(l => l.flick = 0);
-  day = { open: false, toServe: 0, spawned: 0, served: 0, lost: 0, spawnT: 3, gap: 25, specials: {}, kind: null, earned: 0 };
+  day = { open: false, toServe: 0, spawned: 0, served: 0, lost: 0, spawnT: 3, gap: 25, specials: {}, kind: null, earned: 0, streak: 0 }; renderStreak();
   drawSign(false); signAnim.t = 0; R.sign.rotation.set(0, 0, 0); R.door.rotation.y = 0; doorS.open = false;
   R.table7.visible = false; R.newspaper.visible = false; R.jacket.visible = false; R.herbs.visible = false; R.recipe.visible = false; R.potatoes.visible = true;
   R.coldDoor.rotation.y = 0; R.coldCol.on = true;
@@ -1885,7 +1992,7 @@ async function serveTask(n, opts = {}) {
   await waitFor(() => { objText('serve', `Bediene die Gäste (${day.served + day.lost}/${n})`); return day.served + day.lost >= n && custs.length === 0 && day.spawned >= n; });
   doneObj('serve');
 }
-function dirtLeft() { return TABLES.filter(t => t.dirty).length + spills.length + (P.hand && (P.hand.type === 'dirty' || P.hand.type === 'plate') ? 1 : 0) + (P.hand2 ? 1 : 0) + passPlates.length; }
+function dirtLeft() { return TABLES.filter(t => t.dirty).length + spills.length + (P.hand && P.hand.type === 'dirty' ? (P.hand.n || 1) : P.hand && P.hand.type === 'plate' ? 1 : 0) + (P.hand2 ? 1 : 0) + passPlates.length; }
 async function cleanTask() {
   addObj('clean', `Räum auf (${dirtLeft()} übrig)`);
   await waitFor(() => { const n = dirtLeft(); objText('clean', `Räum auf: Teller, Flecken (${n} übrig)`); return n === 0; });
@@ -2039,17 +2146,13 @@ async function plainDay(title, n, intro, mid, outro) {
   await goHome();
   endDay();
 }
-DAYS[3] = () => plainDay('Eingespielt', 6,
-  async () => { say('DION', `Morgen, ${CHEF()}! Ich hab die Küche schon geputzt. Heute wird's voll.`); },
-  async () => { await say('DION', 'Siehst du? Wir sind ein gutes Team.'); },
-  async () => { await say('DION', `Geh ruhig, ${CHEF()}. Ich mach noch die Töpfe.`); await say(ME(), '(Wann geht der eigentlich nach Hause?)'); });
 async function dionArrives() {
   dionLook('chef'); dion.root.visible = true; dion.mode = 'work'; dion.root.position.copy(DION_IDLE); dionFace(0);
 }
-DAYS[4] = async () => {
+DAYS[3] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
   await dionArrives();
-  await dayCard('TAG 4', 'Tisch 7');
+  await dayCard('TAG 3', 'Tisch 7');
   await fade(0, 900);
   say('DION', `Morgen, ${CHEF()}!`);
   setTimeout(() => Snd.hum2(), 3000);
@@ -2076,34 +2179,18 @@ DAYS[4] = async () => {
   await goHome();
   endDay();
 };
-DAYS[5] = () => plainDay('Stammgäste', 8,
-  async () => { await showPhone('Mama ❤️', ['Schatz, ihr steht in der Zeitung! „Bestes Essen der Stadt“ 😍', 'Papa ist so stolz auf dich.']); say('DION', 'Die Leute kommen wieder. Das ist gut. Die sollen bleiben.'); },
-  async () => { flicker('kitchen', 0.6); await sleep(1); say('DION', '… Die Lampe. Die macht das manchmal.'); },
-  async () => { Snd.knock(); await sleep(1.2); await say(ME(), 'Hat … hat da was im Kühlraum geklopft?'); await say('DION', 'Der Kompressor. Nur der Kompressor.'); });
-DAYS[7] = () => plainDay('Das Lied', 9,
-  async () => { say('DION', 'Ich hab heute ein altes Rezept mitgebracht. Von früher.'); },
-  async () => { if (!musicJuke) { musicJuke = true; Snd.music(true, 0.06); } await sleep(1); await say(ME(), 'Die Jukebox … ich hab die nicht angemacht.'); await say('DION', 'Das Lied! Das lief hier damals jeden Abend.'); },
-  async () => { await say('DION', `${CHEF()}? Danke, dass ich hier sein darf. Wirklich.`); });
-DAYS[9] = () => plainDay('Kalte Hände', 9,
-  async () => { say('DION', 'Morgen. Mir ist so kalt heute. Fass mal meine Hand an.'); await sleep(3); await say(ME(), '(Eiskalt. Wie aus dem Kühlschrank.)'); },
-  async () => { peek(); await sleep(1.5); await say(ME(), 'Da hat doch jemand durch die Tür geschaut …'); },
-  async () => { await say('DION', 'Sag mal … welches Jahr haben wir eigentlich?'); await say(ME(), 'Hä? Was meinst du?'); await say('DION', 'Nichts. Vergiss es.'); });
-DAYS[10] = () => plainDay('Stimmen im Radio', 9,
+DAYS[6] = () => plainDay('Stimmen im Radio', 9,
   async () => { setTimeout(() => { Snd.radio(3); say('RADIO', '… wird weiterhin vermisst: ein junger Koch, zuletzt gesehen in einem Restaurant am Marktplatz …', 4); }, 6000); },
   async () => { flicker(null, 0.9); await sleep(1.2); say('DION', 'Hörst du das auch? Das Flüstern?'); Snd.whisper(); },
   async () => { await say(ME(), 'Dion, hast du das im Radio gehört? Der vermisste Koch?'); await say('DION', 'Ich hör kein Radio, ' + CHEF() + '.'); });
-DAYS[12] = () => plainDay('Spuren', 10,
-  async () => { say('DION', 'Sorry wegen gestern. Der Strom … das passiert hier öfter.'); },
-  async () => { footprints(); await sleep(4); await say(ME(), 'Nasse Fußspuren … vom Kühlraum aus?'); },
-  async () => { await say('DION', `Bleib nicht so lange, ${CHEF()}. Nachts ist es hier nicht gut.`); });
-DAYS[13] = () => plainDay('Der Brief', 10,
+DAYS[8] = () => plainDay('Der Brief', 10,
   async () => { await showPhone('Mama ❤️', ['Schatz, Papa hat im Keller alte Fotos vom Restaurant gefunden.', 'Auf einem steht ein junger Koch vor der Küche. Datiert: März 1998.', 'Der sieht aus wie dein neuer Koch 😅 Komischer Zufall, oder?']); await say(ME(), '… Zufall. Ganz sicher.'); },
   async () => { Snd.sting(); fearTarget = Math.max(fearTarget, 0.35); await sleep(0.8); fearTarget = baseFear(); await say('DION', 'Du schaust mich so komisch an.'); },
-  async () => { await say('DION', 'Morgen ist ein besonderer Tag. Morgen ist der vierzehnte.'); await say(ME(), 'Der vierzehnte …?'); });
-DAYS[6] = async () => {
+  async () => { await say('DION', 'Morgen ist ein besonderer Tag. Morgen ist der vierzehnte.'); await say(ME(), 'Der vierzehnte …? Der Tag auf dem Foto …'); });
+DAYS[4] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
   await dionArrives();
-  await dayCard('TAG 6', 'Der Anbau');
+  await dayCard('TAG 4', 'Der Anbau');
   const hadAnbau = S.anbau;
   if (!S.anbau) {
     await showPhone('Mama ❤️', ['Wie läuft es im Restaurant? 😊', 'Papa hat dir Geld überwiesen – die Handwerker waren heute Nacht da. Der ANBAU ist fertig!', 'Jetzt habt ihr 3 Tische mehr. Viel Erfolg! ❤️']);
@@ -2129,10 +2216,10 @@ DAYS[6] = async () => {
   await goHome();
   endDay();
 };
-DAYS[8] = async () => {
+DAYS[5] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
   await dionArrives();
-  await dayCard('TAG 8', 'Der Mann im Mantel');
+  await dayCard('TAG 5', 'Der Mann im Mantel');
   await fade(0, 900);
   flickerRate = 0.025; fearTarget = 0.05;
   say('DION', 'Morgen. Heute wird ein ruhiger Tag. Glaub ich.');
@@ -2160,10 +2247,10 @@ DAYS[8] = async () => {
   await goHome();
   endDay();
 };
-DAYS[11] = async () => {
+DAYS[7] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
   dionLook('pale'); dion.root.visible = true; dion.mode = 'stare'; dion.root.position.set(4.4, 0, -5.55); dion.root.rotation.y = Math.PI; dionFace(Math.PI); dion.headLock = true;
-  await dayCard('TAG 11', 'Stromausfall');
+  await dayCard('TAG 7', 'Stromausfall');
   await fade(0, 900);
   flickerRate = 0.03; fearTarget = 0.12;
   say(ME(), 'Dion? Was macht er da in der Ecke?');
@@ -2201,9 +2288,9 @@ DAYS[11] = async () => {
   await goHome();
   endDay();
 };
-DAYS[14] = async () => {
+DAYS[9] = async () => {
   placePlayer(-4.2, -4.1, -Math.PI / 2);
-  await dayCard('TAG 14', 'Keine Gesichter');
+  await dayCard('TAG 9', 'Keine Gesichter');
   await fade(0, 900);
   flickerRate = 0.035; fearTarget = 0.15; Snd.drone(0.2);
   setFace(avatar, 'blank');
@@ -2236,7 +2323,7 @@ DAYS[14] = async () => {
   S.day = LAST_DAY; save();
   setTimeout(() => startDay(LAST_DAY), 1200);
 };
-DAYS[15] = async () => { // FINALE
+DAYS[10] = async () => { // FINALE
   finale.active = true;
   placePlayer(5.6, -2.6, Math.PI / 2 + 0.6);
   scene.background.set('#05080a'); scene.fog.color.set('#05080a'); scene.fog.near = 2; scene.fog.far = 13;
@@ -2452,7 +2539,7 @@ function buildMenuUI() {
   });
   const sv = loadSave();
   const cb = $('contBtn');
-  if (sv && (sv.day >= 1) && !sv.done) { cb.classList.remove('hidden'); cb.textContent = `▶ Weiterspielen (${sv.day >= 15 ? 'Nacht' : 'Tag ' + sv.day})`; }
+  if (sv && (sv.day >= 1) && !sv.done) { cb.classList.remove('hidden'); cb.textContent = `▶ Weiterspielen (${sv.day >= LAST_DAY ? 'Nacht' : 'Tag ' + sv.day})`; }
   else cb.classList.add('hidden');
 }
 document.querySelectorAll('#pGender .pick').forEach(b => b.onclick = () => { S.char.g = b.dataset.g; S.char.style = 0; buildMenuUI(); buildMenuAvatar(); Snd.init(); Snd.click(); });
@@ -2558,6 +2645,6 @@ const sv0 = loadSave(); if (sv0) S = sv0;
 openMenu();
 loop();
 // Testhilfe: ?day=5 springt direkt zu Tag 5
-if (params.has('day')) { const d = +params.get('day'); S = loadSave() || S; S.day = d; if (d >= 3) S.dion = true; if (d >= 7) S.anbau = true; leaveMenu(); startDay(d); }
+if (params.has('day')) { const d = +params.get('day'); S = loadSave() || S; S.day = d; if (d >= 3) S.dion = true; if (d >= 5) S.anbau = true; leaveMenu(); startDay(d); }
 window.__game = { get S() { return S; }, P, W, startDay, get day() { return day; }, custs: () => custs, orders: () => orders, fire, flags: () => flags,
   get modal() { return modal; }, ev: (c) => eval(c), get mode() { return mode; }, objs: () => objs, closeNote, get hand() { return P.hand; }, spills: () => spills, passPlates: () => passPlates, dion, inv };
