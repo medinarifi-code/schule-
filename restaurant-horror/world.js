@@ -413,11 +413,11 @@ export function buildRestaurant(W) {
   // Glastür mit Alurahmen
   const doorM = mat('#9aa09a'), brass = mat('#d8b860');
   W.box(doorPivot, 0.1, 2.3, 0.06, doorM, 0.05, 0, 0); W.box(doorPivot, 0.1, 2.3, 0.06, doorM, 1.15, 0, 0);
-  W.box(doorPivot, 1.2, 0.1, 0.06, doorM, 0.6, 2.2, 0); W.box(doorPivot, 1.2, 0.32, 0.06, doorM, 0.6, 0, 0);
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.9), new THREE.MeshLambertMaterial({ color: '#a8c8c8', emissive: '#0a1410', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
-  pane.position.set(0.6, 1.26, 0); doorPivot.add(pane);
+  W.box(doorPivot, 1.2, 0.1, 0.06, doorM, 0.6, 2.2, 0); W.box(doorPivot, 1.2, 0.12, 0.06, doorM, 0.6, 0, 0);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 2.08), new THREE.MeshLambertMaterial({ color: '#a8c8c8', emissive: '#0a1410', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+  pane.position.set(0.6, 1.16, 0); doorPivot.add(pane);
   // Druckstange innen, Griff außen
-  W.box(doorPivot, 0.8, 0.05, 0.05, brass, 0.6, 1.0, -0.09); for (const hx of [0.25, 0.95]) W.box(doorPivot, 0.04, 0.04, 0.07, brass, hx, 1.005, -0.06);
+  W.box(doorPivot, 0.04, 0.5, 0.04, brass, 1.0, 0.8, -0.09); for (const hy of [0.85, 1.25]) W.box(doorPivot, 0.04, 0.04, 0.07, brass, 1.0, hy, -0.055);
   W.box(doorPivot, 0.04, 0.5, 0.04, brass, 1.0, 0.8, 0.09); for (const hy of [0.85, 1.25]) W.box(doorPivot, 0.04, 0.04, 0.07, brass, 1.0, hy, 0.055);
   refs.door = doorPivot;
   // Holz-Türrahmen
@@ -601,14 +601,14 @@ export function buildRestaurant(W) {
   W.box(R, 1.8, 0.05, 0.9, mWood, -3.3, 0.9, -2.6);
   W.box(R, 3.2, 0.5, 0.8, mMetal, -0.5, 2.3, -5.6);
   // Mülleimer
-  const bin = W.box(R, 0.45, 0.7, 0.45, mat('#2f4a2f'), 4.4, 0, -0.5, true);
+  const bin = W.box(R, 0.45, 0.7, 0.45, mat('#2f4a2f'), 4.5, 0, -5.55, true); // in der Ecke neben der Spüle
   refs.bin = bin;
   // Abstellkammer / Mopp
-  const mopG = new THREE.Group(); mopG.position.set(4.6, 0, -2.2); R.add(mopG);
+  const mopG = new THREE.Group(); mopG.position.set(4.75, 0, -2.2); R.add(mopG);
   W.box(mopG, 0.05, 1.3, 0.05, mWood, 0, 0.05, 0);
   W.box(mopG, 0.3, 0.12, 0.12, mat('#c9c4a0'), 0, 0, 0);
   W.box(mopG, 0.4, 0.3, 0.4, mat('#c9b22a'), 0, 0, 0.35);
-  refs.mop = mopG; W.col(4.35, 4.85, -2.45, -1.6);
+  refs.mop = mopG; W.col(4.55, 4.95, -2.45, -1.6);
   // Haken mit Dions Jacke
   const jacket = new THREE.Group(); jacket.position.set(4.85, 1.2, -1.2); R.add(jacket);
   W.box(jacket, 0.1, 0.7, 0.45, mat('#e9e9df'), 0, 0, 0); jacket.visible = false;
