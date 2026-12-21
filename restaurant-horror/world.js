@@ -361,7 +361,9 @@ export function buildRestaurant(W) {
     f.rotation.x = -Math.PI / 2; f.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); R.add(f); return f;
   };
   const ceil = (x0, x1, z0, z1, m) => { const c = floor(x0, x1, z0, z1, m, H); c.rotation.x = Math.PI / 2; return c; };
-  floor(-5, 5, 0, 8, mat('#ffffff', 'tile', [10, 8]));
+  refs.diningFloor = floor(-5, 5, 0, 8, mat('#ffffff', 'tile', [10, 8]));
+  refs.floorTile = refs.diningFloor.material; refs.floorWood = mat('#d8b890', 'wood', [12, 10]);
+  refs.mWall = mWall; refs.mLow = mLow;
   floor(-5, 5, -6, 0, mat('#ffffff', 'kitchenTile', [10, 6]));
   floor(-8, -5, 4, 8, mat('#ffffff', 'kitchenTile', [3, 4]));
   const anbauFloor = floor(5, 12, 0, 8, mat('#ffffff', 'tile', [7, 8]));
@@ -410,21 +412,61 @@ export function buildRestaurant(W) {
   const dp = W.box(doorPivot, 1.2, 2.3, 0.06, doorM, 0.6, 0, 0);
   const dglass = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), glassM); dglass.position.set(0.6, 1.4, 0.04); doorPivot.add(dglass);
   refs.door = doorPivot;
-  // Schild OPEN/CLOSED an der Tür (innen)
-  const sign = textPlane(0.5, 0.25, ['CLOSED'], { bg: '#2a3a2a', fg: '#ff5a4a', border: '#888', fs: 13 });
-  sign.position.set(0.6, 1.75, -0.05); sign.rotation.y = Math.PI; doorPivot.add(sign);
-  refs.sign = sign;
-  // Spieler darf nicht raus
-  refs.doorBlock = W.col(-0.7, 0.7, 8.0, 8.5);
+  // Türgriffe innen + außen, Türrahmen
+  for (const zz of [-0.07, 0.07]) W.box(doorPivot, 0.05, 0.05, 0.05, mat('#c9c4a0'), 1.05, 1.0, zz), W.box(doorPivot, 0.22, 0.04, 0.04, mat('#c9c4a0'), 0.98, 1.05, zz * 1.6);
+  W.box(R, 0.08, 2.36, 0.26, mDark, -0.64, 0, 8); W.box(R, 0.08, 2.36, 0.26, mDark, 0.64, 0, 8); W.box(R, 1.36, 0.08, 0.26, mDark, 0, 2.3, 8);
+  // Schild OPEN/CLOSED: hängt an einer Kordel, zwei Seiten, wird umgedreht
+  const signPivot = new THREE.Group(); signPivot.position.set(0.6, 1.72, 0); doorPivot.add(signPivot);
+  const sIn = textPlane(0.5, 0.25, ['GESCHLOSSEN'], { bg: '#2a1a1a', fg: '#ff5a4a', border: '#c9c4a0', fs: 14, px: 192 });
+  sIn.position.set(0, 0, -0.06); sIn.rotation.y = Math.PI; signPivot.add(sIn);
+  const sOut = textPlane(0.5, 0.25, ['GESCHLOSSEN'], { bg: '#2a1a1a', fg: '#ff5a4a', border: '#c9c4a0', fs: 14, px: 192 });
+  sOut.position.set(0, 0, 0.06); signPivot.add(sOut);
+  for (const sx of [-0.17, 0.17]) for (const zz of [-0.06, 0.06]) { const c = W.box(signPivot, 0.01, 0.2, 0.01, mDark, sx * 0.6, 0.11, zz); c.rotation.z = -sx * 1.6; }
+  W.box(doorPivot, 0.04, 0.04, 0.16, mat('#c9c4a0'), 0.6, 1.95, 0);
+  signPivot.userData.draw = (lines, o) => { sIn.userData.draw(lines, o); sOut.userData.draw(lines, o); };
+  refs.sign = signPivot;
+  // Tür blockiert, solange sie zu ist
+  refs.doorBlock = W.col(-0.7, 0.7, 7.9, 8.1);
+  // Draußen: Grenzen (Bürgersteig + Straße vor dem Laden)
+  W.col(-40, -13, 8, 40); W.col(13, 40, 8, 40); W.col(-40, 40, 17.5, 40);
+  W.col(-40, -8.1, -20, 8.1); W.col(12.1, 40, -20, 8.1);
+  // Bordstein
+  W.box(R, 26, 0.12, 0.2, mat('#6a6a62'), 0, 0, 11.05);
 
   // ---- Lichtschalter neben der Tür ----
   const sw = W.box(R, 0.12, 0.18, 0.04, mWhite, 1.1, 1.25, 7.87);
   refs.lightSwitch = sw;
 
   // ---- Theke + Kasse ----
-  W.box(R, 3.4, 1.0, 0.8, mCounter, -3.3, 0, 1.0, true);
-  W.box(R, 3.5, 0.06, 0.9, mWood, -3.3, 1.0, 1.0);
-  const reg = new THREE.Group(); reg.position.set(-3.3, 1.06, 1.0); R.add(reg);
+  // Theke steht frei: rechts (bei x -1.5) kommt man dahinter
+  W.box(R, 3.4, 1.0, 0.6, mCounter, -3.3, 0, 1.52, true);
+  W.box(R, 3.5, 0.06, 0.72, mWood, -3.3, 1.0, 1.52);
+  // ---- BAR hinter der Theke: Unterschrank mit Getränkekühlung, Regale mit Flaschen ----
+  const bar = new THREE.Group(); R.add(bar); refs.bar = bar;
+  W.box(bar, 3.2, 0.95, 0.28, mat('#3a2a1e'), -3.4, 0, 0.25); W.col(-5, -1.8, 0.1, 0.39);
+  W.box(bar, 3.24, 0.04, 0.32, mWood, -3.4, 0.95, 0.25);
+  const coolM = new THREE.MeshLambertMaterial({ color: '#9ad8ff', emissive: '#1a4a5a' });
+  const cool = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), coolM); cool.position.set(-4.3, 0.47, 0.395); bar.add(cool);
+  const bottleCols = ['#c22a1a', '#2a7a2a', '#e8a82a', '#1a1a1a', '#e8e8e0', '#7a2a6a', '#2a4a8a'];
+  for (let i = 0; i < 9; i++) W.box(bar, 0.07, 0.2, 0.07, mat(bottleCols[i % 7]), -4.75 + i * 0.11, 0.12 + (i % 2) * 0.28, 0.37);
+  // Zapfhahn / Limo-Spender und Kaffeemaschine auf dem Unterschrank
+  const disp = new THREE.Group(); disp.position.set(-3.2, 0.99, 0.27); bar.add(disp);
+  W.box(disp, 0.5, 0.45, 0.25, mat('#b9bcb4'), 0, 0, 0);
+  for (let i = 0; i < 3; i++) { W.box(disp, 0.04, 0.08, 0.06, mat(['#c22a1a', '#e8a82a', '#2a7a2a'][i]), -0.14 + i * 0.14, 0.2, 0.15); }
+  const coffee = new THREE.Group(); coffee.position.set(-2.25, 0.99, 0.27); bar.add(coffee); refs.coffee = coffee;
+  W.box(coffee, 0.35, 0.5, 0.3, mat('#2a2a2a'), 0, 0, 0); W.box(coffee, 0.2, 0.04, 0.12, mMetal, 0, 0.12, 0.12);
+  W.box(coffee, 0.1, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: '#7aff9a' }), 0, 0.38, 0.155);
+  coffee.visible = false;
+  // Gläser
+  for (let i = 0; i < 5; i++) { const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.1, 6), new THREE.MeshLambertMaterial({ color: '#cfe8e8', transparent: true, opacity: 0.6 })); gl.position.set(-4.6 + i * 0.09, 1.04, 0.3); bar.add(gl); }
+  // Wandregale mit Flaschen
+  for (const y of [1.3, 1.62]) {
+    W.box(bar, 2.9, 0.04, 0.2, mWood, -3.45, y, 0.2);
+    for (let i = 0; i < 16; i++) { const b = W.box(bar, 0.06, 0.2 + (i % 3) * 0.04, 0.06, mat(bottleCols[(i * 3 + (y > 1.4 ? 1 : 0)) % 7]), -4.75 + i * 0.175, y + 0.04, 0.2); }
+  }
+  const barSign = textPlane(0.7, 0.2, ['BAR'], { bg: '#1a0a0a', fg: '#ffb27a', fs: 16, glow: '#ffffff' });
+  barSign.position.set(-4.35, 2.1, 0.12); R.add(barSign);
+  const reg = new THREE.Group(); reg.position.set(-3.3, 1.06, 1.52); R.add(reg);
   W.box(reg, 0.5, 0.18, 0.4, mat('#cfcab0'), 0, 0, 0);
   W.box(reg, 0.42, 0.14, 0.08, mat('#cfcab0'), 0, 0.18, -0.12);
   const regScreen = textPlane(0.36, 0.1, ['0.00'], { bg: '#061006', fg: '#4aff7a', fs: 18, glow: '#ffffff' });
@@ -433,11 +475,11 @@ export function buildRestaurant(W) {
   refs.register = reg; refs.regScreen = regScreen;
   // Papas Zettel
   const noteM = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), mat('#ece6c8'));
-  noteM.rotation.x = -Math.PI / 2; noteM.rotation.z = 0.3; noteM.position.set(-2.5, 1.065, 1.1); R.add(noteM);
+  noteM.rotation.x = -Math.PI / 2; noteM.rotation.z = 0.3; noteM.position.set(-2.4, 1.065, 1.62); R.add(noteM);
   refs.note = noteM;
   // Speisekarte an der Wand
   const menuBoard = textPlane(1.6, 0.9, ['SPEISEKARTE', 'Suppe   6 €', 'Burger  9 €'], { bg: '#1a221a', fg: '#e8eedd', border: '#8a7a4a' });
-  menuBoard.position.set(-3.0, 2.15, 0.11); R.add(menuBoard); refs.menuBoard = menuBoard;
+  menuBoard.position.set(-2.55, 2.3, 0.11); R.add(menuBoard); refs.menuBoard = menuBoard;
   // Durchreiche-Bord
   W.box(R, 2.0, 0.05, 0.7, mMetal, 1.2, 1.0, 0);
   refs.passSpots = [new THREE.Vector3(0.6, 1.05, 0), new THREE.Vector3(1.2, 1.05, 0), new THREE.Vector3(1.8, 1.05, 0)];
@@ -447,7 +489,8 @@ export function buildRestaurant(W) {
   bell.position.set(2.05, 1.05, 0.2); R.add(bell);
 
   // ---- Tische ----
-  const tableSlots = [[-3.4, 3.6], [0, 3.6], [-1.7, 5.9], [3.4, 3.6], [1.7, 5.9], [7, 3.4], [10.2, 3.4], [8.6, 5.9]];
+  const tableSlots = [[-3.4, 3.6], [0, 3.6], [-1.7, 5.9], [3.4, 3.6], [1.7, 5.9], [7, 3.4], [10.2, 3.4], [8.6, 5.9], [-3.6, 9.45], [3.4, 9.45], [8.4, 9.45]];
+  refs.cloths = []; refs.flowers = [];
   tableSlots.forEach(([x, z], i) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); R.add(g);
     W.box(g, 1.0, 0.05, 1.0, mWood, 0, 0.72, 0);
@@ -458,7 +501,15 @@ export function buildRestaurant(W) {
       W.box(g, 0.42, 0.5, 0.05, mat('#6a2a22'), 0, 0.47, s * 0.95);
       for (const lx of [-0.17, 0.17]) for (const lz of [-0.17, 0.17]) W.box(g, 0.04, 0.44, 0.04, mDark, lx, 0, s * 0.75 + lz);
     }
-    const tname = [1, 2, 3, 4, 5, 6, 8, 9][i]; // es gibt keinen Tisch 7 …
+    const tname = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12][i]; // es gibt keinen Tisch 7 …
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.012, 1.08), mat('#e8dcc8')); cloth.position.y = 0.776; cloth.visible = false; g.add(cloth); refs.cloths.push(cloth);
+    const vase = new THREE.Group(); vase.position.set(0.25, 0.775, -0.25); vase.visible = false; g.add(vase); refs.flowers.push(vase);
+    W.box(vase, 0.06, 0.12, 0.06, mat('#3a6a8a'), 0, 0, 0);
+    for (let k = 0; k < 3; k++) { const fl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), mat(['#e83a5a', '#ffd24a', '#e8e8ff'][k])); fl.position.set(-0.03 + k * 0.03, 0.2 + (k % 2) * 0.04, 0); vase.add(fl); W.box(vase, 0.01, 0.1, 0.01, mat('#3a7a3a'), -0.03 + k * 0.03, 0.1, 0); }
+    if (i >= 8) { // Terrasse: Sonnenschirm
+      W.box(g, 0.05, 2.2, 0.05, mWhite, 0, 0, 0);
+      const um = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.4, 8), mat(i % 2 ? '#a83a2a' : '#e8d8b0')); um.position.y = 2.25; g.add(um);
+    }
     const num = textSprite('T' + tname, '#e8eedd', 'rgba(0,0,0,0)', 0.3); num.position.set(0, 0.82, 0); g.add(num);
     const c = W.col(x - 0.55, x + 0.55, z - 0.98, z + 0.98); c.on = false; c.thin = true; // Tisch + beide Stühle
     g.visible = false;
@@ -554,6 +605,25 @@ export function buildRestaurant(W) {
   // Rezeptkarte (im Bad)
   const recipe = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.14), mat('#efe8c8')); recipe.rotation.x = -Math.PI / 2; recipe.position.set(-7.6, 0.92, 6.0); R.add(recipe);
   recipe.visible = false; refs.recipe = recipe;
+
+  // ---- Verschönerung (im Laden kaufbar) ----
+  refs.pics = new THREE.Group(); R.add(refs.pics); refs.pics.visible = false;
+  const paint = (w, h, cols) => { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d');
+    cols.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 24 / cols.length, 32, 24 / cols.length + 1); });
+    g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(22, 6, 3, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); return m; };
+  for (const [x, y, z, ry, cols] of [[-1.42, 1.9, 7.88, Math.PI, ['#8ac8e8', '#3a8ab8', '#e8d8a0']], [1.75, 1.95, 7.88, Math.PI, ['#f0a86a', '#c85a3a', '#3a2a2a']], [2.9, 1.8, 0.12, 0, ['#9ad8a8', '#4a8a4a', '#2a5a2a']]]) {
+    const p = paint(0.6, 0.45, cols); p.position.set(x, y, z); p.rotation.y = ry; refs.pics.add(p);
+    const fr = W.box(refs.pics, 0.7, 0.55, 0.03, mat('#5a3a1a'), x, y - 0.275, z + (ry ? 0.02 : -0.02)); fr.renderOrder = -1;
+  }
+  // Lichterkette unter der Decke
+  refs.fairy = new THREE.Group(); R.add(refs.fairy); refs.fairy.visible = false;
+  const fcol = ['#ffd27a', '#ff8a6a', '#aaffaa', '#8ad0ff'];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40, x = -4.8 + t * 9.6, y = 2.78 - Math.abs(Math.sin(t * Math.PI * 5)) * 0.18;
+    for (const z of [0.3, 7.7]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 4, 3), new THREE.MeshBasicMaterial({ color: fcol[i % 4] })); b.position.set(x, y, z); refs.fairy.add(b); }
+  }
 
   // ---- Bad ----
   W.box(R, 0.5, 0.85, 0.6, mWhite, -7.7, 0, 6.0, true);
