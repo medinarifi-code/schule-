@@ -4,8 +4,8 @@
 //  Am Anfang ein kleiner Simulator … bis der neue Koch Dion kommt.
 // =====================================================================
 import * as THREE from '../lava-rush-3d/three.min.js';
-import { Snd } from './audio.js?v=52';
-import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, monsterize, twitch, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=52';
+import { Snd } from './audio.js?v=53';
+import { World, buildRestaurant, buildSchool, openAnbau, makePerson, animPerson, setFace, makeDish, textSprite, textPlane, faceTex, monsterize, twitch, applyFacade, drawLogo, LOGOS, LOGO_NAMES, SIGN_SCHEMES, FACADE_COLS, AWNING_COLS } from './world.js?v=53';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -400,7 +400,9 @@ $('pauseBtn').onclick = () => { if (mode === 'play' && !modal) openPause(); };
 function openPause() { $('pause').classList.remove('hidden'); openModal('pause'); }
 $('gfxBtn').onclick = () => setGfx(!gfxSharp); $('gfxBtn').textContent = 'Grafik: ' + (gfxSharp ? 'SCHARF' : 'RETRO');
 $('resumeBtn').onclick = () => { $('pause').classList.add('hidden'); closeModal(); };
-$('restartDayBtn').onclick = () => { $('pause').classList.add('hidden'); modal = null; const sv = loadSave(); if (sv) S = sv; startDay(S.day); };
+$('restartDayBtn').onclick = () => { if (!confirm('Ganz von vorne anfangen? Alles wird zurückgesetzt (Zeugnis, Schild, Geld, Ausbau).')) return; freshRestart(); };
+// Kompletter Neustart: Spielstand löschen, Seite neu laden, damit die ganze Welt wieder wie neu ist
+function freshRestart() { const ch = { ...S.char }; S = freshState(ch); save(); try { sessionStorage.setItem('lb_fresh', '1'); } catch (e) {} location.reload(); }
 $('menuBtn').onclick = () => { $('pause').classList.add('hidden'); modal = null; gen++; openMenu(); };
 
 // ---------- Skript-Werkzeuge (laufen in Spielzeit) ----------
@@ -1683,6 +1685,30 @@ async function closeFace() {
   await sleep(0.32); closeF.visible = false; flicker(null, 1.0);
   await sleep(1.5); fearTarget = baseFear(); return true;
 }
+// Licht flackert – bei jedem Aufleuchten steht es näher. Beim letzten Mal ist es da.
+async function approachScare() {
+  if (!power || flashOn) return false;
+  const [fx, fz] = camFwd();
+  let far = 0; for (let d = 7; d >= 3; d -= 0.5) if (W.los(P.x, P.z, P.x + fx * d, P.z + fz * d)) { far = d; break; }
+  if (!far) return false;
+  lastScare = GT; P.lockMove = true; Snd.music(false); Snd.hum(0); fearTarget = 0.6; Snd.growl();
+  const steps = [far, far * 0.62, far * 0.36, 0.7];
+  for (let i = 0; i < steps.length; i++) {
+    power = false; Snd.switchOff(); closeF.visible = false;
+    await sleep(i === 0 ? 0.9 : rand(0.45, 0.8));
+    const d = steps[i], x = P.x + fx * d, z = P.z + fz * d;
+    closeF.position.set(x, 0, z); closeF.rotation.y = Math.atan2(P.x - x, P.z - z); closeF.visible = true;
+    if (i === steps.length - 1) { power = true; P.lockMove = false; closeF.visible = false; jumpscare('dion', 900); return true; }
+    power = true; Snd.buzz(); Snd.step(true); fear = 0.5 + i * 0.2; shakeCam(0.15, 0.2 + i * 0.15);
+    await sleep(rand(0.35, 0.6));
+  }
+}
+// Atmen direkt hinter dir – dreh dich um, und es ist da
+async function breathScare() {
+  lastScare = GT; Snd.music(false); fearTarget = 0.45; Snd.breath();
+  await sleep(rand(2.5, 4));
+  return behindYou();
+}
 // Alles wird totenstill … dann ein Knall
 async function silenceScare() {
   lastScare = GT;
@@ -1727,7 +1753,7 @@ function passFace() {
 function actScare(kind) {
   const lv = LV(); if (lv < 3 || lv > 8) return;
   if (kind === 'till' ? (finale.active || GT - lastScare < 28) : !scareOk(28)) return;
-  const ch = { pass: 0.05, serve: 0.05, till: 0.07, kitchen: 0.06, fridge: 0.08 }[kind] * (1 + (lv - 3) * 0.35);
+  const ch = { pass: 0.08, serve: 0.07, till: 0.09, kitchen: 0.09, fridge: 0.1 }[kind] * (1 + (lv - 3) * 0.4);
   if (Math.random() > ch) return;
   if (kind === 'pass') passFace();
   else if (kind === 'serve') { if (lv >= 5) guestWarn(); else behindYou(); }
@@ -1738,8 +1764,8 @@ function actScare(kind) {
 let scareT = 45, prevPZ = 5;
 function nextGap() {
   const lv = LV();
-  if (lv <= 3) return rand(55, 120);
-  const base = rand(18, 50) / (1 + (lv - 4) * 0.22);
+  if (lv <= 3) return rand(40, 90);
+  const base = rand(14, 40) / (1 + (lv - 4) * 0.25);
   const r = Math.random();
   if (r < 0.2) return rand(4, 9);       // schnell hintereinander – völlig unerwartet
   if (r > 0.85) return base * rand(1.8, 2.6); // trügerische Ruhe
@@ -1753,19 +1779,20 @@ function updateScares(dt) {
   scareT -= dt; if (scareT > 0) return;
   scareT = nextGap();
   if (!scareOk(4)) return;
-  if (LV() === 2) { if (S.dion && Math.random() < 0.5) { Snd.knock(); } return; }
+  if (LV() === 2) { const r = Math.random(); if (r < 0.35) Snd.knock(); else if (r < 0.6) Snd.whisper(); else if (r < 0.8) peek(); else hudGlitch(); return; }
   if (LV() === 3) { // leise Vorboten, ab und zu schon was Echtes
     const e = pick([doorGhost, phoneRing, () => { Snd.knock(); return true; }, hudGlitch, () => peek()]);
     if (!e()) Snd.knock(); lastScare = GT; return;
   }
   lastScare = GT;
-  const opts = ['peek', 'knock', 'whisper', 'door', 'phone', 'bottle', 'turn', 'behind', 'hud'];
+  const opts = ['peek', 'knock', 'whisper', 'door', 'phone', 'bottle', 'turn', 'behind', 'hud', 'breath'];
   if (LV() >= 5) opts.push('steps', 'peek', 'faucet', 'prints', 'radio', 'writing', 'behind', 'phonewarn', 'close', 'silence');
-  if (LV() >= 6) opts.push('jump', 'freeze', 't7', 't7', 'guest', 'close', 'behind');
-  if (LV() >= 7) opts.push('blackout', 'blackout', 'silence', 'close');
+  if (LV() >= 5) opts.push('approach', 'breath');
+  if (LV() >= 6) opts.push('jump', 'freeze', 't7', 't7', 'guest', 'close', 'behind', 'approach');
+  if (LV() >= 7) opts.push('blackout', 'blackout', 'silence', 'close', 'approach', 'jump');
   const e = pick(opts);
   const EV = { door: doorGhost, phone: phoneRing, bottle: bottleFall, turn: headTurn, faucet: faucetOn, prints: footprints, radio: radioGhost, writing: windowWriting, freeze: freezeGuests, t7: table7Ghost,
-    behind: behindYou, hud: hudGlitch, phonewarn: phoneWarn, close: closeFace, silence: silenceScare, guest: () => guestWarn() };
+    behind: behindYou, hud: hudGlitch, approach: approachScare, breath: breathScare, phonewarn: phoneWarn, close: closeFace, silence: silenceScare, guest: () => guestWarn() };
   if (EV[e]) { const res = EV[e](); if (res === false) { if (!peek()) Snd.whisper(); } return; }
   if (e === 'peek') { if (!peek()) Snd.whisper(); }
   else if (e === 'knock') { Snd.knock(); if (Math.random() < 0.4) say(ME(), pick(['Das kam aus dem Kühlraum …', 'Hallo? Ist da jemand?'])); }
@@ -2563,7 +2590,7 @@ function leaveMenu() {
   modal = null;
 }
 async function startGame(fresh) {
-  Snd.init();
+  Snd.init(); worldDirty = true;
   if (isMobile) { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) {} }
   const ch = { ...S.char };
   if (fresh) { S = freshState(ch); save(); }
@@ -2576,6 +2603,7 @@ async function startGame(fresh) {
 $('newBtn').onclick = () => {
   const sv = loadSave();
   if (sv && sv.day >= 1 && !sv.done && !confirm('Neues Spiel starten? Dein alter Spielstand wird überschrieben.')) return;
+  if (worldDirty) { freshRestart(); return; }
   startGame(true);
 };
 $('contBtn').onclick = () => startGame(false);
@@ -2643,6 +2671,15 @@ function frame() {
 $('loadTxt').textContent = 'BEREIT';
 const sv0 = loadSave(); if (sv0) S = sv0;
 openMenu();
+let worldDirty = false;
+// Nach „Ganz von vorne“: Spiel startet sofort beim Prolog (ein Tipp nötig für Ton/Vollbild)
+if ((() => { try { return sessionStorage.getItem('lb_fresh'); } catch (e) { return null; } })()) {
+  try { sessionStorage.removeItem('lb_fresh'); } catch (e) {}
+  const go = document.createElement('div'); go.id = 'freshGo';
+  go.style.cssText = 'position:fixed;inset:0;z-index:80;background:#000;color:#cfe8c4;display:flex;align-items:center;justify-content:center;flex-direction:column;font:bold 22px monospace;cursor:pointer;text-align:center';
+  go.innerHTML = '<div style="font-size:13px;opacity:.6;margin-bottom:14px">NEUES SPIEL</div>▶ ' + (isMobile ? 'Tippen' : 'Klicken') + ' zum Starten';
+  go.onclick = () => { go.remove(); startGame(true); }; document.body.appendChild(go);
+}
 loop();
 // Testhilfe: ?day=5 springt direkt zu Tag 5
 if (params.has('day')) { const d = +params.get('day'); S = loadSave() || S; S.day = d; if (d >= 3) S.dion = true; if (d >= 5) S.anbau = true; leaveMenu(); startDay(d); }
