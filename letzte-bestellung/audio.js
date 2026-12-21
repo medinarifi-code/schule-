@@ -135,6 +135,10 @@ export const Snd = {
     for (let i = 0; i < 8; i++) tone(300 + Math.random() * 1400, 1.5, i % 2 ? 'sawtooth' : 'square', 0.09, 0.03, 900 + Math.random() * 900);
     burst(1.6, 0.8, 'bandpass', 2600, 0.02, 0.6); burst(1.2, 0.5, 'highpass', 5000, 0.1, 0.4);
   },
+  // Schweres Atmen direkt am Ohr
+  breath() { for (let i = 0; i < 3; i++) { burst(1.0, 0.16, 'bandpass', 650, i * 1.7, 1.3); burst(0.8, 0.1, 'bandpass', 480, i * 1.7 + 1.0, 1.3); } },
+  // Tiefes Knurren
+  growl() { if (!ctx) return; tone(46, 2.2, 'sawtooth', 0.22, 0, -8); tone(49, 2.2, 'sawtooth', 0.18, 0, 10); tone(92, 1.6, 'square', 0.05, 0.2, -20); burst(2.0, 0.3, 'lowpass', 200, 0, 3); },
   whisper() { for (let i = 0; i < 5; i++) burst(0.18 + Math.random() * 0.2, 0.06, 'bandpass', 2500 + Math.random() * 2500, i * 0.25 + Math.random() * 0.1, 4); },
   hum2() { // Dion summt seine Melodie
     const m = [392, 440, 392, 330, 294, 330, 392];
