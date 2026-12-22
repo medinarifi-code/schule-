@@ -5,7 +5,11 @@ let ctx = null, master = null, muted = false;
 let humGain = null, humOsc = null, droneGain = null, droneOscs = [], sizzleGain = null, beatTimer = 0;
 let musicGain = null, musicOn = false, musicT = 0, musicStep = 0, hbGain = null;
 let noiseBuf = null;
-let OUT = null; // Ziel für räumliche Geräusche (sonst master)
+let OUT = null; // Ziel für räumliche Geräusche (sonst sfxBus)
+let musicBus = null, sfxBus = null;
+const SET = { vol: 0.8, music: true, sfx: true };
+let themeOn = false, themeT = 0, themeStep = 0;
+const masterLevel = () => muted ? 0 : SET.vol;
 let dreadGain = null, dreadLfo = null, dreadVol = 0, swellT = 4, duckT = 0;
 
 function init() {
@@ -13,19 +17,21 @@ function init() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
-  master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = masterLevel(); master.connect(ctx.destination);
+  musicBus = ctx.createGain(); musicBus.gain.value = SET.music ? 1 : 0; musicBus.connect(master);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = SET.sfx ? 1 : 0; sfxBus.connect(master);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
   // Neonröhren-Brummen
-  humGain = ctx.createGain(); humGain.gain.value = 0; humGain.connect(master);
+  humGain = ctx.createGain(); humGain.gain.value = 0; humGain.connect(sfxBus);
   humOsc = ctx.createOscillator(); humOsc.type = 'sawtooth'; humOsc.frequency.value = 100;
   const hf = ctx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 260;
   humOsc.connect(hf); hf.connect(humGain); humOsc.start();
 
   // Grusel-Drone (wird mit der Angst lauter)
-  droneGain = ctx.createGain(); droneGain.gain.value = 0; droneGain.connect(master);
+  droneGain = ctx.createGain(); droneGain.gain.value = 0; droneGain.connect(musicBus);
   [55, 58.3, 82.4].forEach((f, i) => {
     const o = ctx.createOscillator(); o.type = i === 2 ? 'triangle' : 'sine'; o.frequency.value = f;
     const g = ctx.createGain(); g.gain.value = i === 2 ? 0.25 : 0.5; o.connect(g); g.connect(droneGain); o.start(); droneOscs.push(o);
@@ -34,14 +40,14 @@ function init() {
   const dng = ctx.createGain(); dng.gain.value = 0.15; dn.connect(dnf); dnf.connect(dng); dng.connect(droneGain);
 
   // Brutzeln am Herd
-  sizzleGain = ctx.createGain(); sizzleGain.gain.value = 0; sizzleGain.connect(master);
+  sizzleGain = ctx.createGain(); sizzleGain.gain.value = 0; sizzleGain.connect(sfxBus);
   const sn = noise(true); const sf = ctx.createBiquadFilter(); sf.type = 'highpass'; sf.frequency.value = 3000;
   sn.connect(sf); sf.connect(sizzleGain);
 
-  musicGain = ctx.createGain(); musicGain.gain.value = 0.0; musicGain.connect(master);
-  hbGain = ctx.createGain(); hbGain.gain.value = 0; hbGain.connect(master);
+  musicGain = ctx.createGain(); musicGain.gain.value = 0.0; musicGain.connect(musicBus);
+  hbGain = ctx.createGain(); hbGain.gain.value = 0; hbGain.connect(sfxBus);
   // Bedrohliche Hintergrund-Musik: tiefer, pulsierender Bass + Wind
-  dreadGain = ctx.createGain(); dreadGain.gain.value = 0; dreadGain.connect(master);
+  dreadGain = ctx.createGain(); dreadGain.gain.value = 0; dreadGain.connect(musicBus);
   const trem = ctx.createGain(); trem.gain.value = 0.6; trem.connect(dreadGain);
   dreadLfo = ctx.createOscillator(); dreadLfo.frequency.value = 0.35; const lg = ctx.createGain(); lg.gain.value = 0.4; dreadLfo.connect(lg); lg.connect(trem.gain); dreadLfo.start();
   [36.7, 38.1, 73.4].forEach((fr, i) => { const o = ctx.createOscillator(); o.type = i === 2 ? 'triangle' : 'sine'; o.frequency.value = fr; const g = ctx.createGain(); g.gain.value = i === 2 ? 0.12 : 0.5; o.connect(g); g.connect(trem); o.start(); });
@@ -60,7 +66,7 @@ function env(g, t, a, peak, dec) {
   g.gain.exponentialRampToValueAtTime(peak, t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
 }
-function tone(freq, dur, type = 'sine', vol = 0.3, when = 0, slide = 0, dest = OUT || master) {
+function tone(freq, dur, type = 'sine', vol = 0.3, when = 0, slide = 0, dest = OUT || sfxBus) {
   if (!ctx) return;
   const t = ctx.currentTime + when;
   const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -73,7 +79,7 @@ function burst(dur, vol, ftype, freq, when = 0, q = 1) {
   const t = ctx.currentTime + when;
   const s = noise(false); const f = ctx.createBiquadFilter(); f.type = ftype; f.frequency.value = freq; f.Q.value = q;
   const g = ctx.createGain(); env(g, t, 0.005, vol, dur);
-  s.connect(f); f.connect(g); g.connect(OUT || master); s.start(t); s.stop(t + dur + 0.05);
+  s.connect(f); f.connect(g); g.connect(OUT || sfxBus); s.start(t); s.stop(t + dur + 0.05);
 }
 // Langsam anschwellender Ton (für Bedrohungs-Musik)
 function swell(freq, dur, vol, type = 'sawtooth', dest = dreadGain) {
@@ -87,28 +93,36 @@ function swell(freq, dur, vol, type = 'sawtooth', dest = dreadGain) {
 // Musikbox-Melodie (fröhlich, später schief)
 const MEL = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1046, 988, 784, 659, 587];
 let musicDetune = 0;
+const THEME = [523, 622, 784, 622, 587, 698, 830, 698, 523, 622, 784, 1046, 932, 784, 622, 587];
 
 export const Snd = {
   init,
   get on() { return !muted; },
-  toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; return !muted; },
+  toggle() { muted = !muted; if (master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.value = masterLevel(); } return !muted; },
+  // Einstellungen: Lautstärke 0..1, Musik an/aus, Effekte an/aus
+  get settings() { return { ...SET }; },
+  configure(o) { Object.assign(SET, o); if (!ctx) return; const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(masterLevel(), t, 0.05);
+    musicBus.gain.setTargetAtTime(SET.music ? 1 : 0, t, 0.08); sfxBus.gain.setTargetAtTime(SET.sfx ? 1 : 0, t, 0.08); },
+  // Menü-Thema: die Musikbox-Melodie, langsam und in Moll
+  theme(on) { themeOn = on; if (on) { themeT = 0.2; } },
   // Räumlicher Klang: pan -1 (links) … 1 (rechts), dist in Metern, muffle = hinter einer Wand
   at(pan, dist, muffle, fn) {
     if (!ctx) return;
     const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = (muffle ? 700 : 9000) / (1 + dist * 0.12);
     const g = ctx.createGain(); g.gain.value = Math.min(1.3, 2.2 / (1 + dist * 0.45));
-    f.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(master); } else g.connect(master);
+    f.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus);
     OUT = f; try { fn(); } finally { OUT = null; }
     setTimeout(() => { try { g.disconnect(); p && p.disconnect(); } catch (e) {} }, 9000);
   },
   // Alles wird kurz still (vor einem Schreck)
   duck(sec = 1.5, level = 0.08) {
     if (!ctx || muted) return; const t = ctx.currentTime;
-    master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0.8 * level, t, 0.08);
-    master.gain.setTargetAtTime(muted ? 0 : 0.8, t + sec, 0.04);
+    master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(masterLevel() * level, t, 0.08);
+    master.gain.setTargetAtTime(masterLevel(), t + sec, 0.04);
   },
-  unduck() { if (!ctx) return; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(muted ? 0 : 0.8, t); },
+  unduck() { if (!ctx) return; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(masterLevel(), t); },
   dread(v) { if (!dreadGain) return; if (Math.abs(v - dreadVol) < 0.02) return; dreadVol = v; dreadGain.gain.setTargetAtTime(v * 0.22, ctx.currentTime, 1.2); },
   hum(v) { if (humGain) humGain.gain.setTargetAtTime(v * 0.05, ctx.currentTime, 0.1); },
   drone(v) { if (droneGain) droneGain.gain.setTargetAtTime(v * 0.35, ctx.currentTime, 0.5); },
@@ -125,6 +139,17 @@ export const Snd = {
         tone(f, 0.25, 'square', 0.5, 0, 0, musicGain);
         if (musicStep % 4 === 0) tone(f / 4, 0.5, 'triangle', 0.6, 0, 0, musicGain);
         musicStep++;
+      }
+    }
+    if (themeOn) {
+      themeT -= dt;
+      if (themeT <= 0) {
+        themeT = 0.62;
+        const f = THEME[themeStep % THEME.length] / 2 * (1 + (Math.random() - 0.5) * 0.008);
+        tone(f, 1.6, 'triangle', 0.075, 0, 0, musicBus); tone(f, 1.2, 'triangle', 0.03, 0.31, 0, musicBus);
+        if (themeStep % 8 === 0) tone(f / 4, 4.5, 'sine', 0.14, 0, 0, musicBus);
+        if (themeStep % 16 === 13) tone(f * 1.06, 2.2, 'sine', 0.035, 0.1, 0, musicBus); // schiefer Ton
+        themeStep++;
       }
     }
     if (dreadVol > 0.15) {
@@ -150,6 +175,7 @@ export const Snd = {
   chime() { for (let i = 0; i < 4; i++) tone(2637 + (i % 2) * 320, 0.35, 'triangle', 0.07, i * 0.09); },
   bell() { tone(1318, 0.6, 'triangle', 0.18); tone(1760, 0.6, 'triangle', 0.14, 0.12); },
   cash() { tone(2600, 0.06, 'square', 0.12); burst(0.12, 0.2, 'bandpass', 3000, 0.05, 3); tone(1975, 0.5, 'sine', 0.2, 0.12); },
+  tick() { tone(1400, 0.025, 'sine', 0.04); },
   pop() { tone(500, 0.08, 'sine', 0.2, 0, 400); },
   plate() { tone(2400, 0.12, 'triangle', 0.1); tone(3100, 0.1, 'triangle', 0.07, 0.02); },
   water() { burst(1.0, 0.12, 'bandpass', 900, 0, 0.6); },

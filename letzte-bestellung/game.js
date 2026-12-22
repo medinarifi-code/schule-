@@ -110,18 +110,42 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
 }));
 const postScene = new THREE.Scene(); postScene.add(post);
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-let gfxSharp = localStorage.getItem('lb_gfx') !== 'retro';
-let IH = gfxSharp ? (isMobile ? 420 : 560) : (isMobile ? 240 : 300);
-function setGfx(sharp) { gfxSharp = sharp; try { localStorage.setItem('lb_gfx', sharp ? 'sharp' : 'retro'); } catch (e) {} IH = sharp ? (isMobile ? 420 : 560) : (isMobile ? 240 : 300); post.material.uniforms.sharp.value = sharp ? 1 : 0; resize(); const b = document.getElementById('gfxBtn'); if (b) b.textContent = 'Grafik: ' + (sharp ? 'SCHARF' : 'RETRO'); }
+// Einstellungen (bleiben gespeichert)
+const SETTINGS = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('lb_settings')) || {}; } catch (e) {}
+  const old = localStorage.getItem('lb_gfx');
+  return { vol: 0.8, music: true, sfx: true, sens: 1, gfx: old === 'retro' ? 'retro' : 'auto', ...o }; })();
+function saveSettings() { try { localStorage.setItem('lb_settings', JSON.stringify(SETTINGS)); } catch (e) {} }
+Snd.configure({ vol: SETTINGS.vol, music: SETTINGS.music, sfx: SETTINGS.sfx });
+// Qualitätsstufen: HOCH = fast volle Auflösung, MITTEL = bisheriger scharfer Look, RETRO = grob gepixelt
+// AUTO: startet in HOCH und geht nur eine Stufe runter, wenn das Gerät ruckelt
+let autoLevel = 'hoch';
+const effQ = (q) => q === 'auto' ? autoLevel : q;
+const sharpU = (q) => { q = effQ(q); return q === 'retro' ? 0 : q === 'hoch' ? 1.3 : 1; };
+const qualityH = (q) => { q = effQ(q); const dpr = Math.min(devicePixelRatio || 1, 2), h = innerHeight * dpr;
+  if (q === 'retro') return isMobile ? 240 : 300;
+  if (q === 'hoch') return Math.round(clamp(h, 360, isMobile ? 720 : 1080));
+  return isMobile ? 480 : 600; };
+let IH = qualityH(SETTINGS.gfx);
+function setGfx(q) { SETTINGS.gfx = q; saveSettings(); IH = qualityH(q); post.material.uniforms.sharp.value = sharpU(q); resize(); }
+const autoQ = { t: 0, n: 0, slow: 0 };
+function autoQuality(dt) {
+  const now = performance.now();
+  if (SETTINGS.gfx !== 'auto' || mode !== 'play' || document.hidden || modal) { autoQ.t = now; autoQ.n = 0; return; }
+  if (!autoQ.t) autoQ.t = now;
+  autoQ.n++; const el = (now - autoQ.t) / 1000; if (el < 2.5) return;
+  const fps = autoQ.n / el; autoQ.t = now; autoQ.n = 0;
+  if (fps < 32) autoQ.slow++; else autoQ.slow = 0;
+  if (autoQ.slow >= 2 && autoLevel === 'hoch') { autoLevel = 'sharp'; autoQ.slow = 0; post.material.uniforms.sharp.value = sharpU('auto'); resize(); }
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
-  const ih = IH, iw = Math.round(ih * w / h);
+  IH = qualityH(SETTINGS.gfx); const ih = IH, iw = Math.round(ih * w / h);
   renderer.setSize(iw, ih, false);
   rt.setSize(iw, ih);
   post.material.uniforms.res.value.set(iw, ih);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize(); post.material.uniforms.sharp.value = gfxSharp ? 1 : 0;
+addEventListener('resize', resize); resize(); post.material.uniforms.sharp.value = sharpU(SETTINGS.gfx);
 
 // ---------- Welt bauen ----------
 const W = new World(scene);
@@ -177,6 +201,7 @@ addEventListener('keydown', e => {
     if (!modal) { useDown = true; usePressed = true; }
   }
   if (e.code === 'Escape' && mode === 'play' && !modal) openPause();
+  else if (e.code === 'Escape' && modal === 'settings') $('setBack').click();
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') useDown = false; });
 canvas.addEventListener('mousedown', e => {
@@ -257,7 +282,7 @@ function collide(axis) {
   }
 }
 function updatePlayer(dt) {
-  const sens = isMobile ? 0.0042 : 0.0024;
+  const sens = (isMobile ? 0.0042 : 0.0024) * SETTINGS.sens;
   P.turnV = THREE.MathUtils.lerp(P.turnV || 0, look.dx * sens / Math.max(dt, 0.001), 0.3); P.yaw -= look.dx * sens; P.pitch = clamp(P.pitch - look.dy * sens, -1.35, 1.35);
   look.dx = look.dy = 0;
   let f = 0, s = 0;
@@ -420,7 +445,7 @@ function dayCard(num, name) {
 $('soundBtn').onclick = () => { const on = Snd.toggle(); $('soundBtn').textContent = on ? '♪ TON AN' : '♪ TON AUS'; };
 $('pauseBtn').onclick = () => { if (mode === 'play' && !modal) openPause(); };
 function openPause() { $('pause').classList.remove('hidden'); openModal('pause'); }
-$('gfxBtn').onclick = () => setGfx(!gfxSharp); $('gfxBtn').textContent = 'Grafik: ' + (gfxSharp ? 'SCHARF' : 'RETRO');
+$('pSetBtn').onclick = () => { $('pause').classList.add('hidden'); openSettings(true); };
 $('resumeBtn').onclick = () => { $('pause').classList.add('hidden'); closeModal(); };
 $('restartDayBtn').onclick = () => { if (!confirm('Ganz von vorne anfangen? Alles wird zurückgesetzt (Zeugnis, Schild, Geld, Ausbau).')) return; freshRestart(); };
 // Kompletter Neustart: Spielstand löschen, Seite neu laden, damit die ganze Welt wieder wie neu ist
@@ -2823,10 +2848,49 @@ function buildMenuUI() {
     st.appendChild(b);
   });
   const sv = loadSave();
-  const cb = $('contBtn');
-  if (sv && (sv.day >= 1) && !sv.done) { cb.classList.remove('hidden'); cb.textContent = `▶ Weiterspielen (${sv.day >= LAST_DAY ? 'Nacht' : 'Tag ' + sv.day})`; }
-  else cb.classList.add('hidden');
+  const can = !!(sv && sv.day >= 1 && !sv.done);
+  $('contBtn').disabled = !can; $('contInfo').textContent = can ? '· ' + (sv.day >= LAST_DAY ? 'NACHT' : 'TAG ' + sv.day) : '';
 }
+// Menü-Seiten: Titel, Charakter, Einstellungen, Infos
+let menuPanel = 'pTitle', settingsInGame = false;
+function showPanel(id) {
+  menuPanel = id;
+  ['pTitle', 'pChar', 'pSettings', 'pInfo'].forEach(p => $(p).classList.toggle('hidden', p !== id));
+  $('menuName').classList.toggle('hidden', id !== 'pChar' || settingsInGame);
+  if (menuAvatar) menuAvatar.visible = id === 'pChar';
+  if (id === 'pSettings') renderSettings();
+}
+document.querySelectorAll('#menu [data-back]').forEach(b => b.onclick = () => { Snd.click(); showPanel(b.dataset.back); });
+function renderSettings() {
+  $('volSlider').value = Math.round(SETTINGS.vol * 100); $('volVal').textContent = Math.round(SETTINGS.vol * 100);
+  $('sensSlider').value = Math.round(SETTINGS.sens * 100);
+  $('musOn').classList.toggle('sel', SETTINGS.music); $('musOff').classList.toggle('sel', !SETTINGS.music);
+  $('sfxOn').classList.toggle('sel', SETTINGS.sfx); $('sfxOff').classList.toggle('sel', !SETTINGS.sfx);
+  document.querySelectorAll('#gfxRow .pick').forEach(b => b.classList.toggle('sel', b.dataset.q === SETTINGS.gfx));
+}
+function applyAudio() { Snd.configure({ vol: SETTINGS.vol, music: SETTINGS.music, sfx: SETTINGS.sfx }); saveSettings(); renderSettings(); }
+$('volSlider').oninput = e => { SETTINGS.vol = e.target.value / 100; applyAudio(); };
+$('volSlider').onchange = () => Snd.click();
+$('sensSlider').oninput = e => { SETTINGS.sens = e.target.value / 100; saveSettings(); };
+$('musOn').onclick = () => { SETTINGS.music = true; applyAudio(); Snd.click(); };
+$('musOff').onclick = () => { SETTINGS.music = false; applyAudio(); Snd.click(); };
+$('sfxOn').onclick = () => { SETTINGS.sfx = true; applyAudio(); Snd.click(); };
+$('sfxOff').onclick = () => { SETTINGS.sfx = false; applyAudio(); Snd.click(); };
+document.querySelectorAll('#gfxRow .pick').forEach(b => b.onclick = () => { setGfx(b.dataset.q); renderSettings(); Snd.click(); });
+function openSettings(inGame) {
+  settingsInGame = !!inGame;
+  if (inGame) { $('menu').classList.remove('hidden'); $('menu').classList.add('inGame'); modal = 'settings'; }
+  showPanel('pSettings');
+}
+$('setBack').onclick = () => {
+  Snd.click();
+  if (settingsInGame) { settingsInGame = false; $('menu').classList.add('hidden'); $('menu').classList.remove('inGame'); $('pause').classList.remove('hidden'); modal = 'pause'; showPanel('pTitle'); return; }
+  showPanel('pTitle');
+};
+$('startBtn').onclick = () => { Snd.click(); showPanel('pChar'); };
+$('setBtn').onclick = () => { Snd.click(); openSettings(false); };
+$('infoBtn').onclick = () => { Snd.click(); showPanel('pInfo'); };
+document.querySelectorAll('.mbtn').forEach(b => b.addEventListener('pointerenter', () => { if (!b.disabled) Snd.tick(); }));
 document.querySelectorAll('#pGender .pick').forEach(b => b.onclick = () => { S.char.g = b.dataset.g; S.char.style = 0; buildMenuUI(); buildMenuAvatar(); Snd.init(); Snd.click(); });
 function openMenu() {
   mode = 'menu'; modal = 'menu'; unlock();
@@ -2837,9 +2901,10 @@ function openMenu() {
   // dunkle Gestalt in der Durchreiche
   if (!menuDion) { menuDion = makePerson({ skin: '#bdb8aa', hair: '#111', shirt: '#e9e9df', apron: true, hat: 'chef', face: 'dark' }); scene.add(menuDion); }
   menuDion.visible = true; menuDion.position.set(1.4, 0, -1.2);
-  setGroup('kitchen', false); flickerRate = 0.05;
+  setGroup('kitchen', true); flickerRate = 0.08;
   buildMenuUI(); buildMenuAvatar();
-  $('menu').classList.remove('hidden');
+  $('menu').classList.remove('hidden', 'leaving', 'inGame'); settingsInGame = false; showPanel('pTitle');
+  Snd.theme(true); menuCamPos = null;
   $('fade').style.opacity = 0;
 }
 function leaveMenu() {
@@ -2847,30 +2912,58 @@ function leaveMenu() {
   if (menuDion) menuDion.visible = false;
   modal = null;
 }
+// Vollbild/Maus müssen direkt im Klick angefragt werden
+function grabInput() {
+  if (isMobile) { try { document.documentElement.requestFullscreen?.()?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch?.(() => {}); } catch (e) {} }
+  else canvas.requestPointerLock?.();
+}
+// Atmosphärischer Übergang: Licht flackert, Bild stört, Flüstern – dann Schwärze
+let leaving = false;
+async function menuTransition() {
+  leaving = true; Snd.init(); Snd.theme(false);
+  $('menu').classList.add('leaving');
+  Snd.whisper(); flicker(null, 1.3); glitchFx(0.7);
+  if (menuDion) { menuDion.visible = true; menuDion.position.set(0.6, 0, 3.4); menuDion.rotation.y = 0; }
+  await new Promise(r => setTimeout(r, 650));
+  Snd.sub(); glitchFx(1); $('fade').style.transition = 'opacity 1s'; $('fade').style.opacity = 1;
+  await new Promise(r => setTimeout(r, 1050));
+  $('fade').style.transition = ''; leaving = false;
+}
 async function startGame(fresh) {
-  Snd.init(); worldDirty = true;
-  if (isMobile) { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) {} }
+  Snd.init(); Snd.theme(false); worldDirty = true;
   const ch = { ...S.char };
   if (fresh) { S = freshState(ch); save(); }
   else { const sv = loadSave(); if (sv) { S = sv; S.char = ch; save(); } }
   leaveMenu();
+  $('menu').classList.add('hidden'); $('menu').classList.remove('leaving');
   $('fade').style.opacity = 1;
-  if (!isMobile) canvas.requestPointerLock?.();
+  if (!isMobile && !locked) canvas.requestPointerLock?.();
   startDay(S.day);
 }
 $('newBtn').onclick = () => {
   const sv = loadSave();
   if (sv && sv.day >= 1 && !sv.done && !confirm('Neues Spiel starten? Dein alter Spielstand wird überschrieben.')) return;
   if (worldDirty) { freshRestart(); return; }
-  startGame(true);
+  if (leaving) return; grabInput(); menuTransition().then(() => startGame(true));
 };
-$('contBtn').onclick = () => startGame(false);
+$('contBtn').onclick = () => { if (leaving || $('contBtn').disabled) return; grabInput(); menuTransition().then(() => startGame(false)); };
+let menuCamPos = null; const menuLook = new THREE.Vector3(), menuLookT = new THREE.Vector3(), menuPosT = new THREE.Vector3();
 function menuCam(dt) {
   menuT += dt;
-  camera.position.set(-0.3 + Math.sin(menuT * 0.15) * 0.2, 1.4, 7.6);
-  camera.lookAt(0.2, 1.1, 4.6);
+  // Titel: langsame Fahrt durch den dunklen Gastraum Richtung Durchreiche – Charakter: Blick auf die eigene Figur
+  if (menuPanel === 'pChar') { menuPosT.set(-0.3 + Math.sin(menuT * 0.15) * 0.2, 1.4, 7.6); menuLookT.set(0.2, 1.1, 4.6); }
+  else { const k = Math.sin(menuT * 0.035) * 0.5 + 0.5;
+    menuPosT.set(-2.4 + Math.sin(menuT * 0.05) * 0.9, 1.5 + Math.sin(menuT * 0.13) * 0.06, 7.3 - k * 1.6);
+    menuLookT.set(1.0 + Math.sin(menuT * 0.07) * 0.6, 1.25 + Math.sin(menuT * 0.11) * 0.08, -1.0); }
+  if (!menuCamPos) { menuCamPos = menuPosT.clone(); menuLook.copy(menuLookT); }
+  // Stimmung: Titel dunkel und neblig, bei der Charakterwahl etwas heller
+  const lit = menuPanel === 'pChar' ? 1 : 0, kl = 1 - Math.exp(-dt * 2);
+  lightMult += ((lit ? 0.85 : 0.32) - lightMult) * kl; ambBase += ((lit ? 0.42 : 0.1) - ambBase) * kl;
+  scene.fog.near += ((lit ? 5 : 1.5) - scene.fog.near) * kl; scene.fog.far += ((lit ? 18 : 11) - scene.fog.far) * kl;
+  const kk = 1 - Math.exp(-dt * 1.6); menuCamPos.lerp(menuPosT, kk); menuLook.lerp(menuLookT, kk);
+  camera.position.copy(menuCamPos); camera.lookAt(menuLook);
   if (menuAvatar) { menuAvatar.rotation.y = 0.35 + Math.sin(menuT * 0.5) * 0.4; animPerson(menuAvatar, dt, 0); }
-  if (menuDion) { menuDion.userData.headG.rotation.y = Math.sin(menuT * 0.3) * 0.2; menuDion.visible = Math.sin(menuT * 0.7) > -0.6; }
+  if (menuDion && !leaving) { menuDion.userData.headG.rotation.y = Math.sin(menuT * 0.3) * 0.2; menuDion.visible = Math.sin(menuT * 0.7) > -0.6; }
 }
 
 // ---------- Hauptschleife ----------
@@ -2917,7 +3010,7 @@ function frame() {
   fear += (fearTarget - fear) * Math.min(1, dt * 2);
   if (!finale.active) Snd.drone(fear);
   post.material.uniforms.fear.value = fear;
-  updatePsycho(dt);
+  updatePsycho(dt); autoQuality(dt);
   { const U = post.material.uniforms, dt0 = Math.min(1, dt * 1.5); U.dread.value += ((mode === 'play' ? dreadLevel() : 0.15) - U.dread.value) * dt0 * 0.5; glitchV = Math.max(0, glitchV - dt * 2.2); U.glitch.value = glitchV; }
   post.material.uniforms.warm.value += (warm - post.material.uniforms.warm.value) * Math.min(1, dt);
   Snd.update(dt);
@@ -2938,10 +3031,21 @@ if ((() => { try { return sessionStorage.getItem('lb_fresh'); } catch (e) { retu
   const go = document.createElement('div'); go.id = 'freshGo';
   go.style.cssText = 'position:fixed;inset:0;z-index:80;background:#000;color:#cfe8c4;display:flex;align-items:center;justify-content:center;flex-direction:column;font:bold 22px monospace;cursor:pointer;text-align:center';
   go.innerHTML = '<div style="font-size:13px;opacity:.6;margin-bottom:14px">NEUES SPIEL</div>▶ ' + (isMobile ? 'Tippen' : 'Klicken') + ' zum Starten';
-  go.onclick = () => { go.remove(); startGame(true); }; document.body.appendChild(go);
+  go.onclick = () => { go.remove(); grabInput(); startGame(true); }; document.body.appendChild(go);
+  $('splash').classList.add('hidden');
 }
+// Startbildschirm: ein Klick schaltet Ton/Musik frei und blendet das Titelmenü ein
+$('splashVerb').textContent = isMobile ? 'TIPPEN' : 'KLICKEN';
+function splashGo() {
+  const sp = $('splash'); if (sp.classList.contains('gone')) return;
+  Snd.init(); Snd.theme(true); Snd.sub(); flicker(null, 0.6);
+  if (isMobile) grabInput();
+  sp.classList.add('gone'); setTimeout(() => sp.classList.add('hidden'), 1300);
+}
+$('splash').addEventListener('click', splashGo);
+addEventListener('keydown', e => { if (!$('splash').classList.contains('gone') && !$('splash').classList.contains('hidden') && (e.code === 'Enter' || e.code === 'Space')) splashGo(); });
 loop();
 // Testhilfe: ?day=5 springt direkt zu Tag 5
-if (params.has('day')) { const d = +params.get('day'); S = loadSave() || S; S.day = d; if (d >= 3) S.dion = true; if (d >= 5) S.anbau = true; leaveMenu(); startDay(d); }
+if (params.has('day')) { const d = +params.get('day'); S = loadSave() || S; S.day = d; if (d >= 3) S.dion = true; if (d >= 5) S.anbau = true; leaveMenu(); $('splash').classList.add('hidden'); $('menu').classList.add('hidden'); Snd.theme(false); startDay(d); }
 window.__game = { get S() { return S; }, P, W, startDay, get day() { return day; }, custs: () => custs, orders: () => orders, fire, flags: () => flags,
   get modal() { return modal; }, ev: (c) => eval(c), get mode() { return mode; }, objs: () => objs, closeNote, get hand() { return P.hand; }, spills: () => spills, passPlates: () => passPlates, dion, inv };
