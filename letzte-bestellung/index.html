@@ -233,6 +233,7 @@
   @keyframes rot { 0%,30% { transform: rotate(0); } 60%,100% { transform: rotate(-90deg); } }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
   #err { position: fixed; inset: 0; z-index: 60; background: #000; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+  #vhs { position: fixed; right: 3.5vw; bottom: 9vh; color: #f0f0f0; font: bold clamp(11px, 1.8vw, 18px)/1.25 monospace; text-align: right; opacity: 0; pointer-events: none; text-shadow: 2px 0 #f0f3, -2px 0 #0ff3; letter-spacing: 1px; z-index: 6; }
 </style>
 </head>
 <body>
@@ -248,6 +249,7 @@
   <div id="topRight" class="txt">
     <div id="money">0 €</div>
     <div id="streak"></div>
+  <div id="vhs"></div>
     <div id="dayLbl">TAG 1</div>
     <div id="orders"></div>
   </div>
@@ -335,6 +337,6 @@
 <div id="rotate"><div class="ph"></div><b>Bitte dreh dein Handy ins Querformat</b><small>Das Spiel läuft nur quer.</small></div>
 <div id="err">Dein Browser kann leider kein 3D (WebGL). Probiere Chrome oder Safari oder aktualisiere dein Gerät.</div>
 
-<script type="module" src="game.js?v=53"></script>
+<script type="module" src="game.js?v=54"></script>
 </body>
 </html>
