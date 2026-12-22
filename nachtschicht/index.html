@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nachtschicht – Die Schule</title>
+<meta name="claude:search" content="Textbasiertes Horror-Spiel auf Deutsch. Du wachst um 3:00 Uhr nachts in einer verlassenen Schule auf und musst in zehn Nächten entkommen. Dunkle Atmosphäre, Mut- und Ausdauerwerte, Charakterauswahl, Infos und Einstellungen.">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c0d0f;
+    --panel: #15161a;
+    --text: #d6d1c4;
+    --muted: #8d877b;
+    --blood: #7a1f1f;
+    --bile: #9aa35a;
+    --line: #2a2b31;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at center, #17191b 0%, #060607 80%);
+    color: var(--text);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  body.big { font-size: 20px; }
+  body.flicker::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: rgba(200, 220, 180, 0.015);
+    pointer-events: none;
+    animation: flick 4s infinite steps(1);
+  }
+  @keyframes flick {
+    0%, 92%, 100% { opacity: 0; }
+    93% { opacity: 1; }
+    95% { opacity: 0.3; }
+    97% { opacity: 1; }
+  }
+  #app {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 24px 18px 40px;
+    min-height: 100%;
+  }
+  h1 { font-weight: normal; font-size: 2em; margin: 0.4em 0 0.2em; letter-spacing: 0.02em; }
+  h2 { font-weight: normal; font-size: 1.35em; margin: 0.8em 0 0.4em; color: var(--text); }
+  .sub { color: var(--muted); font-style: italic; margin-top: 0; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 16px 18px;
+    margin: 14px 0;
+  }
+  .story { min-height: 4em; }
+  .story p { margin: 0 0 0.7em; }
+  .clock { color: var(--bile); font-variant-numeric: tabular-nums; }
+  .bars { display: grid; gap: 8px; margin: 10px 0; }
+  .bar-label { font-size: 0.85em; color: var(--muted); display: flex; justify-content: space-between; }
+  .bar { height: 8px; background: #222329; }
+  .bar > span { display: block; height: 100%; background: var(--blood); transition: width 0.4s; }
+  .bar.aus > span { background: var(--bile); }
+  .items { color: var(--muted); font-size: 0.9em; }
+  button {
+    display: block;
+    width: 100%;
+    margin: 8px 0;
+    padding: 12px 14px;
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid #3a3b42;
+    text-align: left;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  button:hover, button:focus-visible { border-color: var(--blood); outline: none; background: #1b1213; }
+  button.primary { border-color: var(--blood); }
+  button.ghost { text-align: center; color: var(--muted); border-color: transparent; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .choice-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .choice-row button { flex: 1 1 140px; text-align: center; }
+  .toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .toggle button { width: auto; min-width: 110px; margin: 0; }
+  .gameover h1 { color: var(--blood); }
+  .ending { text-align: center; padding: 30px 0; }
+  .ending p { margin: 0.8em 0; }
+  .small { font-size: 0.85em; color: var(--muted); }
+  .menu-wrap { display: grid; grid-template-columns: 1fr 1.1fr; gap: 28px; align-items: center; min-height: 80vh; }
+  .menu-right svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); box-shadow: 0 0 60px rgba(122, 31, 31, 0.25); }
+  .title { font-size: 3em; line-height: 0.95; margin: 0; color: #e8e2d4; text-shadow: 0 0 18px rgba(154, 163, 90, 0.35); }
+  .title span { display: block; font-size: 0.4em; color: var(--blood); letter-spacing: 0.3em; margin-top: 0.5em; text-shadow: none; }
+  .lampflk { animation: lampflk 3.2s infinite steps(1); }
+  .lampflk2 { animation: lampflk 5s infinite steps(1); }
+  @keyframes lampflk { 0%, 100% { opacity: 1; } 8% { opacity: 0.15; } 9% { opacity: 1; } 40% { opacity: 1; } 41% { opacity: 0.4; } 42% { opacity: 1; } 70% { opacity: 0.85; } 71% { opacity: 0.1; } 73% { opacity: 1; } }
+  @media (max-width: 760px) and (orientation: landscape) { .menu-wrap { grid-template-columns: 1fr; } .menu-right { display: none; } }
+  .bgscene { position: fixed; inset: 0; z-index: -1; opacity: 0.5; pointer-events: none; }
+  .bgscene svg { width: 100%; height: 100%; }
+  .custom { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+  .preview { text-align: center; }
+  .swatches { display: flex; gap: 10px; margin: 8px 0 14px; flex-wrap: wrap; }
+  .swatch { width: 44px; min-width: 44px; height: 44px; padding: 0; margin: 0; border-radius: 50%; border: 2px solid #3a3b42; flex: none; }
+  .swatch.sel { border-color: var(--bile); box-shadow: 0 0 0 2px var(--bile) inset; }
+  .mama { border-color: #3d2a2a; background: #120e0e; }
+  .reply { width: 100%; padding: 10px; background: #0a0a0b; border: 1px solid #2a2b31; color: #6d675c; font: inherit; }
+  .game-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px; align-items: start; }
+  .game-right svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); box-shadow: 0 0 50px rgba(0, 0, 0, 0.7); }
+  .preview svg { width: 170px; height: auto; }
+  @media (max-width: 760px) and (orientation: landscape) { .game-wrap { grid-template-columns: 1fr; } .game-right { display: none; } }
+  .cover { position: fixed; inset: 0; z-index: 5; cursor: pointer; background: #000; }
+  .cover-art { position: absolute; inset: 0; }
+  .cover-art svg { width: 100%; height: 100%; display: block; }
+  .cover-text { position: absolute; left: 6%; right: 6%; bottom: 12%; }
+  .cover-text .title { font-size: 4.2em; }
+  .cover-text .sub { animation: pulse 2.4s infinite steps(2); }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .intro { position: fixed; inset: 0; z-index: 6; background: #000; }
+  .intro-art { position: absolute; inset: 0; animation: fadein 1.4s ease-in; }
+  .intro-art svg { width: 100%; height: 100%; display: block; }
+  .intro-text { position: absolute; left: 6%; right: 6%; bottom: 8%; text-shadow: 0 2px 10px #000; }
+  .intro-line { font-size: 1.5em; max-width: 36em; margin: 0 0 0.6em; }
+  .intro button { width: auto; display: inline-block; padding: 8px 16px; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  .game-right { position: relative; }
+  .walker { position: absolute; bottom: 12%; margin-left: -32px; transition: left 0.8s ease; animation: bob 0.6s infinite steps(2); pointer-events: none; }
+  .game-right .walker svg { width: 64px; height: auto; border: none; box-shadow: none; }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  .game-wrap { display: block; }
+  .game-right { position: fixed; inset: 0; z-index: -1; }
+  .game-right svg { width: 100%; height: 100%; border: none; box-shadow: none; }
+  .game-left { position: relative; max-width: 640px; margin-top: 38vh; background: rgba(8, 9, 10, 0.82); padding: 14px 16px; border: 1px solid var(--line); }
+  .hud-top { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 10px 14px; background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0)); z-index: 3; font-size: 0.9em; }
+  .heart { color: #c0392b; font-size: 1.2em; }
+  .stam { display: flex; align-items: center; gap: 8px; }
+  .stam .bar { width: 160px; }
+  .pov { position: fixed; inset: 0; z-index: -1; transition: transform 0.15s linear; overflow: hidden; }
+  .pov svg { width: 110%; height: 100%; margin-left: -5%; display: block; border: none; box-shadow: none; }
+  .mbox { position: fixed; top: 64px; right: 14px; width: min(320px, 40vw); z-index: 3; }
+  .msg { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(600px, 92vw); background: rgba(8, 9, 10, 0.85); border: 1px solid var(--line); padding: 10px 14px; z-index: 3; }
+  .ctrl { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 18px 18px; z-index: 4; pointer-events: none; }
+  .ctrl > * { pointer-events: auto; }
+  .joy { width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, 0.06); border: 2px solid #3a3b42; position: relative; touch-action: none; }
+  .knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(214, 209, 196, 0.35); }
+  .right { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+  .right button { width: auto; min-width: 130px; min-height: 56px; margin: 0; background: rgba(8, 9, 10, 0.85); }
+  .sprint { border-color: var(--bile); }
+  .ctxbtn { border-color: var(--blood); }
+  .fadeblk { position: fixed; inset: 0; background: #000; z-index: 9; display: flex; align-items: center; justify-content: center; font-size: 2.2em; color: #d8e4b0; opacity: 0; transition: opacity 2.5s ease; pointer-events: none; }
+  .teacher { position: fixed; left: 50%; bottom: 24%; z-index: 1; transform-origin: 50% 100%; }
+  .teacher svg { width: 170px; height: auto; display: block; border: none; box-shadow: none; }
+  .arms { position: fixed; left: 0; right: 0; bottom: 0; height: 200px; z-index: 2; pointer-events: none; }
+  .arms svg { width: 100%; height: 100%; display: block; }
+  @media (orientation: portrait) {
+    #app { display: none; }
+    body::after {
+      content: "Bitte das Gerät ins Querformat drehen.";
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 24px;
+      background: var(--bg); color: var(--text);
+      font-size: 1.2em; z-index: 100;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+const CHARS = {
+  dion:  { name: "Dion",  desc: "Junge. Ruhiger Kopf, startet mit mehr Mut (+20).", aus: 0, mut: 20, extra: 0 },
+  liana: { name: "Liana", desc: "Mädchen. Schnelle Läuferin, startet mit mehr Ausdauer (+20).", aus: 20, mut: 0, extra: 0 }
+};
+
+const SKINS = ['#f3cba8', '#d9a577', '#a86f45', '#6b4228'];
+const SKIN_NAMES = ['Hell', 'Mittel', 'Dunkel', 'Sehr dunkel'];
+const OUTFITS = {
+  dion: [{ n: 'Hoodie', c: '#2b3a55' }, { n: 'Lederjacke', c: '#2a2a2a' }, { n: 'Schulhemd', c: '#c9c3b0' }],
+  liana: [{ n: 'Pullover', c: '#4d6b4a' }, { n: 'Kleid', c: '#7a1f1f' }, { n: 'Strickjacke', c: '#8a6f4e' }]
+};
+const DAY_WORDS = ['eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn'];
+const BG_SCHOOL = `<svg viewBox='0 0 600 400' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#05060a'/><stop offset='1' stop-color='#1a1420'/></linearGradient></defs><rect width='600' height='400' fill='url(#sky)'/><circle cx='480' cy='70' r='26' fill='#c9c3a8' opacity='.7'/><path d='M0 300 L0 170 L120 170 L120 140 L200 140 L200 170 L400 170 L400 120 L460 120 L460 170 L600 170 L600 300 Z' fill='#08090c'/><g fill='#e6d28a'><rect x='60' y='200' width='18' height='22'/><rect x='250' y='190' width='20' height='24' opacity='.5'/><rect x='300' y='200' width='18' height='22' class='lampflk'/><rect x='420' y='150' width='14' height='18'/></g><path d='M0 400 L0 300 L600 300 L600 400 Z' fill='#050506'/></svg>`;
+function figure(skin, outfit, char, outName) {
+  const hairCol = char === 'liana' ? '#5a3a24' : '#2a1d14';
+  const back = char === 'liana' ? `<path d='M58 70 Q52 16 100 14 Q148 16 142 70 L150 150 Q128 158 120 134 L120 84 L80 84 L80 134 Q72 158 50 150 Z' fill='${hairCol}'/>` : '';
+  const front = char === 'liana'
+    ? `<path d='M64 66 Q66 26 100 24 Q134 26 136 66 Q120 48 100 50 Q80 48 64 66 Z' fill='${hairCol}'/>`
+    : `<path d='M66 62 Q64 26 100 22 Q136 26 134 62 Q124 44 104 44 Q86 42 74 52 Q70 56 66 62 Z' fill='${hairCol}'/>`;
+  const body = outName === 'Kleid'
+    ? `<path d='M58 176 Q100 162 142 176 L160 340 L40 340 Z' fill='url(#cl)'/>`
+    : `<path d='M48 150 Q60 132 88 130 L100 140 L112 130 Q140 132 152 150 L158 244 L42 244 Z' fill='url(#cl)'/><path d='M56 236 L144 236 L150 330 L108 330 L100 262 L92 330 L50 330 Z' fill='#1f2430'/>`;
+  return `<svg viewBox='0 0 200 350' width='170' height='298' xmlns='http://www.w3.org/2000/svg'><defs><radialGradient id='sk' cx='.42' cy='.35' r='.75'><stop offset='0' stop-color='${skin}'/><stop offset='.85' stop-color='${skin}' stop-opacity='.92'/><stop offset='1' stop-color='#000' stop-opacity='.25'/></radialGradient><linearGradient id='cl' x1='0' x2='1'><stop offset='0' stop-color='${outfit}'/><stop offset='.45' stop-color='#fff' stop-opacity='.1'/><stop offset='1' stop-color='#000' stop-opacity='.4'/></linearGradient><radialGradient id='shadow' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='#000' stop-opacity='.55'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient></defs><ellipse cx='100' cy='344' rx='60' ry='8' fill='url(#shadow)'/>${back}${body}<rect x='88' y='112' width='24' height='26' fill='url(#sk)'/><ellipse cx='100' cy='80' rx='33' ry='41' fill='url(#sk)'/><ellipse cx='67' cy='84' rx='6' ry='10' fill='${skin}'/><ellipse cx='133' cy='84' rx='6' ry='10' fill='${skin}'/>${front}<path d='M80 72 Q87 67 94 71 M106 71 Q113 67 120 72' stroke='${hairCol}' stroke-width='2.4' fill='none' stroke-linecap='round'/><ellipse cx='87' cy='80' rx='6' ry='3.4' fill='#f4f1ea'/><ellipse cx='113' cy='80' rx='6' ry='3.4' fill='#f4f1ea'/><circle cx='87' cy='80' r='2.6' fill='#3b2a1c'/><circle cx='113' cy='80' r='2.6' fill='#3b2a1c'/><circle cx='88' cy='79' r='0.8' fill='#fff'/><circle cx='114' cy='79' r='0.8' fill='#fff'/><path d='M80 77 Q87 73 94 77 M106 77 Q113 73 120 77' stroke='#2b2118' stroke-width='1.2' fill='none'/><path d='M100 84 Q96 96 101 98 Q104 99 106 97' stroke='rgba(0,0,0,.35)' stroke-width='1.5' fill='none'/><path d='M89 108 Q100 113 111 108' stroke='#6a3b33' stroke-width='2' fill='none' stroke-linecap='round'/><path d='M48 150 Q34 190 40 240 L56 240 Q56 196 62 158 Z' fill='url(#cl)'/><path d='M152 150 Q166 190 160 240 L144 240 Q144 196 138 158 Z' fill='url(#cl)'/><ellipse cx='48' cy='248' rx='8' ry='11' fill='url(#sk)'/><ellipse cx='152' cy='248' rx='8' ry='11' fill='url(#sk)'/><ellipse cx='74' cy='338' rx='18' ry='7' fill='#0d0d0f'/><ellipse cx='126' cy='338' rx='18' ry='7' fill='#0d0d0f'/></svg>`;
+}
+function charCustomize() {
+  const outs = OUTFITS[S.char];
+  const skinBtns = SKINS.map((s, i) => `<button class="swatch ${S.look.skin === i ? 'sel' : ''}" style="background:${s}" aria-label="${SKIN_NAMES[i]}" onclick="setLook('skin', ${i})"></button>`).join('');
+  const outBtns = outs.map((o, i) => `<button class="${S.look.outfit === i ? 'primary' : ''}" onclick="setLook('outfit', ${i})">${o.n}</button>`).join('');
+  return `<div class="custom"><div class="preview">${figure(SKINS[S.look.skin], outs[S.look.outfit].c, S.char, outs[S.look.outfit].n)}<p class="small">${CHARS[S.char].name}</p></div><div><p class="small">Hautfarbe: ${SKIN_NAMES[S.look.skin]}</p><div class="swatches">${skinBtns}</div><p class="small">Kleidung</p><div class="choice-row">${outBtns}</div></div></div>`;
+}
+function setLook(k, i) {
+  S.look[k] = i;
+  showChars();
+}
+function mamaText(day) {
+  const name = CHARS[S.char].name;
+  if (day === 1) return `${name}, wo bist du? Dein Bett ist leer und deine Schuhe fehlen. Bitte sag mir, wo du bist.`;
+  if (day === 4) return `Ich habe schon bei der Schule angerufen. Niemand geht ran. ${name}, wo bleibst du? Wo bist du gerade?`;
+  return `Ich bin bei der Polizei. Bitte, wo auch immer du bist: Sag mir, wo du bleibst. Ich habe solche Angst.`;
+}
+function mamaPanel() {
+  return `<div class="panel mama"><p class="small">Nachricht von Mama · Tag ${DAY_WORDS[S.night - 1]}</p><p>${mamaText(S.night)}</p><input class="reply" disabled placeholder="Antworten ist nicht möglich"></div>`;
+}
+
+const SCENE_ABANDONED = `<svg viewBox='0 0 600 420' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='ab_w' x1='0' x2='1'><stop offset='0' stop-color='#0a0b0b'/><stop offset='1' stop-color='#24282a'/></linearGradient><linearGradient id='ab_r' x1='1' x2='0'><stop offset='0' stop-color='#0a0b0b'/><stop offset='1' stop-color='#24282a'/></linearGradient><linearGradient id='moon' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#9fb7d6' stop-opacity='.55'/><stop offset='1' stop-color='#9fb7d6' stop-opacity='0'/></linearGradient><radialGradient id='ab_vig' cx='.5' cy='.5' r='.65'><stop offset='.55' stop-color='#000' stop-opacity='0'/><stop offset='1' stop-color='#000' stop-opacity='.92'/></radialGradient></defs><rect width='600' height='420' fill='#050607'/><polygon points='0,0 230,100 230,330 0,420' fill='url(#ab_w)'/><polygon points='600,0 370,100 370,330 600,420' fill='url(#ab_r)'/><polygon points='0,420 600,420 370,330 230,330' fill='#17191a'/><polygon points='0,0 600,0 370,100 230,100' fill='#0d0f10'/><polygon points='260,100 340,100 330,122 268,120' fill='#1a1c1d'/><line x1='300' y1='100' x2='296' y2='140' stroke='#333' stroke-width='2'/><polygon points='60,120 150,150 150,260 60,250' fill='url(#moon)'/><rect x='24' y='170' width='30' height='130' fill='#0b0c0d'/><rect x='70' y='176' width='30' height='124' fill='#0b0c0d'/><rect x='116' y='184' width='24' height='116' fill='#0b0c0d'/><rect x='440' y='130' width='70' height='110' fill='#0b0d0e' stroke='#2a2f30'/><polygon points='440,130 510,130 510,240 440,240' fill='#9fb7d6' opacity='.12'/><path d='M470 130 L455 180 L478 200 L462 240' stroke='#2a2f30' stroke-width='1.5' fill='none'/><rect x='276' y='150' width='48' height='170' fill='#050505' stroke='#2a2f30'/><line x1='276' y1='150' x2='262' y2='160' stroke='#3a3f40' stroke-width='3'/><rect x='282' y='30' width='36' height='6' fill='#d8e4b0' class='lampflk'/><ellipse cx='300' cy='40' rx='60' ry='12' fill='#d8e4b0' opacity='.15' class='lampflk'/><ellipse cx='200' cy='362' rx='30' ry='6' fill='#101213'/><rect x='320' y='340' width='14' height='10' fill='#8d8a7d' transform='rotate(20 327 345)'/><rect x='360' y='352' width='12' height='9' fill='#7d7a6f' transform='rotate(-15 366 356)'/><rect y='0' width='600' height='420' fill='url(#ab_vig)'/></svg>`;
+
+const COVER_ART = `<svg viewBox='0 0 1200 675' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='cs' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#03040a'/><stop offset='.6' stop-color='#1b1424'/><stop offset='1' stop-color='#2a1c1c'/></linearGradient><radialGradient id='cmoon' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='#e8e1c8' stop-opacity='.9'/><stop offset='1' stop-color='#e8e1c8' stop-opacity='0'/></radialGradient><linearGradient id='cfog' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a0a0c' stop-opacity='0'/><stop offset='1' stop-color='#0a0a0c' stop-opacity='1'/></linearGradient><radialGradient id='cvig' cx='.5' cy='.45' r='.75'><stop offset='.5' stop-color='#000' stop-opacity='0'/><stop offset='1' stop-color='#000' stop-opacity='.9'/></radialGradient></defs><rect width='1200' height='675' fill='url(#cs)'/><circle cx='930' cy='130' r='120' fill='url(#cmoon)'/><circle cx='930' cy='130' r='44' fill='#e8e1c8' opacity='.85'/><g fill='#07070a'><path d='M0 470 L0 330 L180 330 L180 300 L330 300 L330 330 L560 330 L560 250 L700 250 L700 210 L760 210 L760 250 L880 250 L880 330 L1200 330 L1200 470 Z'/><rect x='560' y='120' width='140' height='130'/><polygon points='560,120 630,60 700,120'/><rect x='0' y='470' width='1200' height='205'/><path d='M60 470 L60 360 M60 400 L40 370 M60 390 L82 352 M1100 470 L1100 350 M1100 400 L1122 372 M1100 390 L1078 360' stroke='#050505' stroke-width='6' fill='none'/></g><circle cx='630' cy='170' r='30' fill='#c9c3a8' opacity='.25'/><path d='M630 170 L630 150 M630 170 L650 170' stroke='#c9c3a8' stroke-width='3' opacity='.5'/><g fill='#d8c88a'><rect x='120' y='380' width='22' height='28' class='lampflk'/><rect x='240' y='380' width='22' height='28' class='lampflk2'/><rect x='400' y='380' width='22' height='28'/><rect x='480' y='380' width='22' height='28' class='lampflk'/><rect x='740' y='290' width='18' height='24' class='lampflk2'/><rect x='820' y='290' width='18' height='24'/><rect x='596' y='200' width='18' height='24' class='lampflk'/><rect x='590' y='410' width='80' height='60' class='lampflk2'/></g><ellipse cx='630' cy='225' rx='6' ry='9' fill='#000'/><rect x='624' y='232' width='12' height='30' fill='#000'/><circle cx='627' cy='222' r='1.6' fill='#ff3b2f'/><circle cx='633' cy='222' r='1.6' fill='#ff3b2f'/><rect x='0' y='420' width='1200' height='255' fill='url(#cfog)' opacity='.85'/><rect width='1200' height='675' fill='url(#cvig)'/></svg>`;
+function showCover() {
+  bodyClass();
+  app.innerHTML = `<div class="cover" onclick="startIntroPlay()" role="button" tabindex="0"><div class="cover-art">${SCENE_ABANDONED}</div><div class="cover-text"><p class="small">Ein Horror-Spiel</p><h1 class="title">Nachtschicht<span>DIE SCHULE</span></h1><p class="sub">Tippen zum Starten</p></div></div>`;
+}
+
+const INTRO_STEPS = [
+  { s: 'class', t: 'Du bist {name}. Ganz normaler Schultag, nach dem Schulschluss sind die anderen schon weg.' },
+  { s: 'teacher', t: 'Herr Vollmer ruft dich zu sich. Er lächelt einen Moment zu lange.' },
+  { s: 'needle', t: 'Ein kurzer Stich im Arm. Dann wird alles schwarz.' },
+  { s: 'black', t: '3:00 Uhr nachts. Du wachst auf, und die Schule ist still.' }
+];
+function introScene(s) {
+  if (s === 'black') return `<svg viewBox='0 0 600 400' preserveAspectRatio='xMidYMid slice'><rect width='600' height='400' fill='#000'/></svg>`;
+  const warm = s === 'class';
+  const bg = warm ? '#3a2f1f' : '#0d0e10';
+  const win = warm ? '#f0c27a' : '#5d7390';
+  let figs = '';
+  if (s === 'teacher') figs = `<g fill='#050505'><ellipse cx='470' cy='176' rx='13' ry='15'/><rect x='455' y='192' width='30' height='110' rx='9'/></g>`;
+  if (s === 'needle') figs = `<g fill='#050505'><ellipse cx='250' cy='238' rx='22' ry='17'/><rect x='228' y='252' width='44' height='34' rx='10'/><ellipse cx='412' cy='170' rx='14' ry='16'/><rect x='396' y='186' width='32' height='100' rx='9'/><path d='M404 216 L338 240' stroke='#050505' stroke-width='11' stroke-linecap='round'/></g><line x1='338' y1='240' x2='300' y2='252' stroke='#cfd8dc' stroke-width='2'/><rect x='296' y='248' width='10' height='6' fill='#cfd8dc'/>`;
+  return `<svg viewBox='0 0 600 400' preserveAspectRatio='xMidYMid slice'><rect width='600' height='400' fill='${bg}'/><rect x='40' y='40' width='520' height='170' fill='#1e2226'/><rect x='70' y='60' width='150' height='120' fill='${win}' opacity='.35'/><rect x='330' y='70' width='200' height='90' fill='#0d1512'/><text x='430' y='122' font-size='14' text-anchor='middle' fill='#cfd8c8' font-family='Georgia, serif'>Wer geht, bleibt.</text><rect x='40' y='300' width='520' height='10' fill='#2a2119'/><rect x='150' y='280' width='280' height='22' fill='#3b2e22'/><rect y='330' width='600' height='70' fill='#15110d'/>${figs}</svg>`;
+}
+function showIntro(i) {
+  const st = INTRO_STEPS[i];
+  const last = i === INTRO_STEPS.length - 1;
+  bodyClass();
+  app.innerHTML = `<div class="intro"><div class="intro-art">${povIntro(st.s)}</div><div class="intro-text"><p class="intro-line">${st.t.replace('{name}', CHARS[S.char].name)}</p><button onclick="${last ? 'showMenu()' : `showIntro(${i + 1})`}">Weiter</button></div></div>`;
+}
+
+const ROOM_ORDER = ['Sekretariat', 'Klassenzimmer', 'Flur', 'Treppenhaus', 'Keller', 'Turnhalle', 'Ausgang'];
+const ROOM_X = { Sekretariat: 10, Klassenzimmer: 24, Flur: 38, Treppenhaus: 52, Keller: 66, Turnhalle: 80, Ausgang: 92 };
+function walkerHTML() {
+  const x = ROOM_X[S.room] ?? 24;
+  const o = OUTFITS[S.char][S.look.outfit];
+  return `<div class="walker" style="left:${x}%">${figure(SKINS[S.look.skin], o.c, S.char, o.n)}</div>`;
+}
+function step(d) {
+  const i = ROOM_ORDER.indexOf(S.room) + d;
+  if (i < 0 || i >= ROOM_ORDER.length) return;
+  if (!document.querySelector('.game-wrap')) return;
+  visit(ROOM_ORDER[i]);
+}
+
+const POV_BASE = `<rect width='600' height='420' fill='#07090a'/><polygon points='0,0 600,0 430,110 170,110' fill='#0c0e0f'/><polygon points='0,0 170,110 170,310 0,420' fill='#1a1f21'/><polygon points='600,0 430,110 430,310 600,420' fill='#1a1f21'/><polygon points='0,420 600,420 430,310 170,310' fill='#101314'/>`;
+const POV_PROPS = {
+  Klassenzimmer: `<rect x='200' y='70' width='200' height='100' fill='#0d1512'/><text x='300' y='128' font-size='16' text-anchor='middle' fill='#cfd8c8' font-family='Georgia, serif'>Wer geht, bleibt.</text><rect x='170' y='250' width='260' height='12' fill='#3b2e22'/><rect x='200' y='262' width='16' height='60' fill='#2a2119'/><rect x='384' y='262' width='16' height='60' fill='#2a2119'/>`,
+  Flur: `<rect x='30' y='110' width='80' height='260' fill='#2c3436'/><rect x='490' y='110' width='80' height='260' fill='#2c3436'/><line x1='170' y1='120' x2='170' y2='310' stroke='#1a1f21' stroke-width='4'/><rect x='265' y='170' width='70' height='160' fill='#050505' stroke='#2a2f30'/><rect x='300' y='30' width='6' height='10' fill='#d8e4b0' class='lampflk'/>`,
+  Treppenhaus: `<path d='M120 420 L260 260 L300 280 L180 420 Z' fill='#2a2f30'/><path d='M260 260 L380 120 L420 140 L300 280 Z' fill='#1f2426'/><line x1='420' y1='140' x2='420' y2='60' stroke='#3a4043' stroke-width='4'/><rect x='200' y='40' width='200' height='30' fill='#050505'/><rect x='300' y='48' width='20' height='8' fill='#d8e4b0' class='lampflk'/>`,
+  Keller: `<rect x='0' y='90' width='600' height='12' fill='#3a3530'/><rect x='0' y='120' width='600' height='8' fill='#2d2925'/><rect x='380' y='200' width='120' height='170' rx='10' fill='#1f2224'/><circle cx='440' cy='270' r='18' fill='#0c0d0e' stroke='#4b4f52' stroke-width='3'/><line x1='300' y1='0' x2='300' y2='70' stroke='#222' stroke-width='2'/><ellipse cx='300' cy='80' rx='10' ry='7' fill='#e6d28a' class='lampflk2'/>`,
+  Turnhalle: `<path d='M0 420 L600 420 L560 300 L40 300 Z' fill='#4a3a26'/><path d='M300 300 L300 420' stroke='#7b6447' stroke-width='2'/><rect x='220' y='90' width='160' height='100' fill='none' stroke='#8a8a8a' stroke-width='4'/><circle cx='300' cy='200' r='22' fill='none' stroke='#c2703a' stroke-width='4'/>`,
+  Sekretariat: `<rect x='140' y='250' width='320' height='16' fill='#3b2e22'/><rect x='200' y='190' width='60' height='60' fill='#2a2f30'/><rect x='350' y='190' width='70' height='60' fill='#2a2f30'/><rect x='250' y='200' width='80' height='10' fill='#c9c3a8' opacity='.4'/>`,
+  Ausgang: `<rect x='230' y='90' width='140' height='270' fill='#0b0c0d' stroke='#8b1e1e' stroke-width='3'/><rect x='240' y='100' width='120' height='26' fill='#8b1e1e' class='lampflk'/><text x='300' y='119' font-size='12' text-anchor='middle' fill='#ffd9d0' font-family='Georgia, serif'>AUSGANG</text><path d='M260 230 L340 230' stroke='#6e6a5e' stroke-width='6'/><path d='M300 200 L300 240' stroke='#6e6a5e' stroke-width='3'/>`
+};
+function povScene(room) {
+  const skin = SKINS[S.look.skin];
+  return `<svg viewBox='0 0 600 420' preserveAspectRatio='xMidYMid slice'><defs><radialGradient id='povfl' cx='.5' cy='.55' r='.5'><stop offset='0' stop-color='#fff8e0' stop-opacity='.12'/><stop offset='1' stop-color='#000' stop-opacity='.96'/></radialGradient></defs>${POV_BASE}${POV_PROPS[room] || ''}<rect width='600' height='420' fill='url(#povfl)'/><path d='M420 420 L460 340 L520 336 L560 420 Z' fill='${skin}'/><rect x='452' y='300' width='24' height='60' rx='6' fill='#1a1a1a' transform='rotate(12 464 330)'/></svg>`;
+}
+
+function povIntro(s) {
+  const head = `<svg viewBox='0 0 600 420' preserveAspectRatio='xMidYMid slice'>`;
+  if (s === 'black') return head + `<rect width='600' height='420' fill='#000'/><ellipse cx='300' cy='70' rx='170' ry='34' fill='#d8e4b0' opacity='.07' class='lampflk'/><text x='300' y='230' font-size='46' text-anchor='middle' fill='#8fa36b' font-family='Georgia, serif'>03:00</text></svg>`;
+  if (s === 'needle') return head + `<rect width='600' height='420' fill='#0a0b0c'/><path d='M0 420 Q120 300 300 300 L600 320 L600 420 Z' fill='#b98a6a'/><path d='M0 420 Q120 300 300 300' stroke='#8d6549' stroke-width='6' fill='none'/><line x1='170' y1='300' x2='300' y2='270' stroke='#eef4f7' stroke-width='3'/><rect x='300' y='262' width='220' height='18' rx='4' fill='#d7dfe3' transform='rotate(-8 300 271)'/><path d='M520 180 Q560 190 580 240' stroke='#050505' stroke-width='26' fill='none' stroke-linecap='round'/></svg>`;
+  if (s === 'teacher') return head + POV_BASE + `<rect x='200' y='70' width='200' height='100' fill='#0d1512'/><text x='300' y='128' font-size='16' text-anchor='middle' fill='#cfd8c8' font-family='Georgia, serif'>Wer geht, bleibt.</text><g fill='#050505'><ellipse cx='300' cy='200' rx='52' ry='60'/><path d='M200 420 Q220 250 300 240 Q380 250 400 420 Z'/></g><path d='M380 330 Q430 300 440 250' stroke='#050505' stroke-width='22' fill='none' stroke-linecap='round'/></svg>`;
+  return head + POV_BASE + POV_PROPS.Klassenzimmer + `<rect y='330' width='600' height='90' fill='#4a3a26'/><rect x='150' y='300' width='300' height='20' fill='#3b2e22'/></svg>`;
+}
+
+const OBJS = [{ x: 8, item: 'Sicherungskarte', label: 'Aufheben: Sicherungskarte' }, { x: 68, item: 'Hausmeisterschlüssel', label: 'Aufheben: Hausmeisterschlüssel' }, { x: 82, item: 'Torschlüssel', label: 'Aufheben: Torschlüssel' }];
+const DOORS = [{ id: 'klasse', x: 30 }, { id: 'treppe', x: 50 }, { id: 'keller', x: 62 }, { id: 'halle', x: 76 }, { id: 'ausgang', x: 90 }];
+const ZONES = [[14, 'Sekretariat'], [30, 'Klassenzimmer'], [50, 'Flur'], [62, 'Treppenhaus'], [76, 'Keller'], [90, 'Turnhalle']];
+function zoneOf(x) { for (const [t, n] of ZONES) if (x < t) return n; return 'Ausgang'; }
+function missingKeys() { return NEEDED.filter(i => !S.items.includes(i)); }
+function nearby() {
+  for (const d of DOORS) if (Math.abs(S.x - d.x) < 4) return { kind: 'door', d };
+  for (const o of OBJS) if (Math.abs(S.x - o.x) < 4 && !S.items.includes(o.item)) return { kind: 'item', o };
+  return null;
+}
+function blocked(a, b) {
+  for (const d of DOORS) {
+    if (S.doors[d.id]) continue;
+    if (a < d.x && b >= d.x) return d.x - 0.01;
+    if (a > d.x && b <= d.x) return d.x + 0.01;
+  }
+  return b;
+}
+function renderNight() { renderGame(); }
+function renderGame() {
+  bodyClass();
+  S.dir = 0; S.pan = 0; S.sprint = false; S.povRoom = null;
+  app.innerHTML = `<div class="hud-top"><span class="clock">Tag ${DAY_WORDS[S.night - 1]}</span><span id="hclock" class="clock"></span><span class="heart">❤ <b id="hmut"></b></span><div class="stam"><span>Ausdauer</span><div class="bar aus"><span id="hstam"></span></div></div></div><div class="pov" id="pov"></div>${armsHTML()}<div class="mbox">${S.mama === S.night ? mamaPanel() : ''}</div><div class="msg" id="msg"></div><div class="ctrl"><div class="joy" id="joy"><div class="knob" id="knob"></div></div><div class="right"><button class="ctxbtn" id="ctx" style="display:none" onclick="ctxAction()"></button><button class="sprint" id="sprint">Sprint</button></div></div>`;
+  bindControls();
+  updateHUD();
+  if (!S.timer) S.timer = setInterval(tick, 100);
+}
+function bindControls() {
+  const joy = document.getElementById('joy'), knob = document.getElementById('knob'), sp = document.getElementById('sprint');
+  let pid = null;
+  const aim = e => {
+    const r = joy.getBoundingClientRect();
+    const dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+    const dy = Math.max(-1, Math.min(1, -(e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+    S.pan = Math.abs(dx) < 0.15 ? 0 : dx;
+    S.dir = Math.abs(dy) < 0.15 ? 0 : dy;
+    knob.style.transform = `translate(${dx * 40}px, ${-dy * 40}px)`;
+  };
+  const release = () => { S.dir = 0; S.pan = 0; knob.style.transform = ''; pid = null; };
+  joy.onpointerdown = e => { pid = e.pointerId; joy.setPointerCapture(e.pointerId); aim(e); };
+  joy.onpointermove = e => { if (e.pointerId === pid) aim(e); };
+  joy.onpointerup = joy.onpointercancel = e => { if (e.pointerId === pid) release(); };
+  sp.onpointerdown = () => { S.sprint = true; };
+  sp.onpointerup = sp.onpointerleave = sp.onpointercancel = () => { S.sprint = false; };
+}
+function updateHUD() {
+  if (!document.getElementById('joy')) return;
+  const get = id => document.getElementById(id);
+  get('hmut').textContent = Math.round(S.mut);
+  get('hstam').style.width = S.aus + '%';
+  get('hclock').textContent = (3 + Math.floor(S.act * 0.8)) + ':' + String((S.act * 10) % 60).padStart(2, '0') + ' Uhr';
+  const pov = get('pov');
+  if (S.povRoom !== S.room) { pov.innerHTML = povScene(S.room); S.povRoom = S.room; }
+  pov.style.transform = `translateX(${-(S.x - 50) * 0.8 - (S.pan || 0) * 30}px)`;
+  get('msg').textContent = S.lastText;
+  const b = get('ctx');
+  const n = nearby();
+  if (S.act >= S.maxAct) { b.style.display = 'block'; b.textContent = 'Der Morgen kommt'; }
+  else if (n && n.kind === 'item') { b.style.display = 'block'; b.textContent = n.o.label; }
+  else if (n) {
+    b.style.display = 'block';
+    const open = !!S.doors[n.d.id];
+    b.textContent = open ? 'Tür schließen' : (n.d.id === 'ausgang' && missingKeys().length ? 'Tür öffnen (Schlüssel fehlen)' : 'Tür öffnen');
+  } else b.style.display = 'none';
+}
+function tick() {
+  if (!document.getElementById('joy')) return;
+  const moving = S.dir !== 0 && S.act < S.maxAct;
+  if (moving) {
+    const to = Math.max(0, Math.min(100, S.x + S.dir * (S.sprint && S.aus > 0 ? 0.5 : 0.22)));
+    S.x = blocked(S.x, to);
+    const z = zoneOf(S.x);
+    if (z !== S.room) return enterRoom(z);
+  }
+  S.aus = clamp(moving && S.sprint ? S.aus - 0.6 : S.aus + 0.2);
+  if (S.mut <= 0) return gameOver('Dein Mut ist aufgebraucht. Du bleibst im Flur stehen, bis dich jemand findet.');
+  if (S.aus <= 0) return gameOver('Du brichst völlig erschöpft zusammen. Am Morgen findet dich der Hausmeister.');
+  updateHUD();
+}
+function enterRoom(z) {
+  S.room = z;
+  S.act++;
+  const forced = NIGHT_EVENTS[S.night];
+  if (forced && forced.room === z && !S.flags[forced.flag]) {
+    S.flags[forced.flag] = true;
+    S.mut = clamp(S.mut + forced.mut);
+    if (forced.item && !S.items.includes(forced.item)) S.items.push(forced.item);
+    S.lastText = forced.t;
+  } else {
+    const pool = ROOM_EVENTS[z] || [];
+    const ev = pool[Math.floor(Math.random() * pool.length)] || { t: 'Nichts. Nur die Stille.', mut: -1 };
+    let dm = ev.mut || 0, da = ev.aus || 0;
+    if (dm < 0) dm = Math.round(dm * S.mult);
+    if (da < 0) da = Math.round(da * S.mult);
+    if (z === 'Treppenhaus' && S.flags.denis) { dm = Math.round(dm / 2); da = Math.round(da / 2); }
+    S.mut = clamp(S.mut + dm);
+    S.aus = clamp(S.aus + da);
+    if (ev.item && !S.items.includes(ev.item)) S.items.push(ev.item);
+    S.lastText = ev.t;
+  }
+  if (S.mut <= 0) return gameOver('Dein Mut ist aufgebraucht. Du bleibst im Flur stehen, bis dich jemand findet.');
+  if (S.aus <= 0) return gameOver('Du brichst völlig erschöpft zusammen. Am Morgen findet dich der Hausmeister.');
+  if (z === 'Ausgang' && !missingKeys().length) return win();
+  updateHUD();
+}
+function ctxAction() {
+  if (!document.getElementById('joy')) return;
+  if (S.act >= S.maxAct) return endNight();
+  const n = nearby();
+  if (!n) return;
+  if (n.kind === 'door') {
+    const d = n.d, open = !!S.doors[d.id];
+    if (d.id === 'ausgang' && !open && missingKeys().length) {
+      S.lastText = 'Die Tür ist verschlossen. Es fehlt: ' + missingKeys().join(', ') + '.';
+      return updateHUD();
+    }
+    S.doors[d.id] = !open;
+    S.act++;
+    S.lastText = open ? 'Du schließt die Tür.' : 'Du öffnest die Tür.';
+  } else {
+    S.items.push(n.o.item);
+    S.act++;
+    S.lastText = 'Du hebst ' + n.o.item + ' auf.';
+  }
+  updateHUD();
+}
+
+function introClassScene() {
+  return `<svg viewBox='0 0 600 420' preserveAspectRatio='xMidYMid slice'>${POV_BASE}${POV_PROPS.Klassenzimmer}<rect y='330' width='600' height='90' fill='#4a3a26'/></svg>`;
+}
+function fadeOv(text, show) {
+  let f = document.getElementById('fadeov');
+  if (!f) { f = document.createElement('div'); f.id = 'fadeov'; f.className = 'fadeblk'; document.body.appendChild(f); }
+  f.textContent = text;
+  f.style.opacity = show ? 1 : 0;
+}
+function startIntroPlayOld() {
+  app.innerHTML = `<div class="pov" id="pov"></div><div class="msg" id="msg">Der Unterricht ist vorbei. Die Klasse packt ein, aber du bleibst noch sitzen.</div><div class="ctrl"><div class="joy" id="joy"><div class="knob" id="knob"></div></div><div class="right"><button id="sprint" style="display:none"></button></div></div>`;
+  bodyClass();
+  const pov = document.getElementById('pov');
+  pov.innerHTML = introClassScene();
+  S.dir = 0; S.sprint = false; S.x = 10;
+  bindControls();
+  const say = t => { const m = document.getElementById('msg'); if (m) m.textContent = t; };
+  setTimeout(() => say('Herr Vollmer: „Dion, komm bitte nach vorne.“'), 4000);
+  const timer = setInterval(() => {
+    if (!document.getElementById('joy')) return clearInterval(timer);
+    S.x = Math.max(0, Math.min(100, S.x + S.dir * 0.35));
+    pov.style.transform = `translateX(${-(S.x - 50) * 0.8}px)`;
+    if (S.x >= 72) {
+      clearInterval(timer);
+      S.dir = 0;
+      say('Herr Vollmer hält eine Spritze hoch.');
+      setTimeout(() => { pov.style.transform = ''; pov.innerHTML = povIntro('needle'); say('Ein kurzer Stich im Arm.'); }, 2500);
+      setTimeout(() => fadeOv('', true), 5000);
+      setTimeout(() => fadeOv('03:00 Uhr nachts', true), 6500);
+      setTimeout(() => { startGame(); fadeOv('', false); }, 10000);
+    }
+  }, 100);
+}
+
+function armsHTML() {
+  const c = OUTFITS[S.char][S.look.outfit].c, s = SKINS[S.look.skin];
+  return `<div class='arms'><svg viewBox='0 0 600 220' preserveAspectRatio='none'><path d='M0 220 Q60 120 170 150 L230 220 Z' fill='${c}'/><ellipse cx='205' cy='160' rx='26' ry='18' fill='${s}'/><path d='M600 220 Q540 120 430 150 L370 220 Z' fill='${c}'/><ellipse cx='395' cy='160' rx='26' ry='18' fill='${s}'/></svg></div>`;
+}
+function startIntroPlay() {
+  app.innerHTML = `<div class="pov" id="pov"></div><div class="teacher" id="teacher"></div>${armsHTML()}<div class="msg" id="msg">Der Unterricht ist vorbei. Die Klasse packt ein, aber du bleibst noch sitzen.</div><div class="ctrl"><div class="joy" id="joy"><div class="knob" id="knob"></div></div><div class="right"><button id="sprint" style="display:none"></button></div></div>`;
+  bodyClass();
+  const pov = document.getElementById('pov'), teacher = document.getElementById('teacher');
+  pov.innerHTML = introClassScene();
+  teacher.innerHTML = figure(SKINS[1], '#3a3f4a', 'dion', 'Hemd');
+  S.dir = 0; S.pan = 0; S.sprint = false; S.z = 0; S.x = 50;
+  bindControls();
+  const say = t => { const m = document.getElementById('msg'); if (m) m.textContent = t; };
+  setTimeout(() => say('Herr Vollmer: „Dion, komm bitte nach vorne.“'), 4000);
+  const timer = setInterval(() => {
+    if (!document.getElementById('joy')) return clearInterval(timer);
+    S.z = Math.max(0, Math.min(100, S.z + S.dir * 0.4));
+    S.x = Math.max(0, Math.min(100, S.x + S.pan * 0.4));
+    pov.style.transform = `translateX(${-(S.x - 50) * 0.8}px)`;
+    teacher.style.left = `${50 - (S.x - 50) * 0.4}%`;
+    teacher.style.transform = `translateX(-50%) scale(${0.2 + S.z * 0.013})`;
+    if (S.z >= 100) {
+      clearInterval(timer);
+      S.dir = 0; S.pan = 0;
+      say('Herr Vollmer hält eine Spritze hoch.');
+      setTimeout(() => { teacher.style.display = 'none'; pov.style.transform = ''; pov.innerHTML = povIntro('needle'); say('Ein kurzer Stich im Arm.'); }, 2500);
+      setTimeout(() => fadeOv('', true), 5000);
+      setTimeout(() => fadeOv('03:00 Uhr nachts', true), 6500);
+      setTimeout(() => { startGame(); fadeOv('', false); }, 10000);
+    }
+  }, 100);
+}
+
+const DIFF = {
+  leicht:  { label: "Leicht",  act: 7, dmg: 0.7 },
+  mittel:  { label: "Mittel",  act: 6, dmg: 1.0 },
+  schwer:  { label: "Schwer",  act: 5, dmg: 1.4 }
+};
+
+const ROOMS = ["Klassenzimmer", "Flur", "Treppenhaus", "Keller", "Turnhalle", "Sekretariat", "Ausgang"];
+
+const NIGHT_INTRO = {
+  1: "Ein ganz normaler Schultag. Nach dem Unterricht hat Herr Vollmer dich noch gebeten, im Klassenzimmer zu bleiben. Dann spürst du einen Stich im Arm. Jetzt ist es 3:00 Uhr nachts, und die Schule ist still. Zu still.",
+  2: "Der Morgen kam, ohne dass jemand kam. Du bist zurück im Klassenzimmer. Auf der Tafel steht eine neue Zeile, die du nicht geschrieben hast.",
+  3: "Im Flur ist das Licht ausgefallen. Irgendwo tropft Wasser. Heute Nacht bist du nicht allein, auch wenn du das noch nicht weißt.",
+  4: "Die Uhr über der Tür steht still, aber die Zeiger bewegen sich, wenn du wegschaust.",
+  5: "Du hörst deinen eigenen Namen aus dem Keller. Jemand ruft ihn ganz leise, als würde er sich entschuldigen.",
+  6: "Die Turnhalle ist nicht mehr dort, wo du sie erwartest. Die Türen führen zurück in die Klassen.",
+  7: "Im Sekretariat liegt ein offenes Klassenbuch. Dein Name steht ganz oben, und daneben steht das Datum von morgen.",
+  8: "Nachts weiß man nie, wer wirklich auf einer Seite steht. Im Keller flackert eine Taschenlampe.",
+  9: "Du hast gelernt, was du überall findest. Die Schule hat gelernt, was du suchst.",
+  10: "Die letzte Nacht. Herr Vollmer steht im Flur und sagt, du hättest deinen Platz nie verlassen. Heute entscheidet sich, ob du gehst."
+};
+
+const ROOM_EVENTS = {
+  Klassenzimmer: [
+    { t: "Die Tafel ist mit Kreide bedeckt: „Wer geht, bleibt.“ Die Kreide ist noch warm.", mut: -5 },
+    { t: "Dein Rucksack liegt auf deinem Platz. Darin steckt ein Zettel in deiner Handschrift: „Lauf nicht zur Treppe.“", mut: -3 },
+    { t: "Ein Stuhl knarrt. Die Klassentür steht plötzlich offen, obwohl du sie geschlossen hast.", mut: -8 },
+    { t: "Unter deinem Pult klebt ein Schlüsselanhänger mit der Nummer 3.", mut: 0, aus: 0 }
+  ],
+  Flur: [
+    { t: "Die Schließfächer sind verbeult. Eines steht offen. Darin liegt nur ein Kaugummipapier.", mut: -2 },
+    { t: "Ein Schatten bewegt sich an der Wand entlang, im Takt deiner Schritte.", mut: -10 },
+    { t: "Eine Lautsprecherdurchsage: „Bitte begeben Sie sich in Ihre Klassenräume.“ Dann Stille.", mut: -6 },
+    { t: "Du rennst. Der Flur ist länger als gestern.", aus: -10 }
+  ],
+  Treppenhaus: [
+    { t: "Eine Stufe knarrt. Unter dir hört man jemanden flüstern, der deinen Namen falsch ausspricht.", mut: -12 },
+    { t: "Das Geländer ist feucht. Du rutschst fast ab und klammerst dich fest.", aus: -12 },
+    { t: "Im Treppenabsatz liegt eine Taschenlampe mit fast leerem Akku.", mut: 0, aus: 0, item: "Taschenlampe" }
+  ],
+  Keller: [
+    { t: "Der Heizungsraum brummt. Eine Glühbirne schwingt hin und her.", mut: -8 },
+    { t: "Im Regal stehen Konservendosen ohne Etiketten. Eine davon ist noch warm.", aus: 0, mut: -3 },
+    { t: "Im Spind des Hausmeisters liegt ein Schlüssel mit Gummiband.", item: "Hausmeisterschlüssel" }
+  ],
+  Turnhalle: [
+    { t: "Der Ball rollt von allein über den Boden und stoppt direkt vor deinen Füßen.", mut: -7 },
+    { t: "An der Sprossenwand hängt ein Torschlüssel mit einem roten Band.", item: "Torschlüssel" },
+    { t: "Das Echo deiner Schritte klingt zu laut. Dann kommt eine zweite Schrittfolge aus der Dunkelheit.", mut: -10, aus: -5 }
+  ],
+  Sekretariat: [
+    { t: "Die Telefone klingeln, aber niemand nimmt ab. Auf dem Schreibtisch liegt eine Karte: „Sicherung für den Notausgang“.", item: "Sicherungskarte" },
+    { t: "Im Ordner stehen alle Namen der Klasse. Dein Name ist durchgestrichen.", mut: -10 },
+    { t: "Die Kaffeemaschine läuft. Niemand ist da.", mut: -2 }
+  ],
+  Ausgang: []
+};
+
+const NIGHT_EVENTS = {
+  3: { room: "Flur", id: "denis", t: "Ein Junge steht im Dunkeln. Er heißt Denis. „Ich kenne den Weg durchs Treppenhaus. Die Tür im zweiten Stock ist nachts nie verriegelt. Nimm mich mit, wenn du willst.“ Ab jetzt wird das Treppenhaus leichter zu überstehen sein.", mut: 10, aus: 0, flag: "denis" },
+  8: { room: "Keller", id: "medin", t: "Medin hält eine Taschenlampe hoch. „Ich habe die Sicherungskarte aus dem Sekretariat geholt. Es gibt noch einen Ausweg, aber nur mit der Karte.“ Er drückt sie dir in die Hand.", mut: 8, aus: 0, item: "Sicherungskarte", flag: "medin" }
+};
+
+const ITEM_NAMES = { Hausmeisterschlüssel: "Hausmeisterschlüssel", Torschlüssel: "Torschlüssel", Sicherungskarte: "Sicherungskarte", Taschenlampe: "Taschenlampe" };
+const NEEDED = ["Hausmeisterschlüssel", "Torschlüssel", "Sicherungskarte"];
+
+const S = {
+  char: "dion",
+  diff: "mittel",
+  night: 1,
+  act: 0,
+  maxAct: 6,
+  mut: 100,
+  aus: 100,
+  mult: 1,
+  room: "Klassenzimmer",
+  items: [],
+  flags: {},
+  look: { skin: 0, outfit: 0 },
+  mama: null,
+  lastText: "",
+  settings: { flicker: true, big: false }
+};
+
+const app = document.getElementById("app");
+
+function clamp(v) { return Math.max(0, Math.min(100, v)); }
+
+function bodyClass() {
+  document.body.classList.toggle("flicker", S.settings.flicker);
+  document.body.classList.toggle("big", S.settings.big);
+}
+
+const SCENE = `<svg viewBox='0 0 600 400' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Dunkler Schulflur mit flackerndem Licht und einer Gestalt in der Tür'><defs><linearGradient id='wallL' x1='0' x2='1'><stop offset='0' stop-color='#0b0d0c'/><stop offset='1' stop-color='#1b201d'/></linearGradient><linearGradient id='wallR' x1='1' x2='0'><stop offset='0' stop-color='#0b0d0c'/><stop offset='1' stop-color='#1b201d'/></linearGradient><radialGradient id='glow'><stop offset='0' stop-color='#e4efc0' stop-opacity='.85'/><stop offset='1' stop-color='#e4efc0' stop-opacity='0'/></radialGradient><radialGradient id='vig' cx='.5' cy='.5' r='.6'><stop offset='.5' stop-color='#000' stop-opacity='0'/><stop offset='1' stop-color='#000' stop-opacity='.9'/></radialGradient></defs><rect width='600' height='400' fill='#07090a'/><polygon points='0,0 230,95 230,305 0,400' fill='url(#wallL)'/><polygon points='600,0 370,95 370,305 600,400' fill='url(#wallR)'/><polygon points='0,400 600,400 370,305 230,305' fill='#101312'/><polygon points='0,0 600,0 370,95 230,95' fill='#0a0c0c'/><path d='M30 20 L30 380 M80 60 L80 340 M130 90 L130 310 M180 110 L180 290' stroke='#252b29' stroke-width='6' fill='none'/><rect x='230' y='95' width='140' height='210' fill='#0c0f0e'/><rect x='275' y='140' width='50' height='165' fill='#030404' stroke='#2a3230'/><rect x='278' y='138' width='44' height='3' fill='#c6d59a' class='lampflk2'/><g fill='#000'><ellipse cx='300' cy='212' rx='7' ry='10'/><rect x='293' y='220' width='14' height='46' rx='4'/></g><circle cx='297' cy='208' r='1.6' fill='#ff3b2f'/><circle cx='303' cy='208' r='1.6' fill='#ff3b2f'/><ellipse cx='300' cy='40' rx='70' ry='14' fill='url(#glow)' class='lampflk'/><rect x='280' y='30' width='40' height='6' fill='#e4efc0' class='lampflk'/><ellipse cx='120' cy='130' rx='50' ry='10' fill='url(#glow)' class='lampflk2'/><rect x='420' y='112' width='60' height='18' fill='#8b1e1e' class='lampflk2'/><text x='450' y='125' font-size='11' text-anchor='middle' fill='#ffd9d0' font-family='Georgia, serif'>AUSGANG</text><rect y='300' width='600' height='100' fill='#0a0c0c' opacity='.5'/><rect width='600' height='400' fill='url(#vig)'/></svg>`;
+
+function showMenu() {
+  bodyClass();
+  app.innerHTML = `
+    <div class="menu-wrap">
+    <div class="menu-left">
+    <h1 class="title">Nachtschicht<span>DIE SCHULE</span></h1>
+    <p class="sub">Die Schule schließt nie.</p>
+    <div class="panel">
+      <button class="primary" onclick="showDifficulty()">Spielen</button>
+      <button onclick="showChars()">Charakter auswählen</button>
+      <button onclick="showInfo()">Informationen</button>
+      <button onclick="showSettings()">Einstellungen</button>
+    </div>
+    <p class="small">Aktueller Charakter: ${CHARS[S.char].name} · Schwierigkeit: ${DIFF[S.diff].label}</p>
+    </div>
+    <div class="menu-right">${SCENE}</div>
+    </div>
+  `;
+}
+
+function showDifficulty() {
+  app.innerHTML = `
+    <div class="bgscene">${BG_SCHOOL}</div>
+    <h2>Schwierigkeit</h2>
+    <div class="panel">
+      <p>Wie gnadenlos soll die Nacht sein?</p>
+      <button onclick="setDiff('leicht')">Leicht · weniger Schaden, 7 Aktionen pro Nacht</button>
+      <button onclick="setDiff('mittel')">Mittel · 6 Aktionen pro Nacht</button>
+      <button onclick="setDiff('schwer')">Schwer · mehr Schaden, 5 Aktionen pro Nacht</button>
+    </div>
+    <button class="ghost" onclick="showMenu()">Zurück</button>
+  `;
+}
+
+function setDiff(d) {
+  S.diff = d;
+  startGame();
+}
+
+function showChars() {
+  const cards = Object.keys(CHARS).map(k => `
+    <button class="${S.char === k ? "primary" : ""}" onclick="pickChar('${k}')">
+      <strong>${CHARS[k].name}</strong><br><span class="small">${CHARS[k].desc}</span>
+    </button>`).join("");
+  app.innerHTML = `
+    <div class="bgscene">${BG_SCHOOL}</div>
+    <h2>Charakter auswählen</h2>
+    <div class="panel">${cards}</div>
+    <div class="panel">${charCustomize()}</div>
+    <button class="ghost" onclick="showMenu()">Zurück</button>
+  `;
+}
+
+function pickChar(k) {
+  S.char = k;
+  S.look.outfit = 0;
+  showChars();
+}
+
+function showInfo() {
+  app.innerHTML = `
+    <h2>Informationen</h2>
+    <div class="panel story">
+      <p>Ein ganz normaler Schultag endet nach dem Unterricht mit einer Spritze. Du wachst um 3:00 Uhr nachts auf, und die Schule hält dich fest.</p>
+      <p>Du hast zehn Nächte Zeit. Jede Nacht hast du eine begrenzte Zahl an Aktionen, bevor der Morgen kommt und der Hausmeister dich zurück ins Klassenzimmer bringt. Such die drei Gegenstände, die den Ausgang öffnen: Hausmeisterschlüssel, Torschlüssel und Sicherungskarte.</p>
+      <p>Denis (Nacht 3) und Medin (Nacht 8) helfen dir auf unterschiedliche Weise. Denis zeigt dir einen sicheren Weg durchs Treppenhaus, Medin bringt dir die Sicherungskarte.</p>
+      <p class="small">Fällt dein Mut oder deine Ausdauer auf null, ist das Spiel vorbei.</p>
+    </div>
+    <button class="ghost" onclick="showMenu()">Zurück</button>
+  `;
+}
+
+function showSettings() {
+  app.innerHTML = `
+    <h2>Einstellungen</h2>
+    <div class="panel">
+      <div class="toggle">
+        <span>Flackerndes Licht</span>
+        <button onclick="toggleSetting('flicker')">${S.settings.flicker ? "An" : "Aus"}</button>
+      </div>
+      <div class="toggle">
+        <span>Große Schrift</span>
+        <button onclick="toggleSetting('big')">${S.settings.big ? "An" : "Aus"}</button>
+      </div>
+    </div>
+    <button class="ghost" onclick="showMenu()">Zurück</button>
+  `;
+}
+
+function toggleSetting(k) {
+  S.settings[k] = !S.settings[k];
+  showSettings();
+}
+
+function startGame() {
+  const c = CHARS[S.char];
+  const d = DIFF[S.diff];
+  S.mut = 100 + c.mut;
+  S.aus = 100 + c.aus;
+  S.maxAct = d.act + c.extra;
+  S.mult = d.dmg;
+  S.night = 1;
+  S.items = [];
+  S.flags = {};
+  startNight();
+}
+
+function startNight() {
+  S.act = 0;
+  S.x = 20;
+  S.doors = {};
+  S.dir = 0;
+  S.room = "Klassenzimmer";
+  S.lastText = NIGHT_INTRO[S.night];
+  S.mama = [1, 4, 8].includes(S.night) ? S.night : null;
+  renderNight();
+}
+
+function renderNightLegacy() {
+  bodyClass();
+  const items = S.items.length
+    ? S.items.map(i => ITEM_NAMES[i]).join(", ")
+    : "keine";
+  const left = S.maxAct - S.act;
+  const buttons = left > 0
+    ? ROOMS.map(r => `<button onclick="visit('${r}')">${r}</button>`).join("")
+    : `<button class="primary" onclick="endNight()">Der Morgen kommt</button>`;
+  app.innerHTML = `
+    <div class="game-wrap"><div class="game-left">
+    <p class="clock">Tag ${DAY_WORDS[S.night - 1]} · ${3 + Math.floor(S.act * 0.8)}:${String((S.act * 10) % 60).padStart(2, "0")} Uhr</p>
+    <div class="bars">
+      <div class="bar-label"><span>Mut</span><span>${S.mut}</span></div>
+      <div class="bar"><span style="width:${S.mut}%"></span></div>
+      <div class="bar-label"><span>Ausdauer</span><span>${S.aus}</span></div>
+      <div class="bar aus"><span style="width:${S.aus}%"></span></div>
+    </div>
+    <p class="items">Gegenstände: ${items} · Aktionen übrig: ${left}</p>
+    ${S.mama === S.night ? mamaPanel() : ""}
+    <div class="panel story"><p>${S.lastText}</p></div>
+    <div class="choice-row"><button onclick="step(-1)">◀ Links gehen</button><button onclick="step(1)">Rechts gehen ▶</button></div>
+    <div>${buttons}</div>
+    <p class="small">Ort: ${S.room}</p></div>
+    <div class="game-right">${povScene(S.room)}</div></div>
+  `;
+}
+
+function visit(room) {
+  if (S.act >= S.maxAct) return endNight();
+
+  if (room === "Ausgang") {
+    if (NEEDED.every(i => S.items.includes(i))) return win();
+    S.act++;
+    const missing = NEEDED.filter(i => !S.items.includes(i)).join(", ");
+    S.room = room;
+    S.lastText = `Das Tor ist verschlossen. Es fehlt noch: ${missing}.`;
+    return afterAction();
+  }
+
+  S.act++;
+  S.room = room;
+
+  const forced = NIGHT_EVENTS[S.night];
+  if (forced && forced.room === room && !S.flags[forced.flag]) {
+    S.flags[forced.flag] = true;
+    S.mut = clamp(S.mut + forced.mut);
+    if (forced.item && !S.items.includes(forced.item)) S.items.push(forced.item);
+    S.lastText = forced.t;
+    return afterAction();
+  }
+
+  const pool = ROOM_EVENTS[room] || [];
+  const ev = pool[Math.floor(Math.random() * pool.length)] || { t: "Nichts. Nur die Stille.", mut: -1 };
+  let dm = ev.mut || 0;
+  let da = ev.aus || 0;
+  if (dm < 0) dm = Math.round(dm * S.mult);
+  if (da < 0) da = Math.round(da * S.mult);
+  if (room === "Treppenhaus" && S.flags.denis) {
+    dm = Math.round(dm / 2);
+    da = Math.round(da / 2);
+  }
+  S.mut = clamp(S.mut + dm);
+  S.aus = clamp(S.aus + da);
+  if (ev.item && !S.items.includes(ev.item)) S.items.push(ev.item);
+  S.lastText = ev.t;
+  afterAction();
+}
+
+function afterAction() {
+  if (S.mut <= 0) return gameOver("Dein Mut ist aufgebraucht. Du bleibst für immer im Flur stehen, bis dich jemand findet.");
+  if (S.aus <= 0) return gameOver("Du brichst im Treppenhaus zusammen. Am Morgen findet dich der Hausmeister.");
+  renderNight();
+}
+
+function endNight() {
+  S.mut = clamp(S.mut - Math.round(10 * S.mult));
+  if (S.mut <= 0) return gameOver("Der Hausmeister findet dich im Keller. Du hast zu lange gewartet.");
+  if (S.night >= 10) {
+    return gameOver("Der Morgen kommt, aber du bist noch immer hier. Die Schule hat dich behalten.");
+  }
+  S.night++;
+  startNight();
+}
+
+function gameOver(reason) {
+  bodyClass();
+  app.innerHTML = `
+    <div class="gameover">
+      <h1>Verloren</h1>
+      <p>${reason}</p>
+    </div>
+    <div class="panel">
+      <button class="primary" onclick="startGame()">Nochmal versuchen</button>
+      <button onclick="showMenu()">Hauptmenü</button>
+    </div>
+  `;
+}
+
+function win() {
+  bodyClass();
+  app.innerHTML = `
+    <div class="ending">
+      <h1>Draußen</h1>
+      <p>Du trittst ins kalte Morgenlicht. Die Tür fällt hinter dir ins Schloss. Auf dem Asphalt liegt eine Taschenlampe, noch eingeschaltet.</p>
+      <p>Denis und Medin sind nirgends zu sehen. Aber irgendwo hinter dir klingelt die Schulglocke, obwohl es erst 3:00 Uhr ist.</p>
+    </div>
+    <div class="panel">
+      <button class="primary" onclick="startGame()">Nochmal spielen</button>
+      <button onclick="showMenu()">Hauptmenü</button>
+    </div>
+  `;
+}
+
+document.addEventListener("click", () => {
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock("landscape").catch(() => {});
+  }
+}, { once: true });
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowUp") S.dir = 1;
+  if (e.key === "ArrowDown") S.dir = -1;
+  if (e.key === "ArrowLeft") S.pan = -1;
+  if (e.key === "ArrowRight") S.pan = 1;
+  if (e.key === "Shift") S.sprint = true;
+  if (e.key === "e" || e.key === "E") ctxAction();
+});
+document.addEventListener("keyup", e => {
+  if (e.key.startsWith("Arrow")) { S.dir = 0; S.pan = 0; }
+  if (e.key === "Shift") S.sprint = false;
+});
+
+showCover();
+</script>
+</body>
+</html>
