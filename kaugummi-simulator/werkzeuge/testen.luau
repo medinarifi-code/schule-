@@ -36,7 +36,8 @@ end
 -- Nachgebaute Instanzen, geprüft gegen die echten Roblox-Eigenschaften ----------------
 local SIGNALE = {}
 for _, n in { "OnServerEvent", "OnClientEvent", "Triggered", "PromptTriggered", "PlayerAdded", "PlayerRemoving", "Activated",
-	"TouchTapInWorld", "InputBegan", "RenderStepped", "AttributeChanged", "Completed" } do SIGNALE[n] = true end
+	"TouchTapInWorld", "InputBegan", "RenderStepped", "AttributeChanged", "Completed",
+	"MouseEnter", "MouseLeave", "MouseButton1Down", "MouseButton1Up" } do SIGNALE[n] = true end
 local meta, methoden, intern = {}, {}, setmetatable({}, { __mode = "k" })
 local function neu(klasse, echt)
 	local o = newproxy(true)
@@ -88,6 +89,14 @@ function methoden.GetAttribute(o, k) return intern[o].attr[k] end
 function methoden.GetPropertyChangedSignal() return signal() end
 function methoden.FireClient(o, _, ...) local a = table.pack(...); planen(uhr, coroutine.create(function() o.OnClientEvent.feuern(table.unpack(a, 1, a.n)) end)) end
 function methoden.Play() end
+function methoden.Emit() end
+function methoden.RemoveDefaultLoadingScreen() end
+function methoden.Clone(o)
+	local n = neu(intern[o].klasse)
+	for k, v in intern[o].p do n[k] = v end
+	n.Name = o.Name
+	return n
+end
 function methoden.GetPivot(o) return o.PrimaryPart.CFrame end
 function methoden.PivotTo(o, ziel)
 	local alt = o.PrimaryPart.CFrame
@@ -104,7 +113,7 @@ local function kopieren(echt, eltern)
 	return o
 end
 local dienste = {}
-for _, n in { "Workspace", "ReplicatedStorage", "ServerScriptService", "StarterPlayer" } do
+for _, n in { "Workspace", "ReplicatedStorage", "ServerScriptService", "StarterPlayer", "ReplicatedFirst" } do
 	dienste[n] = kopieren(datei:GetService(n))
 end
 for _, n in { "Players", "ProximityPromptService", "UserInputService" } do dienste[n] = neu(n, datei:GetService(n)) end
@@ -123,9 +132,9 @@ dienste.DataStoreService = { GetDataStore = function() return {
 } end }
 dienste.RunService = { IsStudio = function() return false end, RenderStepped = signal() }
 dienste.TweenService = { Create = function(_, o, _, ziel)
-	for k, v in ziel do local _ = o[k]; assert(typeof(v) ~= "nil") end
+	for k, v in ziel do local _ = o[k]; assert(v ~= nil) end
 	local c = signal()
-	return { Completed = c, Play = function() task_.delay(0.7, function() c.feuern() end) end }
+	return { Completed = c, Play = function() task_.delay(0.3, function() for k, v in ziel do o[k] = v end; c.feuern() end) end }
 end }
 local kamera = neu("Camera", R.Instance.new("Camera"))
 kamera.ViewportSize = R.Vector2.new(1280, 720)
@@ -133,14 +142,18 @@ dienste.Workspace.CurrentCamera = kamera
 
 local warnungen = {}
 local umgebung = {
-	game = { GetService = function(_, n) return assert(dienste[n], "Dienst fehlt: " .. n) end, BindToClose = function() end },
+	game = { GetService = function(_, n) return assert(dienste[n], "Dienst fehlt: " .. n) end, BindToClose = function() end, IsLoaded = function() return true end },
 	workspace = dienste.Workspace, task = task_, os = { clock = function() return uhr end },
 	warn = function(...) table.insert(warnungen, table.concat({ ... }, " ")) end,
 	Instance = { new = function(k) return neu(k) end },
-	TweenInfo = { new = function() return {} end },
+	TweenInfo = { new = function() return {} end }, utf8 = utf8,
 	typeof = typeof,
 }
-for _, n in { "CFrame", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum" } do umgebung[n] = R[n] end
+for _, n in { "CFrame", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberRange" } do umgebung[n] = R[n] end
+umgebung.ColorSequence = { new = function(a, b) -- Lune vergisst sonst die zweite Farbe
+	if b then a = { R.ColorSequenceKeypoint.new(0, a), R.ColorSequenceKeypoint.new(1, b) } end
+	return R.ColorSequence.new(a)
+end }
 local module = {}
 local function laden(s)
 	local env = table.clone(umgebung)
@@ -189,9 +202,15 @@ local function kette(o) -- Teile in der Welt (oder in einem ViewportFrame)
 		if intern[x].echt:IsA("BasePart") then
 			local form = x.Shape and x.Shape.Name or "Block"
 			for _, c in x:GetChildren() do if c.ClassName == "SpecialMesh" then form = "Ball" end end
-			if x.Transparency < 1 then table.insert(liste, { g = { x.Size.X, x.Size.Y, x.Size.Z }, c = { x.CFrame:GetComponents() }, f = farbe(x.Color), t = x.Transparency, s = form, n = x.Name }) end
+			if x.Transparency < 1 then table.insert(liste, { g = { x.Size.X, x.Size.Y, x.Size.Z }, c = { x.CFrame:GetComponents() }, f = farbe(x.Color), t = x.Transparency, s = form, n = x.Name, m = x.Material.Name, l = x:FindFirstChild("PointLight") and farbe(x.PointLight.Color), r = x.Reflectance }) end
 			local s = x:FindFirstChild("Schild")
-			if s then local p = x.Position; table.insert(liste, { schild = s:GetChildren()[1].Text, p = { p.X, p.Y + s.StudsOffsetWorldSpace.Y, p.Z }, b = s.Size.X.Scale, h = s.Size.Y.Scale }) end
+			if s then
+				local p, zeilen = x.Position, {}
+				for _, z in s.Karte:GetChildren() do if z.ClassName == "TextLabel" then table.insert(zeilen, { z.Text, farbe(z.TextColor3) }) end end
+				table.insert(liste, { schild = zeilen, p = { p.X, p.Y + s.StudsOffsetWorldSpace.Y, p.Z }, b = s.Size.X.Scale, h = s.Size.Y.Scale, f = farbe(s.Karte.UIStroke.Color) })
+			end
+			local t = x:FindFirstChild("Tafel")
+			if t then table.insert(liste, { tafel = t.Schrift.Text, f = farbe(t.Schrift.TextColor3), g = { x.Size.X, x.Size.Y, x.Size.Z }, c = { x.CFrame:GetComponents() } }) end
 		end
 		for _, c in x:GetChildren() do rein(c) end
 	end
@@ -208,17 +227,20 @@ local function gui(o)
 		d.a = { o.AnchorPoint.X, o.AnchorPoint.Y }
 		d.f, d.t, d.z, d.r, d.clip = farbe(o.BackgroundColor3), o.BackgroundTransparency, o.ZIndex, o.Rotation, o.ClipsDescendants or i.klasse == "ScrollingFrame"
 		if i.klasse == "ScrollingFrame" then d.scroll = math.clamp(o.CanvasPosition.Y, 0, math.max(0, o.CanvasSize.Y.Offset - o.Size.Y.Offset)) end
-		if i.klasse == "ViewportFrame" then d.teile = kette(o); return d end
+		if i.klasse == "ViewportFrame" then d.teile = kette(o); d.kam = { o.CurrentCamera.CFrame.X, o.CurrentCamera.CFrame.Y, o.CurrentCamera.CFrame.Z }; d.r = o.Rotation; return d end
 		if i.klasse:find("Text") then d.text, d.tg, d.tf, d.links = o.Text, o.TextSize, farbe(o.TextColor3), o.TextXAlignment.Name == "Left"; d.ts = o.TextStrokeTransparency < 1 end
 	elseif i.klasse == "UICorner" then d.radius = { o.CornerRadius.Scale, o.CornerRadius.Offset }
-	elseif i.klasse == "UIStroke" then d.f, d.dicke = farbe(o.Color), o.Thickness
+	elseif i.klasse == "UIStroke" then d.f, d.dicke, d.schrift = farbe(o.Color), o.Thickness, o.ApplyStrokeMode.Name == "Contextual"
+	elseif i.klasse == "UIGradient" then
+		d.dreh, d.punkte = o.Rotation, {}
+		for _, k in o.Color.Keypoints do table.insert(d.punkte, { k.Time, farbe(k.Value) }) end
 	elseif i.klasse == "UIScale" then d.skala = o.Scale end
 	for _, c in o:GetChildren() do local x = gui(c); if x then table.insert(d.kinder, x) end end
 	return d
 end
-local function foto(name, kam, ziel, fov)
+local function foto(name, kam, ziel, fov, oberflaeche)
 	if not ausgabe then return end
-	fs.writeFile(ausgabe .. "/" .. name .. ".json", serde.encode("json", { kam = kam, ziel = ziel, fov = fov, teile = kette(dienste.Workspace), gui = gui(spieler.PlayerGui.KaugummiOberflaeche) }))
+	fs.writeFile(ausgabe .. "/" .. name .. ".json", serde.encode("json", { kam = kam, ziel = ziel, fov = fov, teile = kette(dienste.Workspace), gui = gui(spieler.PlayerGui[oberflaeche or "KaugummiOberflaeche"]) }))
 end
 
 -- TESTS -------------------------------------------------------------------------------------------
@@ -233,16 +255,20 @@ local server = coroutine.create(laden(dienste.ServerScriptService.Spiel))
 weiter(server)
 local client = coroutine.create(laden(dienste.StarterPlayer.StarterPlayerScripts.Oberflaeche))
 weiter(client)
+weiter(coroutine.create(laden(dienste.ReplicatedFirst.Ladebild)))
 hin(0, 74)
 spieler.Parent = dienste.Players
 dienste.Players.PlayerAdded.feuern(spieler)
 laufen(0.5)
+foto("laden0", { 0, 9, 90 }, { 0, 4, 60 }, nil, "Ladebild")
+laufen(3)
 local oben = spieler.PlayerGui.KaugummiOberflaeche
 local E = dienste.ReplicatedStorage.Ereignisse
 local Config = module[dienste.ReplicatedStorage.Config]
 local function tippe(n) for _ = 1, n do oben.TippKnopf.Activated.feuern(); laufen(0.1) end end
 local function rueckstand() return serde.decode("json", gespeichert.Spieler_1) end
 
+pruefe("Ladebild verschwindet wieder", not spieler.PlayerGui:FindFirstChild("Ladebild"))
 pruefe("Start mit leerer Blase", A("Luft") == 0 and A("Platz") == 50 and A("Muenzen") == 0)
 for _, ei in Config.Eier do
 	local s = 0
@@ -275,7 +301,8 @@ laufen(2); local l = A("Luft")
 for _ = 1, 200 do E.Tippen:FireServer() end
 pruefe("Auto-Klicker wird gebremst", A("Luft") - l <= 30, A("Luft") - l)
 tippe(20); hin(-9, -68, 20)
-ei1.Triggered.feuern(spieler); laufen(0.1)
+ei1.Triggered.feuern(spieler); laufen(0.45)
+foto("eiwackelt", { 2, 10, -46 }, { -12, 6, -76 })
 pruefe("Ei geht auf und Tier kommt mit", A("TiereDabei") ~= "")
 pruefe("Tier macht Kaugummi besser", A("Platz") > 50 and A("Kraft") > 2, A("Platz"))
 laufen(1.5); foto("ei", { 2, 10, -46 }, { -12, 6, -76 }); laufen(2)
@@ -305,9 +332,10 @@ pruefe("Beste nehmen", A("TiereDabei"):find("Drache") ~= nil and A("TiereDabei")
 hin(0, 30); laufen(3)
 tippe(70); laufen(3)
 foto("karte", { 62, 62, 118 }, { -2, 0, 0 })
-foto("arena", { 15, 12, 50 }, { -1, 9, -20 })
+foto("arena", { 9, 10, 50 }, { -1, 9.5, -20 })
+foto("start", { 3, 17, 112 }, { 0, 7, 50 }, 70)
 hin(0, 14, 200); laufen(3)
-foto("titel", { -10, 5, 29 }, { 1, 7.5, 8 })
+foto("titel", { -7, 5, 30 }, { 1.5, 7.5, 8 })
 foto("icon", { -9, 5, 24 }, { 0.3, 2.9, 14.5 }, 46)
 hin(-44, 40, 90); laufen(3); foto("ladenwelt", { -22, 13, 62 }, { -56, 6, 40 })
 dienste.ProximityPromptService.PromptTriggered.feuern(dienste.Workspace.Karte.LadenTheke.LadenTaste); laufen(0.1)

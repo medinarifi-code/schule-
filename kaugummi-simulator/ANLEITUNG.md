@@ -17,6 +17,8 @@ Drin sind 10 Kaugummis, 20 Klick-Stufen, 4 Eier und 17 Tiere.
 | ![](bilder/1-blase-aufblasen.jpg) | ![](bilder/2-karte.jpg) |
 | ![](bilder/3-eier-arena.jpg) | ![](bilder/4-ei-geoeffnet.jpg) |
 | ![](bilder/5-laden.jpg) | ![](bilder/6-meine-tiere.jpg) |
+| ![](bilder/7-kaugummi-laden-aussen.jpg) | ![](bilder/8-start.jpg) |
+| ![](bilder/0-ladebildschirm.jpg) | ![](bilder/4a-ei-wackelt.jpg) |
 
 Die Bilder sind Vorschaubilder aus den Spieldaten. In Roblox sieht es etwas anders aus, zum Beispiel bei Licht und Spielfigur.
 
@@ -43,6 +45,10 @@ Alle Zahlen und Namen stehen an einer Stelle. In Studio rechts im **Explorer**: 
 - **Kaugummi billiger machen:** bei `Kaugummis` die Zahl hinter `Preis` ändern.
 - **Seltene Tiere öfter bekommen:** bei `Eier` die `Chance` ändern. Zusammen müssen es immer 100 sein.
 - **Ein Tier stärker machen:** bei `Tiere` den `Bonus` ändern (0.5 heißt 50 % mehr).
+
+## Wenn es auf einem alten Handy oder PC ruckelt
+
+Die Welt hat jetzt viele Details und Lichter. Roblox stellt die Grafik meistens von selbst passend ein. Sonst im Spiel im Roblox-Menü unter **Einstellungen** die **Grafikqualität** niedriger stellen.
 
 ## Für später
 

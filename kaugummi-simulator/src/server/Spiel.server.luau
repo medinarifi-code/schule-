@@ -291,22 +291,42 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 end)
 
 -- Eier -------------------------------------------------------------------------
-local function schild(teil: BasePart, text: string, hoehe: number, breite: number, zeilen: number)
+-- Info-Karte, die über einem Gegenstand schwebt
+type Zeile = { Text: string, Farbe: Color3 }
+local function schild(teil: BasePart, akzent: Color3, hoehe: number, breite: number, zeilen: { Zeile })
+	local zeilenHoehe = 1.25
 	local tafel = Instance.new("BillboardGui")
 	tafel.Name = "Schild"
-	tafel.Size = UDim2.fromScale(breite, zeilen * 1.3)
+	tafel.Size = UDim2.fromScale(breite, (#zeilen + 0.6) * zeilenHoehe)
 	tafel.StudsOffsetWorldSpace = Vector3.new(0, hoehe, 0)
 	tafel.MaxDistance = 130
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeColor3 = Color3.fromRGB(70, 20, 70)
-	label.TextStrokeTransparency = 0
-	label.Parent = tafel
+	tafel.LightInfluence = 0
+	local karteBild = Instance.new("Frame")
+	karteBild.Name = "Karte"
+	karteBild.Size = UDim2.fromScale(1, 1)
+	karteBild.BackgroundColor3 = Color3.fromRGB(44, 26, 66)
+	karteBild.BackgroundTransparency = 0.12
+	karteBild.BorderSizePixel = 0
+	karteBild.Parent = tafel
+	local ecke = Instance.new("UICorner")
+	ecke.CornerRadius = UDim.new(0.08, 0)
+	ecke.Parent = karteBild
+	local rand = Instance.new("UIStroke")
+	rand.Color = akzent
+	rand.Thickness = 3
+	rand.Parent = karteBild
+	for i, z in zeilen do
+		local label = Instance.new("TextLabel")
+		label.Name = "Zeile"
+		label.Position = UDim2.fromScale(0.05, (i - 1 + 0.3) / (#zeilen + 0.6))
+		label.Size = UDim2.fromScale(0.9, 1 / (#zeilen + 0.6))
+		label.BackgroundTransparency = 1
+		label.Text = z.Text
+		label.TextScaled = true
+		label.Font = Enum.Font.FredokaOne
+		label.TextColor3 = z.Farbe
+		label.Parent = karteBild
+	end
 	tafel.Parent = teil
 end
 
@@ -364,11 +384,15 @@ end
 for _, ei in Config.Eier do
 	local teil = karte:WaitForChild("Eier"):FindFirstChild(ei.Name) :: BasePart?
 	if teil then
-		local zeilen = { ei.Name, Config.zahl(ei.Preis) .. " Luft" }
+		local zeilen: { Zeile } = {
+			{ Text = ei.Name, Farbe = Color3.new(1, 1, 1) },
+			{ Text = Config.zahl(ei.Preis) .. " Luft", Farbe = Color3.fromRGB(255, 215, 90) },
+		}
 		for _, t in ei.Tiere do
-			table.insert(zeilen, t.Name .. " " .. t.Chance .. "%")
+			local farbe = Config.SeltenheitFarben[Config.Tiere[t.Name].Seltenheit]
+			table.insert(zeilen, { Text = t.Name .. " " .. t.Chance .. "%", Farbe = farbe:Lerp(Color3.new(1, 1, 1), 0.45) })
 		end
-		schild(teil, table.concat(zeilen, "\n"), 8, 11, #zeilen)
+		schild(teil, ei.Farbe, 10, 11, zeilen)
 		taste(teil, "EiTaste", "Ei öffnen", ei.Name).Triggered:Connect(function(spieler)
 			eiOeffnen(spieler, ei)
 		end)
@@ -378,13 +402,14 @@ for _, ei in Config.Eier do
 end
 
 local ladenTheke = karte:WaitForChild("LadenTheke") :: BasePart
-schild(ladenTheke, "LADEN", 17.5, 22, 4)
 taste(ladenTheke, "LadenTaste", "Laden öffnen", "Kaugummi-Laden")
-schild(karte:WaitForChild("ArenaBogen") :: BasePart, "EIER-ARENA", 12, 34, 4)
 
 -- Plopp-Platte: Blase platzen lassen und Münzen bekommen -----------------------
 local platte = karte:WaitForChild("PloppPlatte") :: BasePart
-schild(platte, "PLOPP-PLATTE\nLuft wird zu Münzen", 9, 22, 3.5)
+schild(platte, Color3.fromRGB(255, 200, 60), 9, 15, {
+	{ Text = "PLOPP-PLATTE", Farbe = Color3.fromRGB(255, 215, 90) },
+	{ Text = "Luft wird zu Münzen", Farbe = Color3.new(1, 1, 1) },
+})
 
 local function platzen(spieler: Player)
 	local d = spielerDaten[spieler]
