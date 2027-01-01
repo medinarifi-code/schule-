@@ -16,13 +16,21 @@ type Daten = {
 	KlickStufe: number,
 	NaechsteId: number,
 	Tiere: { Tier },
+	WeltenOffen: number, -- so viele Welten sind freigeschaltet
+	Welt: number, -- hier ist man gerade
 }
+type EiInDerArena = { Id: number, Name: string, Ort: Vector3 }
 
 local spielerDaten: { [Player]: Daten } = {}
 local darfSpeichern: { [Player]: boolean } = {}
 local tippGuthaben: { [Player]: { Rest: number, Zeit: number } } = {}
 local letztesEi: { [Player]: number } = {}
 local aufPlatte: { [Player]: boolean } = {}
+local amPortal: { [Player]: boolean } = {}
+local arenaEier: { [Player]: { EiInDerArena } } = {}
+local naechstesEi: { [Player]: number } = {}
+local letzterHinweis: { [Player]: number } = {}
+local eiNummer = 0
 
 -- Nachrichten zwischen Server und Spieler --------------------------------
 local ereignisse = Instance.new("Folder")
@@ -40,6 +48,9 @@ local tierListe = ereignis("TierListe")
 local meldung = ereignis("Meldung")
 local eiGeoeffnet = ereignis("EiGeoeffnet")
 local plopp = ereignis("Plopp")
+local eierListe = ereignis("EierListe")
+local weltReise = ereignis("WeltReise")
+local weltFenster = ereignis("WeltFenster")
 ereignisse.Parent = ReplicatedStorage
 
 -- Rechnen ------------------------------------------------------------------
@@ -80,6 +91,8 @@ local function zeigen(spieler: Player)
 	spieler:SetAttribute("Muenzen", d.Muenzen)
 	spieler:SetAttribute("KaugummiStufe", d.KaugummiStufe)
 	spieler:SetAttribute("KlickStufe", d.KlickStufe)
+	spieler:SetAttribute("WeltenOffen", d.WeltenOffen)
+	spieler:SetAttribute("Welt", d.Welt)
 	spieler:SetAttribute("TiereDabei", table.concat(namen, ","))
 
 	local tafel = spieler:FindFirstChild("leaderstats")
@@ -135,7 +148,7 @@ local function laden(spieler: Player): (boolean, any)
 end
 
 local function neuerStand(alt: any): Daten
-	local d: Daten = { Luft = 0, Muenzen = 0, KaugummiStufe = 1, KlickStufe = 1, NaechsteId = 1, Tiere = {} }
+	local d: Daten = { Luft = 0, Muenzen = 0, KaugummiStufe = 1, KlickStufe = 1, NaechsteId = 1, Tiere = {}, WeltenOffen = 1, Welt = 1 }
 	if type(alt) ~= "table" then
 		return d
 	end
@@ -144,12 +157,30 @@ local function neuerStand(alt: any): Daten
 	d.KaugummiStufe = math.clamp(alt.KaugummiStufe or 1, 1, #Config.Kaugummis)
 	d.KlickStufe = math.clamp(alt.KlickStufe or 1, 1, Config.MaxKlickStufe)
 	d.NaechsteId = alt.NaechsteId or 1
+	d.WeltenOffen = math.clamp(alt.WeltenOffen or 1, 1, #Config.Welten)
+	d.Welt = math.clamp(alt.Welt or 1, 1, d.WeltenOffen)
 	for _, tier in alt.Tiere or {} do
 		if Config.Tiere[tier.Name] then -- falls ein Tier aus der Config gelöscht wurde
 			table.insert(d.Tiere, { Id = tier.Id, Name = tier.Name, Dabei = tier.Dabei == true })
 		end
 	end
 	return d
+end
+
+-- Stellt die Figur an den Start ihrer Welt
+local function hinstellen(spieler: Player)
+	local d = spielerDaten[spieler]
+	local figur = spieler.Character
+	if not d or not figur or not figur:FindFirstChild("HumanoidRootPart") then
+		return
+	end
+	local ziel = Config.Welten[d.Welt].Ort + Config.StartOrt
+	pcall(function() -- lädt die neue Welt schon mal vor
+		spieler:RequestStreamAroundAsync(ziel, 3)
+	end)
+	if spielerDaten[spieler] == d and spieler.Character == figur then
+		figur:PivotTo(CFrame.new(ziel))
+	end
 end
 
 local function spielerKommt(spieler: Player)
@@ -174,6 +205,14 @@ local function spielerKommt(spieler: Player)
 	darfSpeichern[spieler] = geladen -- sonst würden wir einen alten Stand überschreiben
 	zeigen(spieler)
 	tierListe:FireClient(spieler, spielerDaten[spieler].Tiere)
+	spieler.CharacterAdded:Connect(function(figur)
+		figur:WaitForChild("HumanoidRootPart")
+		task.wait(0.1)
+		hinstellen(spieler)
+	end)
+	if spielerDaten[spieler].Welt > 1 then
+		task.spawn(hinstellen, spieler)
+	end
 	if not geladen then
 		meldung:FireClient(spieler, "Achtung: Dein Spielstand wird gerade nicht gespeichert.", false)
 	end
@@ -186,6 +225,10 @@ local function spielerGeht(spieler: Player)
 	tippGuthaben[spieler] = nil
 	letztesEi[spieler] = nil
 	aufPlatte[spieler] = nil
+	amPortal[spieler] = nil
+	arenaEier[spieler] = nil
+	naechstesEi[spieler] = nil
+	letzterHinweis[spieler] = nil
 end
 
 -- Tippen: Blase aufblasen -----------------------------------------------------
@@ -270,6 +313,24 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 		for i, tier in sortiert do
 			tier.Dabei = i <= Config.MaxTiereDabei
 		end
+	elseif aktion == "Aufraeumen" then
+		-- lässt schwache Tiere frei, behält alle, die dabei sind, und die 10 besten anderen
+		local andere = {}
+		for _, tier in d.Tiere do
+			if not tier.Dabei then
+				table.insert(andere, tier)
+			end
+		end
+		table.sort(andere, function(a, b)
+			local ba, bb = Config.Tiere[a.Name].Bonus, Config.Tiere[b.Name].Bonus
+			if ba == bb then
+				return a.Id < b.Id
+			end
+			return ba > bb
+		end)
+		for i = 11, #andere do
+			table.remove(d.Tiere, table.find(d.Tiere, andere[i]))
+		end
 	else
 		for i, tier in d.Tiere do
 			if tier.Id == id then
@@ -353,22 +414,32 @@ local function tierZiehen(ei): string
 	return ei.Tiere[1].Name
 end
 
-local function eiOeffnen(spieler: Player, ei)
+-- Ein Hinweis, aber nicht öfter als alle 3 Sekunden
+local function hinweis(spieler: Player, text: string)
+	local jetzt = os.clock()
+	if jetzt - (letzterHinweis[spieler] or -10) >= 3 then
+		letzterHinweis[spieler] = jetzt
+		meldung:FireClient(spieler, text, false)
+	end
+end
+
+-- Gibt true zurück, wenn das Ei wirklich aufgegangen ist
+local function eiOeffnen(spieler: Player, ei, eiId: number): boolean
 	local d = spielerDaten[spieler]
 	if not d then
-		return
+		return false
 	end
 	local jetzt = os.clock()
-	if jetzt - (letztesEi[spieler] or -10) < 2.5 then
-		return -- das letzte Ei geht noch auf
+	if jetzt - (letztesEi[spieler] or -10) < Config.EiPause then
+		return false -- das letzte Ei geht noch auf
 	end
 	if #d.Tiere >= Config.MaxTiereImRucksack then
-		meldung:FireClient(spieler, "Dein Rucksack ist voll. Lass ein Tier frei!", false)
-		return
+		hinweis(spieler, "Dein Rucksack ist voll. Räum ihn bei Tiere auf!")
+		return false
 	end
 	if d.Luft < ei.Preis then
-		meldung:FireClient(spieler, "Deine Blase ist zu klein! Du brauchst " .. Config.zahl(ei.Preis) .. " Luft.", false)
-		return
+		hinweis(spieler, "Blase zu klein! Das Ei braucht " .. Config.zahl(ei.Preis) .. " Luft.")
+		return false
 	end
 	letztesEi[spieler] = jetzt
 	d.Luft -= ei.Preis
@@ -377,39 +448,123 @@ local function eiOeffnen(spieler: Player, ei)
 	table.insert(d.Tiere, { Id = d.NaechsteId, Name = name, Dabei = anzahlDabei(d) < Config.MaxTiereDabei })
 	d.NaechsteId += 1
 	zeigen(spieler)
-	eiGeoeffnet:FireClient(spieler, ei.Name, name)
+	eiGeoeffnet:FireClient(spieler, ei.Name, name, eiId)
 	tierListe:FireClient(spieler, d.Tiere)
+	return true
 end
 
-for _, ei in Config.Eier do
-	local teil = karte:WaitForChild("Eier"):FindFirstChild(ei.Name) :: BasePart?
-	if teil then
-		local zeilen: { Zeile } = {
-			{ Text = ei.Name, Farbe = Color3.new(1, 1, 1) },
-			{ Text = Config.zahl(ei.Preis) .. " Luft", Farbe = Color3.fromRGB(255, 215, 90) },
-		}
-		for _, t in ei.Tiere do
-			local farbe = Config.SeltenheitFarben[Config.Tiere[t.Name].Seltenheit]
-			table.insert(zeilen, { Text = t.Name .. " " .. t.Chance .. "%", Farbe = farbe:Lerp(Color3.new(1, 1, 1), 0.45) })
+-- Ein freier Platz in der Arena, nicht zu nah an anderen Eiern oder am Spieler
+local function freierPlatz(liste: { EiInDerArena }, mitte: Vector3, figur: Vector3?): Vector3
+	local ort = mitte
+	for _ = 1, 12 do
+		local winkel, weit = math.random() * math.pi * 2, math.sqrt(math.random()) * 37
+		ort = mitte + Vector3.new(math.sin(winkel) * weit, 3.9, math.cos(winkel) * weit)
+		local frei = figur == nil or (ort - figur).Magnitude > 12
+		for _, e in liste do
+			if (e.Ort - ort).Magnitude < 9 then
+				frei = false
+			end
 		end
-		schild(teil, ei.Farbe, 10, 11, zeilen)
-		taste(teil, "EiTaste", "Ei öffnen", ei.Name).Triggered:Connect(function(spieler)
-			eiOeffnen(spieler, ei)
-		end)
-	else
-		warn("In der Karte fehlt das Ei: " .. ei.Name)
+		if frei then
+			break
+		end
+	end
+	return ort
+end
+
+-- Kümmert sich um die Eier von einem Spieler: schlechte weg, neue dazu, berührte fangen
+local function eierPflegen(spieler: Player, d: Daten, wurzel: BasePart?)
+	local liste = arenaEier[spieler]
+	local geaendert = false
+	if not liste then
+		liste = {}
+		arenaEier[spieler] = liste
+	end
+	local mitte = Config.Welten[d.Welt].Ort + Config.ArenaOrt
+	local passend = {}
+	local sorten = Config.passendeEier(d.Welt, platz(d))
+	for _, ei in sorten do
+		passend[ei.Name] = ei
+	end
+	for i = #liste, 1, -1 do
+		if not passend[liste[i].Name] then
+			table.remove(liste, i)
+			geaendert = true
+		end
+	end
+
+	-- Fangen: Berührt die Blase ein Ei?
+	local groesse = Config.blasenGroesse(d.Luft, platz(d), d.KaugummiStufe)
+	if wurzel and groesse > 0 then
+		local blase = (wurzel.CFrame * CFrame.new(0, 1.4, -(0.6 + groesse / 2))).Position
+		for i, e in liste do
+			local weg = e.Ort - blase
+			if Vector3.new(weg.X, 0, weg.Z).Magnitude < groesse / 2 + 2 and math.abs(weg.Y) < 9 then
+				if eiOeffnen(spieler, passend[e.Name], e.Id) then
+					table.remove(liste, i)
+					naechstesEi[spieler] = os.clock() + Config.EiKommtNach
+					geaendert = true
+				end
+				break
+			end
+		end
+	end
+
+	-- Neue Eier
+	if os.clock() >= (naechstesEi[spieler] or 0) then
+		while #liste < Config.EierInDerArena do
+			eiNummer += 1
+			table.insert(liste, {
+				Id = eiNummer,
+				Name = sorten[math.random(1, #sorten)].Name,
+				Ort = freierPlatz(liste, mitte, wurzel and wurzel.Position),
+			})
+			geaendert = true
+		end
+	end
+	if geaendert then
+		eierListe:FireClient(spieler, liste)
 	end
 end
 
-local ladenTheke = karte:WaitForChild("LadenTheke") :: BasePart
-taste(ladenTheke, "LadenTaste", "Laden öffnen", "Kaugummi-Laden")
+-- Welten -----------------------------------------------------------------------
+weltReise.OnServerEvent:Connect(function(spieler: Player, nr: any)
+	local d = spielerDaten[spieler]
+	if not d or type(nr) ~= "number" or not Config.Welten[nr] then
+		return
+	end
+	local welt = Config.Welten[nr]
+	if nr > d.WeltenOffen then
+		if nr > d.WeltenOffen + 1 then
+			meldung:FireClient(spieler, "Schalte zuerst " .. Config.Welten[d.WeltenOffen + 1].Name .. " frei!", false)
+			return
+		end
+		if d.Muenzen < welt.Preis then
+			meldung:FireClient(spieler, "Dir fehlen noch " .. Config.zahl(math.ceil(welt.Preis - d.Muenzen)) .. " Münzen.", false)
+			return
+		end
+		d.Muenzen -= welt.Preis
+		d.WeltenOffen = nr
+		meldung:FireClient(spieler, "Neue Welt: " .. welt.Name .. "!", true)
+	end
+	d.Welt = nr
+	zeigen(spieler)
+	hinstellen(spieler)
+end)
 
--- Plopp-Platte: Blase platzen lassen und Münzen bekommen -----------------------
-local platte = karte:WaitForChild("PloppPlatte") :: BasePart
-schild(platte, Color3.fromRGB(255, 200, 60), 9, 15, {
-	{ Text = "PLOPP-PLATTE", Farbe = Color3.fromRGB(255, 215, 90) },
-	{ Text = "Luft wird zu Münzen", Farbe = Color3.new(1, 1, 1) },
-})
+-- Läden und Platten in jeder Welt -----------------------------------------------
+local platten: { BasePart } = {}
+for nr, welt in Config.Welten do
+	local ordner = karte:WaitForChild(welt.Name)
+	taste(ordner:WaitForChild("LadenTheke") :: BasePart, "LadenTaste", "Laden öffnen", "Kaugummi-Laden")
+	-- Plopp-Platte: Blase platzen lassen und Münzen bekommen
+	local platte = ordner:WaitForChild("PloppPlatte") :: BasePart
+	platten[nr] = platte
+	schild(platte, Color3.fromRGB(255, 200, 60), 9, 15, {
+		{ Text = "PLOPP-PLATTE", Farbe = Color3.fromRGB(255, 215, 90) },
+		{ Text = "Luft wird zu Münzen", Farbe = Color3.new(1, 1, 1) },
+	})
+end
 
 local function platzen(spieler: Player)
 	local d = spielerDaten[spieler]
@@ -426,21 +581,39 @@ local function platzen(spieler: Player)
 	plopp:FireClient(spieler, muenzen)
 end
 
+local function nahe(wurzel: BasePart?, ort: Vector3, weit: number): boolean
+	if not wurzel then
+		return false
+	end
+	local weg = wurzel.Position - ort
+	return Vector3.new(weg.X, 0, weg.Z).Magnitude < weit and math.abs(weg.Y) < 14
+end
+
+-- Zehnmal pro Sekunde: Platte, Portal und Eier prüfen
 task.spawn(function()
 	while true do
-		task.wait(0.2)
+		task.wait(0.1)
 		for _, spieler in Players:GetPlayers() do
+			local d = spielerDaten[spieler]
+			if not d then
+				continue
+			end
 			local figur = spieler.Character
 			local wurzel = figur and figur:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local drauf = false
-			if wurzel then
-				local weg = wurzel.Position - platte.Position
-				drauf = Vector3.new(weg.X, 0, weg.Z).Magnitude < 8 and math.abs(weg.Y) < 10
-			end
+
+			local drauf = nahe(wurzel, platten[d.Welt].Position, 8)
 			if drauf and not aufPlatte[spieler] then
 				platzen(spieler)
 			end
 			aufPlatte[spieler] = drauf or nil
+
+			local portal = nahe(wurzel, Config.Welten[d.Welt].Ort + Config.PortalOrt, 7)
+			if portal and not amPortal[spieler] then
+				weltFenster:FireClient(spieler)
+			end
+			amPortal[spieler] = portal or nil
+
+			eierPflegen(spieler, d, wurzel)
 		end
 	end
 end)

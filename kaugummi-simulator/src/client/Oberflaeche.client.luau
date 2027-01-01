@@ -9,6 +9,8 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Tierbau = require(ReplicatedStorage:WaitForChild("Tierbau"))
+local Eibau = require(ReplicatedStorage:WaitForChild("Eibau"))
+local Himmel = require(ReplicatedStorage:WaitForChild("Himmel"))
 local ereignisse = ReplicatedStorage:WaitForChild("Ereignisse")
 local tippen = ereignisse:WaitForChild("Tippen") :: RemoteEvent
 local kaufen = ereignisse:WaitForChild("Kaufen") :: RemoteEvent
@@ -17,6 +19,9 @@ local tierListe = ereignisse:WaitForChild("TierListe") :: RemoteEvent
 local meldung = ereignisse:WaitForChild("Meldung") :: RemoteEvent
 local eiGeoeffnet = ereignisse:WaitForChild("EiGeoeffnet") :: RemoteEvent
 local plopp = ereignisse:WaitForChild("Plopp") :: RemoteEvent
+local eierListe = ereignisse:WaitForChild("EierListe") :: RemoteEvent
+local weltReise = ereignisse:WaitForChild("WeltReise") :: RemoteEvent
+local weltFenster = ereignisse:WaitForChild("WeltFenster") :: RemoteEvent
 
 local ich = Players.LocalPlayer
 local PINK = Color3.fromRGB(255, 85, 165)
@@ -178,7 +183,7 @@ rund(hinweis, 16)
 -- Links: Münzen und Knöpfe --------------------------------------------------------------
 local links = neu("Frame", bild, {
 	Name = "Links", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.4, 0),
-	Size = UDim2.fromOffset(190, 200), BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(194, 270), BackgroundTransparency = 1,
 })
 skalieren(links)
 local muenzFeld = neu("Frame", links, { Size = UDim2.fromOffset(190, 54), BackgroundColor3 = Color3.fromRGB(44, 26, 66), BackgroundTransparency = 0.1 })
@@ -192,13 +197,19 @@ local praegung = neu("Frame", muenze, { Position = UDim2.fromOffset(9, 9), Size 
 rund(praegung, 11)
 rand(praegung, Color3.fromRGB(225, 155, 35), 2)
 local muenzText = text(muenzFeld, "0", 26, { Position = UDim2.fromOffset(60, 0), Size = UDim2.fromOffset(120, 54), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = WEISS })
-local ladenKnopf = knopf(links, "Laden", 24, GRUEN, { Position = UDim2.fromOffset(0, 70), Size = UDim2.fromOffset(170, 60) })
-rand(ladenKnopf, WEISS, 3)
-local tiereKnopf = knopf(links, "Tiere", 24, BLAU, { Position = UDim2.fromOffset(0, 144), Size = UDim2.fromOffset(170, 60) })
-rand(tiereKnopf, WEISS, 3)
-for k, zeichen in { [ladenKnopf] = "🛒", [tiereKnopf] = "🐾" } do
-	text(k, zeichen, 28, { Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(40, 54), TextColor3 = WEISS })
+local function iconKnopf(name: string, zeichen: string, farbe: Color3, x: number, y: number): TextButton
+	local k = knopf(links, name, 20, farbe, {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(90, 90), TextYAlignment = Enum.TextYAlignment.Bottom,
+	})
+	rand(k, WEISS, 4)
+	local glanz = neu("Frame", k, { Position = UDim2.fromOffset(9, 6), Size = UDim2.fromOffset(72, 22), BackgroundColor3 = WEISS, BackgroundTransparency = 0.75 })
+	rund(glanz, 11)
+	text(k, zeichen, 46, { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(90, 58), TextColor3 = WEISS, ZIndex = 2 })
+	return k
 end
+local ladenKnopf = iconKnopf("Laden", "🛒", GRUEN, 0, 72)
+local tiereKnopf = iconKnopf("Tiere", "🐾", BLAU, 102, 72)
+local weltenKnopf = iconKnopf("Welten", "🌍", Color3.fromRGB(255, 150, 40), 0, 176)
 
 -- Unten: der große Tipp-Knopf -----------------------------------------------------------
 local tippKnopf = knopf(bild, "TIPPEN!", 32, PINK, {
@@ -209,7 +220,7 @@ skalieren(tippKnopf)
 
 -- Meldungen ---------------------------------------------------------------------------------
 local meldungText = text(bild, "", 24, {
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 125), Size = UDim2.fromOffset(600, 50),
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.82, 0), Size = UDim2.fromOffset(560, 50),
 	BackgroundTransparency = 0, BackgroundColor3 = GRUEN, TextColor3 = WEISS, Visible = false, ZIndex = 20,
 })
 rund(meldungText, 25)
@@ -233,6 +244,7 @@ end
 -- Fenster ------------------------------------------------------------------------------------
 local offenesFenster: Frame? = nil
 local ladenListe: ScrollingFrame? = nil
+local rucksackBauen: (() -> ())? = nil
 local function zeigeFenster(f: Frame?)
 	if offenesFenster then
 		offenesFenster.Visible = false
@@ -242,6 +254,9 @@ local function zeigeFenster(f: Frame?)
 		f.Visible = true
 		f.Position = UDim2.fromScale(0.5, 0.56)
 		TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+		if f.Name == "Rucksack" and rucksackBauen then
+			rucksackBauen()
+		end
 		if ladenListe and f.Name == "Laden" then -- gleich zum nächsten Kaugummi scrollen
 			ladenListe.CanvasPosition = Vector2.new(0, math.max(wert("KaugummiStufe") - 2, 0) * 78)
 		end
@@ -354,7 +369,7 @@ local function tierBild(eltern: Instance, name: string, werte: { [string]: any }
 	Tierbau.bauen(name).Parent = v
 	local kamera = Instance.new("Camera")
 	kamera.FieldOfView = 40
-	kamera.CFrame = CFrame.lookAt(Vector3.new(3.2, 3.2, -6), Vector3.new(0, 1.6, 0))
+	kamera.CFrame = CFrame.lookAt(Vector3.new(3.4, 3.4, -7), Vector3.new(0, 1.75, 0))
 	kamera.Parent = v
 	v.CurrentCamera = kamera
 	return v
@@ -362,17 +377,35 @@ end
 
 -- Rucksack mit Tieren --------------------------------------------------------------------------------
 local rucksack = fenster("Rucksack", "Meine Tiere", "🐾")
-local besteKnopf = knopf(rucksack, "Beste nehmen", 22, GRUEN, { Position = UDim2.fromOffset(480, 10), Size = UDim2.fromOffset(204, 46) })
+local besteKnopf = knopf(rucksack, "Beste nehmen", 22, GRUEN, { Position = UDim2.fromOffset(506, 10), Size = UDim2.fromOffset(180, 46) })
 besteKnopf.Activated:Connect(function()
 	tierAktion:FireServer("Beste")
+end)
+local aufraeumKnopf = knopf(rucksack, "Aufräumen", 20, Color3.fromRGB(255, 150, 40), { Position = UDim2.fromOffset(316, 10), Size = UDim2.fromOffset(178, 46) })
+local aufraeumSicher = 0
+aufraeumKnopf.Activated:Connect(function() -- lässt schwache Tiere frei, erst nach dem zweiten Tipp
+	if os.clock() - aufraeumSicher < 3 then
+		aufraeumSicher = 0
+		aufraeumKnopf.Text = "Aufräumen"
+		tierAktion:FireServer("Aufraeumen")
+	else
+		aufraeumSicher = os.clock()
+		aufraeumKnopf.Text = "Schwache weg?"
+		task.delay(3, function()
+			aufraeumKnopf.Text = "Aufräumen"
+		end)
+	end
 end)
 local tierFeld = neu("ScrollingFrame", rucksack, {
 	Position = UDim2.fromOffset(24, 76), Size = UDim2.fromOffset(716, 400), BackgroundTransparency = 1,
 	CanvasSize = UDim2.new(), ScrollBarThickness = 8, ScrollBarImageColor3 = LILA,
 })
-local leerText = text(rucksack, "Noch keine Tiere. Öffne ein Ei in der Arena!", 24, { Position = UDim2.fromOffset(24, 220), Size = UDim2.fromOffset(712, 40) })
+local leerText = text(rucksack, "Noch keine Tiere. Fang ein Ei in der Arena!", 24, { Position = UDim2.fromOffset(24, 220), Size = UDim2.fromOffset(712, 40) })
 
-tierListe.OnClientEvent:Connect(function(tiere: { { Id: number, Name: string, Dabei: boolean } })
+type Tier = { Id: number, Name: string, Dabei: boolean }
+local meineTiere: { Tier } = {}
+local function rucksackNeu()
+	local tiere = meineTiere
 	tierFeld:ClearAllChildren()
 	leerText.Visible = #tiere == 0
 	tiere = table.clone(tiere)
@@ -419,6 +452,63 @@ tierListe.OnClientEvent:Connect(function(tiere: { { Id: number, Name: string, Da
 		end)
 	end
 	tierFeld.CanvasSize = UDim2.fromOffset(0, math.ceil(#tiere / 4) * 232 + 8)
+end
+rucksackBauen = rucksackNeu
+tierListe.OnClientEvent:Connect(function(tiere: { Tier })
+	meineTiere = tiere
+	if rucksack.Visible then -- sonst erst beim Öffnen bauen, das spart Leistung
+		rucksackNeu()
+	end
+end)
+
+-- Welten -------------------------------------------------------------------------------------------
+local weltenBild = fenster("Welten", "Welten", "🌍")
+local weltKnoepfe: { TextButton } = {}
+for nr, welt in Config.Welten do
+	local karte = neu("Frame", weltenBild, { Position = UDim2.fromOffset(20 + (nr - 1) * 182, 84), Size = UDim2.fromOffset(174, 394), BackgroundColor3 = welt.Farbe })
+	rund(karte, 20)
+	rand(karte, WEISS, 4)
+	verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(150, 130, 180)), 90)
+	local kreis = neu("Frame", karte, { Position = UDim2.fromOffset(22, 22), Size = UDim2.fromOffset(130, 130), BackgroundColor3 = WEISS, BackgroundTransparency = 0.65 })
+	rund(kreis, 65)
+	text(karte, welt.Zeichen, 84, { Position = UDim2.fromOffset(0, 22), Size = UDim2.fromOffset(174, 130), TextColor3 = WEISS })
+	kontur(text(karte, welt.Name, 25, { Position = UDim2.fromOffset(0, 162), Size = UDim2.fromOffset(174, 34), TextColor3 = WEISS }), LILA, 2.5)
+	local zeile = 0
+	for _, ei in Config.Eier do
+		if ei.Welt == nr then
+			local punkt = neu("Frame", karte, { Position = UDim2.fromOffset(18, 212 + zeile * 32), Size = UDim2.fromOffset(18, 24), BackgroundColor3 = ei.Farbe })
+			rund(punkt, 9)
+			rand(punkt, WEISS, 2)
+			kontur(text(karte, ei.Name, 17, { Position = UDim2.fromOffset(46, 210 + zeile * 32), Size = UDim2.fromOffset(124, 28), TextColor3 = WEISS, TextXAlignment = Enum.TextXAlignment.Left }), LILA, 1.5)
+			zeile += 1
+		end
+	end
+	local b = knopf(karte, "", 20, GRUEN, { Position = UDim2.fromOffset(14, 326), Size = UDim2.fromOffset(146, 52) })
+	b.Activated:Connect(function()
+		if nr ~= wert("Welt") then
+			weltReise:FireServer(nr)
+		end
+	end)
+	weltKnoepfe[nr] = b
+end
+local function weltenNeu()
+	local offen, geld = wert("WeltenOffen"), wert("Muenzen")
+	for nr, b in weltKnoepfe do
+		if nr == wert("Welt") then
+			b.Text, b.BackgroundColor3 = "Du bist hier", PINK
+		elseif nr <= offen then
+			b.Text, b.BackgroundColor3 = "Hinreisen", BLAU
+		else
+			b.Text = Config.zahl(Config.Welten[nr].Preis) .. " Münzen"
+			b.BackgroundColor3 = if nr == offen + 1 and geld >= Config.Welten[nr].Preis then GRUEN else GRAU
+		end
+	end
+end
+weltenKnopf.Activated:Connect(function()
+	zeigeFenster(if offenesFenster == weltenBild then nil else weltenBild)
+end)
+weltFenster.OnClientEvent:Connect(function()
+	zeigeFenster(weltenBild)
 end)
 
 ladenKnopf.Activated:Connect(function()
@@ -433,77 +523,65 @@ ProximityPromptService.PromptTriggered:Connect(function(p)
 	end
 end)
 
--- Ei öffnen ---------------------------------------------------------------------------------------------
-local eiBild = neu("Frame", bild, { Name = "EiBild", Size = UDim2.fromScale(1, 1), BackgroundColor3 = LILA, BackgroundTransparency = 0.35, Visible = false, ZIndex = 30, Active = true })
-local eiMitte = neu("Frame", eiBild, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 440), BackgroundTransparency = 1 })
-skalieren(eiMitte)
+-- Ei öffnen: kleine Karte rechts, damit man weiterspielen kann -------------------------------------------
+local eiBild = neu("Frame", bild, {
+	Name = "EiBild", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.42, 0), Size = UDim2.fromOffset(250, 300),
+	BackgroundColor3 = WEISS, Visible = false, ZIndex = 8,
+})
+rund(eiBild, 26)
+rand(eiBild, WEISS, 5)
+skalieren(eiBild)
+local eiGrund = neu("UIGradient", eiBild, { Color = ColorSequence.new(WEISS), Rotation = 90 })
 local eiNr = 0
-eiGeoeffnet.OnClientEvent:Connect(function(eiName: string, tierName: string)
+local function zeigeTier(eiName: string, tierName: string)
 	eiNr += 1
 	local nr = eiNr
-	zeigeFenster(nil)
-	for _, altes in eiMitte:GetChildren() do
+	for _, altes in eiBild:GetChildren() do
 		if altes:IsA("GuiObject") then
 			altes:Destroy()
 		end
 	end
+	local sorte = Eibau.finden(eiName)
+	eiGrund.Color = ColorSequence.new(sorte.Farbe:Lerp(WEISS, 0.45), sorte.Farbe:Lerp(LILA, 0.35))
 	eiBild.Visible = true
 
-	local farbe = PINK
-	for _, ei in Config.Eier do
-		if ei.Name == eiName then
-			farbe = ei.Farbe
-		end
-	end
-	-- ein echtes 3D-Ei mit Punkten
-	local ei = neu("ViewportFrame", eiMitte, {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(210, 220), Size = UDim2.fromOffset(340, 340),
+	local ei = neu("ViewportFrame", eiBild, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(125, 150), Size = UDim2.fromOffset(240, 270),
 		BackgroundTransparency = 1, Ambient = Color3.fromRGB(170, 165, 185), LightColor = WEISS, LightDirection = Vector3.new(-1, -1, 1),
 	})
-	local schale = neu("Part", ei, { Name = "Schale", Size = Vector3.new(3, 4, 3), CFrame = CFrame.new(), Color = farbe, Material = Enum.Material.SmoothPlastic })
-	neu("SpecialMesh", schale, { MeshType = Enum.MeshType.Sphere })
-	for i = 0, 11 do
-		local hoehe = ({ 0.65, -0.7, 1.3, -0.05 })[i % 4 + 1]
-		local weit = 1.5 * math.sqrt(1 - (hoehe / 2) ^ 2) - 0.14
-		local w = i * math.pi / 6
-		neu("Part", ei, {
-			Name = "Punkt", Shape = Enum.PartType.Ball, Size = Vector3.one * (if i % 2 == 0 then 0.5 else 0.7),
-			CFrame = CFrame.new(math.sin(w) * weit, hoehe, math.cos(w) * weit), Color = farbe:Lerp(WEISS, 0.65), Material = Enum.Material.SmoothPlastic,
-		})
-	end
-	local eiKamera = neu("Camera", ei, { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 1, -6.5), Vector3.zero) })
-	ei.CurrentCamera = eiKamera
-	for i = 1, 10 do -- das Ei wackelt immer stärker
-		ei.Rotation = (if i % 2 == 0 then 1 else -1) * i * 2
-		ton(0.8 + i * 0.08)
-		task.wait(0.1)
-	end
-	if nr ~= eiNr then
-		return
+	Eibau.bauen(eiName).Parent = ei
+	local kamera = neu("Camera", ei, { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 1, -8.5), Vector3.new(0, 0.2, 0)) })
+	ei.CurrentCamera = kamera
+	for i = 1, 7 do -- das Ei wackelt immer stärker
+		ei.Rotation = (if i % 2 == 0 then 1 else -1) * i * 3
+		ton(0.8 + i * 0.1)
+		task.wait(0.07)
+		if nr ~= eiNr then
+			return
+		end
 	end
 	ei:Destroy()
 
 	local info = Config.Tiere[tierName]
-	local strahl = Config.SeltenheitFarben[info.Seltenheit]:Lerp(WEISS, 0.35)
-	for i, g in { 330, 270, 210 } do -- Lichtkreise hinter dem Tier
-		local schein = neu("Frame", eiMitte, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(210, 160), Size = UDim2.fromOffset(g, g), BackgroundColor3 = strahl, BackgroundTransparency = 0.9 - i * 0.14 })
-		rund(schein, 165)
+	local strahl = Config.SeltenheitFarben[info.Seltenheit]
+	eiGrund.Color = ColorSequence.new(strahl:Lerp(WEISS, 0.5), strahl:Lerp(LILA, 0.35))
+	for i, g in { 210, 160 } do -- Lichtkreise hinter dem Tier
+		local schein = neu("Frame", eiBild, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(125, 108), Size = UDim2.fromOffset(g, g), BackgroundColor3 = WEISS, BackgroundTransparency = 0.86 - i * 0.14 })
+		rund(schein, 105)
 	end
-	tierBild(eiMitte, tierName, { Position = UDim2.fromOffset(60, 30), Size = UDim2.fromOffset(300, 270) })
-	local nameText = text(eiMitte, tierName .. "!", 50, { Position = UDim2.fromOffset(0, 300), Size = UDim2.fromOffset(420, 56), TextColor3 = WEISS })
-	kontur(nameText, LILA, 4)
-	local zeile = text(eiMitte, info.Seltenheit .. "   +" .. math.round(info.Bonus * 100) .. "% Kaugummi-Kraft", 24, {
-		Position = UDim2.fromOffset(0, 364), Size = UDim2.fromOffset(420, 44), TextColor3 = WEISS,
-		BackgroundTransparency = 0, BackgroundColor3 = Config.SeltenheitFarben[info.Seltenheit],
+	tierBild(eiBild, tierName, { Position = UDim2.fromOffset(25, 4), Size = UDim2.fromOffset(200, 196) })
+	kontur(text(eiBild, tierName .. "!", 30, { Position = UDim2.fromOffset(0, 200), Size = UDim2.fromOffset(250, 40), TextColor3 = WEISS }), LILA, 3)
+	local zeile = text(eiBild, info.Seltenheit .. "  +" .. math.round(info.Bonus * 100) .. "%", 21, {
+		Position = UDim2.fromOffset(28, 246), Size = UDim2.fromOffset(194, 38), TextColor3 = WEISS, BackgroundTransparency = 0, BackgroundColor3 = strahl,
 	})
-	rund(zeile, 22)
+	rund(zeile, 19)
 	rand(zeile, WEISS, 3)
 	ton(2)
 	task.wait(1.6)
 	if nr == eiNr then
 		eiBild.Visible = false
 	end
-end)
+end
 
 -- Tippen ------------------------------------------------------------------------------------------------------
 local function fliegText(inhalt: string, farbe: Color3, groesse: number)
@@ -522,7 +600,7 @@ end
 local letzterTipp = 0
 local function tipp()
 	local jetzt = os.clock()
-	if eiBild.Visible or jetzt - letzterTipp < 1 / Config.MaxTippsProSekunde then
+	if jetzt - letzterTipp < 1 / Config.MaxTippsProSekunde then
 		return
 	end
 	letzterTipp = jetzt
@@ -548,7 +626,26 @@ UserInputService.InputBegan:Connect(function(eingabe, schonBenutzt)
 	end
 end)
 
+local function muenzenFliegen()
+	local ziel = muenze.AbsolutePosition + muenze.AbsoluteSize / 2
+	for i = 1, 10 do
+		local m = neu("Frame", bild, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = GOLD, ZIndex = 15,
+			Position = UDim2.new(0.5, math.random(-130, 130), 0.5, math.random(-90, 90)),
+		})
+		rund(m, 15)
+		rand(m, Color3.fromRGB(205, 130, 20), 3)
+		task.delay(i * 0.04, function()
+			local flug = TweenService:Create(m, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(ziel.X, ziel.Y) })
+			flug.Completed:Connect(function()
+				m:Destroy()
+			end)
+			flug:Play()
+		end)
+	end
+end
 plopp.OnClientEvent:Connect(function(muenzen: number)
+	muenzenFliegen()
 	fliegText("PLOPP! +" .. Config.zahl(muenzen), Color3.fromRGB(255, 215, 60), 42)
 	ton(0.5)
 	ton(1.8)
@@ -569,7 +666,9 @@ local function anzeigeNeu()
 
 	local keinTier = (ich:GetAttribute("TiereDabei") or "") == ""
 	if keinTier and luft >= Config.Eier[1].Preis then
-		hinweis.Text = "Geh in die Arena und öffne ein Ei!"
+		hinweis.Text = "Berühre in der Arena mit der Blase ein Ei!"
+	elseif wert("WeltenOffen") < #Config.Welten and wert("Muenzen") >= Config.Welten[math.max(wert("WeltenOffen"), 1) + 1].Preis then
+		hinweis.Text = "Du kannst dir eine neue Welt kaufen!"
 	elseif luft >= voll then
 		hinweis.Text = "Voll! Ab zur Plopp-Platte oder zu den Eiern!"
 	elseif kaugummi and wert("Muenzen") >= Config.klickPreis(math.max(wert("KlickStufe"), 1)) and wert("KlickStufe") < Config.MaxKlickStufe then
@@ -578,7 +677,21 @@ local function anzeigeNeu()
 		hinweis.Text = "Tippe, um deine Blase aufzublasen!"
 	end
 	ladenNeu()
+	weltenNeu()
 end
+
+-- Himmel passend zur Welt
+local himmelNr = 0
+local function himmelNeu()
+	local nr = math.max(wert("Welt"), 1)
+	if nr ~= himmelNr then
+		himmelNr = nr
+		Himmel.setzen(nr)
+		zeigeFenster(nil)
+	end
+end
+ich:GetAttributeChangedSignal("Welt"):Connect(himmelNeu)
+himmelNeu()
 ich.AttributeChanged:Connect(anzeigeNeu)
 anzeigeNeu()
 
@@ -640,16 +753,118 @@ local function anzeigeWeg(spieler: Player)
 end
 Players.PlayerRemoving:Connect(anzeigeWeg)
 
-local plaetze = { Vector3.new(0, 0, 6), Vector3.new(-4, 0, 4.5), Vector3.new(4, 0, 4.5) }
+local plaetze = { Vector3.new(0, 0, 6), Vector3.new(-4.4, 0, 4.5), Vector3.new(4.4, 0, 4.5) }
+
+-- Eier in der Arena: jeder Spieler sieht seine eigenen --------------------------------------------------------
+type EiInfo = { Id: number, Name: string, Ort: Vector3 }
+type ArenaEi = { Modell: Model, Ring: Part, Ort: Vector3, Preis: number, Schrift: TextLabel, Geboren: number }
+local eier: { [number]: ArenaEi } = {}
+local gesaugt: { { Modell: Model, Start: CFrame, Zeit: number } } = {}
+
+local function neuesEi(info: EiInfo): ArenaEi
+	local sorte = Eibau.finden(info.Name)
+	local modell = Eibau.bauen(info.Name)
+	modell:PivotTo(CFrame.new(info.Ort))
+	modell.Parent = welt
+	local schale = modell.PrimaryPart :: BasePart
+	neu("PointLight", schale, { Color = sorte.Farbe, Range = 10, Brightness = 0.8 })
+	neu("ParticleEmitter", schale, {
+		Color = ColorSequence.new(sorte.Farbe:Lerp(WEISS, 0.5)), Size = NumberSequence.new(0.5, 0), Rate = 4,
+		Lifetime = NumberRange.new(0.8, 1.5), Speed = NumberRange.new(1, 3), SpreadAngle = Vector2.new(180, 180), LightEmission = 0.8,
+	})
+	-- Leuchtring am Boden
+	local ring = neu("Part", welt, {
+		Name = "EiRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 5.6, 5.6), Color = sorte.Farbe, Material = Enum.Material.Neon,
+		CFrame = CFrame.new(info.Ort - Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.35,
+		Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
+	})
+	local schild = neu("BillboardGui", schale, {
+		Name = "EiSchild", Size = UDim2.fromScale(7, 2.6), StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0), MaxDistance = 90, LightInfluence = 0,
+	})
+	local oben_ = text(schild, sorte.Name, 20, { Size = UDim2.fromScale(1, 0.5), TextScaled = true, TextColor3 = WEISS })
+	kontur(oben_, LILA, 2)
+	local unten = text(schild, Config.zahl(sorte.Preis) .. " Luft", 20, { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), TextScaled = true })
+	kontur(unten, LILA, 2)
+	return { Modell = modell, Ring = ring, Ort = info.Ort, Preis = sorte.Preis, Schrift = unten, Geboren = os.clock() }
+end
+
+local function eiWeg(id: number)
+	local e = eier[id]
+	if e then
+		e.Modell:Destroy()
+		e.Ring:Destroy()
+		eier[id] = nil
+	end
+end
+
+eierListe.OnClientEvent:Connect(function(liste: { EiInfo })
+	local da = {}
+	for _, info in liste do
+		da[info.Id] = true
+		if not eier[info.Id] then
+			eier[info.Id] = neuesEi(info)
+		end
+	end
+	for id in table.clone(eier) do
+		if not da[id] then
+			eiWeg(id)
+		end
+	end
+end)
+
+eiGeoeffnet.OnClientEvent:Connect(function(eiName: string, tierName: string, id: number)
+	local e = eier[id]
+	if e then -- die Blase saugt das Ei ein
+		eier[id] = nil
+		e.Ring:Destroy()
+		table.insert(gesaugt, { Modell = e.Modell, Start = e.Modell:GetPivot(), Zeit = os.clock() })
+	end
+	zeigeTier(eiName, tierName)
+end)
+
+local function eierBewegen(zeit: number)
+	local luft = wert("Luft")
+	for id, e in eier do
+		local gross = math.min((zeit - e.Geboren) * 3, 1) -- neue Eier ploppen auf
+		if gross < 1 then
+			e.Modell:ScaleTo(math.max(gross, 0.05))
+		elseif e.Modell:GetScale() ~= 1 then
+			e.Modell:ScaleTo(1)
+		end
+		e.Modell:PivotTo(CFrame.new(e.Ort + Vector3.new(0, math.sin(zeit * 2 + id) * 0.4, 0)) * CFrame.Angles(0, zeit * 0.9 + id, 0))
+		e.Schrift.TextColor3 = if luft >= e.Preis then Color3.fromRGB(130, 255, 130) else Color3.fromRGB(255, 135, 135)
+	end
+	local meine = anzeigen[ich]
+	for i = #gesaugt, 1, -1 do
+		local g = gesaugt[i]
+		local t = (zeit - g.Zeit) / 0.35
+		if t >= 1 or not meine then
+			g.Modell:Destroy()
+			table.remove(gesaugt, i)
+			if meine then
+				meine.Platzen.Color = ColorSequence.new(WEISS)
+				meine.Platzen:Emit(25)
+			end
+		else
+			g.Modell:ScaleTo(1 - t * 0.8)
+			g.Modell:PivotTo(g.Start:Lerp(meine.Blase.CFrame, t * t) * CFrame.Angles(0, t * 9, 0))
+		end
+	end
+end
 
 RunService.RenderStepped:Connect(function(dt: number)
 	local zeit = os.clock()
+	eierBewegen(zeit)
+	local meineFigur = ich.Character
+	local meineWurzel = meineFigur and meineFigur:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local weich = 1 - math.exp(-8 * dt)
 	for _, spieler in Players:GetPlayers() do
 		local figur = spieler.Character
 		local kopf = figur and figur:FindFirstChild("Head") :: BasePart?
 		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not kopf or not wurzel then
+		-- Spieler in anderen Welten muss man nicht zeichnen
+		local weitWeg = meineWurzel and wurzel and (wurzel.Position - meineWurzel.Position).Magnitude > 400
+		if not kopf or not wurzel or weitWeg then
 			anzeigeWeg(spieler)
 			continue
 		end
@@ -664,7 +879,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		local voll = math.max((spieler:GetAttribute("Platz") or 1) :: number, 1)
 		local stufe = (spieler:GetAttribute("KaugummiStufe") or 1) :: number
 		local anteil = math.clamp(luft / voll, 0, 1)
-		local ziel = if luft > 0 then 0.5 + anteil * (2 + 0.45 * stufe) else 0.1
+		local ziel = math.max(Config.blasenGroesse(luft, voll, stufe), 0.1)
 		if anteil >= 1 then
 			ziel += math.sin(zeit * 9) * 0.12 -- volle Blasen zittern
 		end
@@ -712,7 +927,12 @@ RunService.RenderStepped:Connect(function(dt: number)
 			else -- im Stehen schauen sie sich um
 				soll *= CFrame.Angles(0, math.sin(zeit * 1.3 + i * 2) * 0.18, 0)
 			end
-			m:PivotTo(m:GetPivot():Lerp(soll, weich))
+			local jetzt = m:GetPivot()
+			if (jetzt.Position - soll.Position).Magnitude > 60 then
+				m:PivotTo(soll) -- nach einer Reise sofort da sein
+			else
+				m:PivotTo(jetzt:Lerp(soll, weich))
+			end
 		end
 	end
 end)

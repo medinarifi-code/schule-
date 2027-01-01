@@ -5,20 +5,28 @@
 ## So geht das Spiel
 
 1. **Tippen:** Mit jedem Tipp auf den Bildschirm wird deine Kaugummiblase größer.
-2. **Arena:** Geh mit der vollen Blase in die Eier-Arena. Eier kosten Luft aus deiner Blase.
-3. **Tiere:** Aus den Eiern kommen Tiere. Bis zu 3 laufen mit dir mit und machen deinen Kaugummi besser.
-4. **Plopp-Platte:** Hier platzt deine Blase, und du bekommst für die Luft Münzen.
-5. **Laden:** Für Münzen gibt es besseren Kaugummi (größere Blase) und mehr Klick-Power (schneller aufblasen).
+2. **Eier fangen:** In der Arena erscheinen überall Eier. Berühre eins mit deiner Blase, dann wird es eingesaugt und geht von selbst auf. Es kostet Luft. Je größer die Blase, desto weiter reicht sie.
+3. **Nur gute Eier:** Wenn in deine Blase mehr Luft passt, verschwinden die schlechten Eier, und es kommen nur noch gute. Jeder Spieler hat seine eigenen Eier.
+4. **Tiere:** Bis zu 3 Tiere laufen mit dir mit und machen deinen Kaugummi besser.
+5. **Plopp-Platte:** Hier platzt deine Blase, und du bekommst Münzen.
+6. **Laden:** besserer Kaugummi und mehr Klick-Power.
+7. **Welten:** Am Portal hinter dem Start oder mit dem Knopf „Welten“ schaltest du mit Münzen neue Welten frei.
 
-Drin sind 10 Kaugummis, 20 Klick-Stufen, 4 Eier und 17 Tiere.
+| Welt | Preis | Eier |
+|---|---|---|
+| Bonbon-Land | frei | Bonbon, Zucker, Lolli |
+| Dschungel | 5K Münzen | Dschungel, Bananen, Tempel |
+| Eis-Welt | 150K Münzen | Eis, Schnee, Kristall |
+| Galaxie | 3M Münzen | Galaxie, Stern, Kosmos |
+
+Drin sind 4 Welten, 12 Eier, 41 Tiere, 10 Kaugummis und 20 Klick-Stufen.
 
 | | |
 |---|---|
-| ![](bilder/1-blase-aufblasen.jpg) | ![](bilder/2-karte.jpg) |
-| ![](bilder/3-eier-arena.jpg) | ![](bilder/4-ei-geoeffnet.jpg) |
-| ![](bilder/5-laden.jpg) | ![](bilder/6-meine-tiere.jpg) |
-| ![](bilder/7-kaugummi-laden-aussen.jpg) | ![](bilder/8-start.jpg) |
-| ![](bilder/0-ladebildschirm.jpg) | ![](bilder/4a-ei-wackelt.jpg) |
+| ![](bilder/04-ei-fangen.jpg) | ![](bilder/05-ei-geht-auf.jpg) |
+| ![](bilder/02-start.jpg) | ![](bilder/14-dschungel.jpg) |
+| ![](bilder/16-eis-welt.jpg) | ![](bilder/18-galaxie.jpg) |
+| ![](bilder/11-welten.jpg) | ![](bilder/20-alle-tiere.jpg) |
 
 Die Bilder sind Vorschaubilder aus den Spieldaten. In Roblox sieht es etwas anders aus, zum Beispiel bei Licht und Spielfigur.
 
@@ -30,7 +38,7 @@ Du brauchst einen **PC oder Mac**. Auf Handy und Tablet läuft Roblox Studio nic
 2. Die Datei **`KaugummiSimulator.rbxl`** herunterladen und doppelt anklicken.
 3. Oben auf **Play** klicken (oder F5 drücken). Mit **Stop** hörst du wieder auf.
 
-Beim Testen steht dort „Dein Spielstand wird gerade nicht gespeichert“. Das ist normal: Speichern geht erst, wenn das Spiel veröffentlicht ist.
+Beim Testen steht dort „Dein Spielstand wird gerade nicht gespeichert“. Das ist normal: Speichern geht erst, wenn das Spiel veröffentlicht ist. Die bunten Himmel, die Eier und die Menüs siehst du erst, wenn du auf Play drückst.
 
 ## Spiel veröffentlichen
 
@@ -42,20 +50,14 @@ Beim Testen steht dort „Dein Spielstand wird gerade nicht gespeichert“. Das 
 
 Alle Zahlen und Namen stehen an einer Stelle. In Studio rechts im **Explorer**: **ReplicatedStorage → Config** doppelt anklicken.
 
-- **Kaugummi billiger machen:** bei `Kaugummis` die Zahl hinter `Preis` ändern.
+- **Welt billiger machen:** bei `Welten` die Zahl hinter `Preis` ändern.
+- **Mehr Eier in der Arena:** `EierInDerArena` ändern.
 - **Seltene Tiere öfter bekommen:** bei `Eier` die `Chance` ändern. Zusammen müssen es immer 100 sein.
 - **Ein Tier stärker machen:** bei `Tiere` den `Bonus` ändern (0.5 heißt 50 % mehr).
 
 ## Wenn es auf einem alten Handy oder PC ruckelt
 
-Die Welt hat jetzt viele Details und Lichter. Roblox stellt die Grafik meistens von selbst passend ein. Sonst im Spiel im Roblox-Menü unter **Einstellungen** die **Grafikqualität** niedriger stellen.
-
-## Für später
-
-- Neue Welt mit neuen Eiern
-- Wiedergeburt: von vorne anfangen, dafür doppelte Münzen
-- Bestenliste mit der größten Blase
-- Tägliche Belohnung
+Im Spiel im Roblox-Menü unter **Einstellungen** die **Grafikqualität** niedriger stellen.
 
 ## Für Technik-Fans
 
