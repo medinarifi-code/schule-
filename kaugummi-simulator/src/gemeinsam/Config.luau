@@ -7,6 +7,18 @@ Config.MaxTippsProSekunde = 15 -- Schutz gegen Auto-Klicker
 Config.MaxTiereDabei = 3 -- so viele Tiere laufen gleichzeitig mit
 Config.MaxTiereImRucksack = 60
 
+-- GOLDENE TIERE: so viele gleiche werden zu einem goldenen, und so viel besser ist es
+Config.TiereFuerGold = 5
+Config.GoldFaktor = 2
+
+-- TÄGLICHES GESCHENK: so viele volle Blasen ist das Geschenk wert (Tag 1 bis 7).
+-- Am letzten Tag gibt es noch ein Tier dazu.
+Config.Geschenke = { 4, 6, 9, 12, 16, 20, 30 }
+
+function Config.geschenkMuenzen(tag: number, platz: number): number
+	return math.max(100, platz) * Config.Geschenke[tag]
+end
+
 -- KAUGUMMIS
 -- Platz = so viel Luft passt in die Blase, Preis = Münzen im Laden
 Config.Kaugummis = {
@@ -247,6 +259,11 @@ Config.SeltenheitFarben = {
 	["Episch"] = Color3.fromRGB(165, 65, 225),
 	["Legendär"] = Color3.fromRGB(235, 140, 0),
 } :: { [string]: Color3 }
+
+-- So viel bringt ein Tier (goldene bringen mehr)
+function Config.tierBonus(name: string, gold: boolean?): number
+	return Config.Tiere[name].Bonus * (if gold then Config.GoldFaktor else 1)
+end
 
 -- Macht aus 1500 den Text "1.5K"
 function Config.zahl(n: number): string

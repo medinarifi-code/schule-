@@ -11,6 +11,11 @@
 5. **Plopp-Platte:** Hier platzt deine Blase, und du bekommst Münzen.
 6. **Laden:** besserer Kaugummi und mehr Klick-Power.
 7. **Welten:** Am Portal hinter dem Start oder mit dem Knopf „Welten“ schaltest du mit Münzen neue Welten frei.
+8. **🎁 Tägliches Geschenk:** Jeden Tag gibt es Münzen, am 7. Tag auch ein Tier. Verpasst du einen Tag, geht es wieder bei Tag 1 los.
+9. **✨ Goldene Tiere:** Aus 5 gleichen Tieren machst du ein goldenes. Es zählt doppelt. Der Knopf „Gold“ ist bei „Tiere“.
+10. **🏆 Bestenliste:** Auf der Tafel am Start stehen die 10 Spieler, die am meisten Münzen verdient haben.
+
+Ein roter Punkt an einem Knopf heißt: Hier gibt es etwas Neues. Nichts im Spiel kostet echtes Geld.
 
 | Welt | Preis | Eier |
 |---|---|---|
@@ -26,6 +31,9 @@ Drin sind 4 Welten, 12 Eier, 41 Tiere, 10 Kaugummis und 20 Klick-Stufen.
 | ![](bilder/04-ei-fangen.jpg) | ![](bilder/05-ei-geht-auf.jpg) |
 | ![](bilder/02-start.jpg) | ![](bilder/14-dschungel.jpg) |
 | ![](bilder/16-eis-welt.jpg) | ![](bilder/18-galaxie.jpg) |
+| ![](bilder/24-riesenrad.jpg) | ![](bilder/25-wasserfall.jpg) |
+| ![](bilder/26-eisschloss.jpg) | ![](bilder/27-rakete.jpg) |
+| ![](bilder/21-geschenk.jpg) | ![](bilder/22-goldene-tiere.jpg) |
 | ![](bilder/11-welten.jpg) | ![](bilder/20-alle-tiere.jpg) |
 
 Die Bilder sind Vorschaubilder aus den Spieldaten. In Roblox sieht es etwas anders aus, zum Beispiel bei Licht und Spielfigur.
@@ -38,7 +46,9 @@ Du brauchst einen **PC oder Mac**. Auf Handy und Tablet läuft Roblox Studio nic
 2. Die Datei **`KaugummiSimulator.rbxl`** herunterladen und doppelt anklicken.
 3. Oben auf **Play** klicken (oder F5 drücken). Mit **Stop** hörst du wieder auf.
 
-Beim Testen steht dort „Dein Spielstand wird gerade nicht gespeichert“. Das ist normal: Speichern geht erst, wenn das Spiel veröffentlicht ist. Die bunten Himmel, die Eier und die Menüs siehst du erst, wenn du auf Play drückst.
+Beim Testen steht dort „Dein Spielstand wird gerade nicht gespeichert“. Das ist normal: Speichern geht erst, wenn das Spiel veröffentlicht ist. Auch die Bestenliste bleibt bis dahin leer.
+
+**Wichtig:** Berge, Wiesen, Wasser, Himmel, Eier und Menüs siehst du erst, wenn du auf **Play** drückst. Vorher sieht die Karte leer aus. Nach dem Start kann es ein paar Sekunden dauern, bis die ganze Landschaft da ist.
 
 ## Spiel veröffentlichen
 
@@ -53,6 +63,7 @@ Alle Zahlen und Namen stehen an einer Stelle. In Studio rechts im **Explorer**: 
 - **Welt billiger machen:** bei `Welten` die Zahl hinter `Preis` ändern.
 - **Mehr Eier in der Arena:** `EierInDerArena` ändern.
 - **Seltene Tiere öfter bekommen:** bei `Eier` die `Chance` ändern. Zusammen müssen es immer 100 sein.
+- **Größere Geschenke:** bei `Geschenke` die Zahlen ändern.
 - **Ein Tier stärker machen:** bei `Tiere` den `Bonus` ändern (0.5 heißt 50 % mehr).
 
 ## Wenn es auf einem alten Handy oder PC ruckelt

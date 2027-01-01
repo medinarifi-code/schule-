@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Tierbau = require(ReplicatedStorage:WaitForChild("Tierbau"))
 local Eibau = require(ReplicatedStorage:WaitForChild("Eibau"))
 local Himmel = require(ReplicatedStorage:WaitForChild("Himmel"))
+local Effekte = require(ReplicatedStorage:WaitForChild("Effekte"))
 local ereignisse = ReplicatedStorage:WaitForChild("Ereignisse")
 local tippen = ereignisse:WaitForChild("Tippen") :: RemoteEvent
 local kaufen = ereignisse:WaitForChild("Kaufen") :: RemoteEvent
@@ -22,6 +23,7 @@ local plopp = ereignisse:WaitForChild("Plopp") :: RemoteEvent
 local eierListe = ereignisse:WaitForChild("EierListe") :: RemoteEvent
 local weltReise = ereignisse:WaitForChild("WeltReise") :: RemoteEvent
 local weltFenster = ereignisse:WaitForChild("WeltFenster") :: RemoteEvent
+local geschenk = ereignisse:WaitForChild("Geschenk") :: RemoteEvent
 
 local ich = Players.LocalPlayer
 local PINK = Color3.fromRGB(255, 85, 165)
@@ -30,6 +32,7 @@ local GRUEN = Color3.fromRGB(45, 175, 85)
 local ROT = Color3.fromRGB(225, 65, 80)
 local BLAU = Color3.fromRGB(60, 135, 240)
 local GOLD = Color3.fromRGB(255, 200, 60)
+local ORANGE = Color3.fromRGB(255, 150, 40)
 local GRAU = Color3.fromRGB(150, 145, 165)
 local CREME = Color3.fromRGB(255, 244, 250)
 local WEISS = Color3.new(1, 1, 1)
@@ -44,6 +47,8 @@ local bild = Instance.new("ScreenGui")
 bild.Name = "KaugummiOberflaeche"
 bild.ResetOnSpawn = false
 bild.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Effekte.tonAn(bild)
+local ton = Effekte.ton
 
 local function neu(klasse: string, eltern: Instance, werte: { [string]: any }): any
 	local o = Instance.new(klasse) :: any
@@ -80,6 +85,32 @@ local function kontur(o: Instance, farbe: Color3, dicke: number)
 	neu("UIStroke", o, { Color = farbe, Thickness = dicke, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual })
 end
 
+-- Schräge, helle Streifen über einer Fläche
+local STREIFEN = {}
+do
+	for i = 0, 3 do
+		for k, t in { 1, 0.87, 0.87, 1 } do
+			table.insert(STREIFEN, NumberSequenceKeypoint.new(math.min(0.999, i * 0.25 + ({ 0.1, 0.101, 0.22, 0.221 })[k]), t))
+		end
+	end
+	table.insert(STREIFEN, 1, NumberSequenceKeypoint.new(0, 1))
+	table.insert(STREIFEN, NumberSequenceKeypoint.new(1, 1))
+end
+local function streifen(o: GuiObject, radius: number)
+	local f = neu("Frame", o, { Name = "Streifen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WEISS })
+	rund(f, radius)
+	neu("UIGradient", f, { Transparency = NumberSequence.new(STREIFEN), Rotation = 32 })
+end
+-- Schatten unter einem Knopf: ein eigener Rahmen daneben, der hinter dem Knopf liegt
+local function schatten(o: GuiObject, radius: number, tief: number): Frame
+	local f = neu("Frame", o.Parent :: Instance, {
+		Name = "Schatten", AnchorPoint = o.AnchorPoint, Position = o.Position + UDim2.fromOffset(0, tief), Size = o.Size + UDim2.fromOffset(6, 4),
+		BackgroundColor3 = Color3.fromRGB(30, 10, 50), BackgroundTransparency = 0.6, ZIndex = o.ZIndex - 1,
+	})
+	rund(f, radius)
+	return f
+end
+
 local function text(eltern: Instance, inhalt: string, groesse: number, werte: { [string]: any }): TextLabel
 	local alle: { [string]: any } = {
 		BackgroundTransparency = 1, Text = inhalt, TextSize = groesse, Font = SCHRIFT, TextColor3 = LILA,
@@ -106,6 +137,9 @@ local function knopf(eltern: Instance, inhalt: string, groesse: number, farbe: C
 	alle.AutoButtonColor = false
 	local k = neu("TextButton", eltern, alle)
 	rund(k, 14)
+	if (alle.Size :: UDim2).Y.Offset >= 40 then
+		streifen(k, 14)
+	end
 	verlauf(k, KNOPF_FORM, 90)
 	kontur(k, LILA, math.max(1.2, groesse / 14))
 	local normal = alle.Size :: UDim2
@@ -118,13 +152,18 @@ local function knopf(eltern: Instance, inhalt: string, groesse: number, farbe: C
 	end
 	k.MouseEnter:Connect(gross(1.05))
 	k.MouseLeave:Connect(gross(1))
-	k.MouseButton1Down:Connect(gross(0.94))
-	k.MouseButton1Up:Connect(gross(1))
+	k.MouseButton1Down:Connect(gross(0.9))
+	k.MouseButton1Up:Connect(function() -- kurz wackeln, wenn man loslässt
+		gross(1)()
+		k.Rotation = -4
+		TweenService:Create(k, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+	end)
 	return k
 end
 
 -- Alles wird auf kleinen Handys automatisch kleiner
 local skalen: { UIScale } = {}
+local fensterGroesse = 1
 local function skalieren(o: Instance)
 	table.insert(skalen, neu("UIScale", o, {}))
 end
@@ -138,18 +177,7 @@ local function groesseAnpassen()
 	for _, skala in skalen do
 		skala.Scale = s
 	end
-end
-
-local function ton(hoehe: number)
-	local s = Instance.new("Sound")
-	s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-	s.Volume = 0.25
-	s.PlaybackSpeed = hoehe
-	s.Parent = bild
-	s:Play()
-	task.delay(2, function()
-		s:Destroy()
-	end)
+	fensterGroesse = s
 end
 
 -- Oben: Balken für die Blase --------------------------------------------------------
@@ -183,10 +211,12 @@ rund(hinweis, 16)
 -- Links: Münzen und Knöpfe --------------------------------------------------------------
 local links = neu("Frame", bild, {
 	Name = "Links", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.4, 0),
-	Size = UDim2.fromOffset(194, 270), BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(200, 280), BackgroundTransparency = 1,
 })
 skalieren(links)
-local muenzFeld = neu("Frame", links, { Size = UDim2.fromOffset(190, 54), BackgroundColor3 = Color3.fromRGB(44, 26, 66), BackgroundTransparency = 0.1 })
+local muenzFeld = neu("Frame", links, { Size = UDim2.fromOffset(196, 56), BackgroundColor3 = Color3.fromRGB(70, 38, 104) })
+verlauf(muenzFeld, ColorSequence.new(WEISS, Color3.fromRGB(150, 130, 170)), 90)
+schatten(muenzFeld, 28, 7)
 rund(muenzFeld, 27)
 rand(muenzFeld, GOLD, 3)
 local muenze = neu("Frame", muenzFeld, { Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = GOLD })
@@ -196,27 +226,44 @@ verlauf(muenze, ColorSequence.new(WEISS, Color3.fromRGB(235, 190, 150)), 60)
 local praegung = neu("Frame", muenze, { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromRGB(255, 226, 130) })
 rund(praegung, 11)
 rand(praegung, Color3.fromRGB(225, 155, 35), 2)
-local muenzText = text(muenzFeld, "0", 26, { Position = UDim2.fromOffset(60, 0), Size = UDim2.fromOffset(120, 54), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = WEISS })
-local function iconKnopf(name: string, zeichen: string, farbe: Color3, x: number, y: number): TextButton
-	local k = knopf(links, name, 20, farbe, {
-		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(90, 90), TextYAlignment = Enum.TextYAlignment.Bottom,
+local muenzText = text(muenzFeld, "0", 31, { Position = UDim2.fromOffset(60, 0), Size = UDim2.fromOffset(120, 54), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 226, 110) })
+kontur(muenzText, LILA, 2.5)
+-- Runder roter Punkt: hier gibt es etwas Neues
+local function punkt(eltern: Instance): Frame
+	local p = neu("Frame", eltern, { Name = "Punkt", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(86, 6), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromRGB(255, 50, 70), Visible = false, ZIndex = 5 })
+	rund(p, 15)
+	rand(p, WEISS, 3)
+	text(p, "!", 23, { Size = UDim2.fromScale(1, 1), TextColor3 = WEISS, ZIndex = 6 })
+	return p
+end
+local function iconKnopf(name: string, zeichen: string, farbe: Color3, x: number, y: number): (TextButton, Frame)
+	local k = knopf(links, name, 21, farbe, {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(92, 92), TextYAlignment = Enum.TextYAlignment.Bottom,
 	})
 	rand(k, WEISS, 4)
-	local glanz = neu("Frame", k, { Position = UDim2.fromOffset(9, 6), Size = UDim2.fromOffset(72, 22), BackgroundColor3 = WEISS, BackgroundTransparency = 0.75 })
-	rund(glanz, 11)
-	text(k, zeichen, 46, { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(90, 58), TextColor3 = WEISS, ZIndex = 2 })
-	return k
+	schatten(k, 18, 7)
+	local schein = neu("Frame", k, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(46, 34), Size = UDim2.fromOffset(64, 64), BackgroundColor3 = WEISS, BackgroundTransparency = 0.72 })
+	rund(schein, 32)
+	local glanz = neu("Frame", k, { Position = UDim2.fromOffset(9, 5), Size = UDim2.fromOffset(74, 14), BackgroundColor3 = WEISS, BackgroundTransparency = 0.7 })
+	rund(glanz, 7)
+	text(k, zeichen, 52, { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(92, 62), TextColor3 = WEISS, ZIndex = 2 })
+	return k, punkt(k)
 end
-local ladenKnopf = iconKnopf("Laden", "🛒", GRUEN, 0, 72)
-local tiereKnopf = iconKnopf("Tiere", "🐾", BLAU, 102, 72)
-local weltenKnopf = iconKnopf("Welten", "🌍", Color3.fromRGB(255, 150, 40), 0, 176)
+local ladenKnopf, ladenPunkt = iconKnopf("Laden", "🛒", GRUEN, 0, 76)
+local tiereKnopf, tierePunkt = iconKnopf("Tiere", "🐾", BLAU, 104, 76)
+local weltenKnopf, weltenPunkt = iconKnopf("Welten", "🌍", ORANGE, 0, 182)
+local geschenkKnopf, geschenkPunkt = iconKnopf("Geschenk", "🎁", PINK, 104, 182)
 
 -- Unten: der große Tipp-Knopf -----------------------------------------------------------
-local tippKnopf = knopf(bild, "TIPPEN!", 32, PINK, {
-	Name = "TippKnopf", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(240, 96),
+local tippKnopf = knopf(bild, "TIPPEN!", 40, PINK, {
+	Name = "TippKnopf", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(280, 104),
 })
-rand(tippKnopf, WEISS, 4)
+rand(tippKnopf, WEISS, 5)
+local tippSchatten = schatten(tippKnopf, 20, 9)
+local tippGlanz = neu("Frame", tippKnopf, { Position = UDim2.fromOffset(14, 7), Size = UDim2.fromOffset(252, 20), BackgroundColor3 = WEISS, BackgroundTransparency = 0.68 })
+rund(tippGlanz, 10)
 skalieren(tippKnopf)
+skalieren(tippSchatten)
 
 -- Meldungen ---------------------------------------------------------------------------------
 local meldungText = text(bild, "", 24, {
@@ -233,7 +280,11 @@ local function zeigeMeldung(inhalt: string, gut: boolean)
 	meldungText.Text = inhalt
 	meldungText.BackgroundColor3 = if gut then GRUEN else ROT
 	meldungText.Visible = true
-	ton(if gut then 1.5 else 0.6)
+	if gut then
+		Effekte.melodie("Kaufen")
+	else
+		ton(0.6)
+	end
 	task.delay(2.5, function()
 		if nr == meldungNr then
 			meldungText.Visible = false
@@ -252,8 +303,12 @@ local function zeigeFenster(f: Frame?)
 	offenesFenster = f
 	if f then
 		f.Visible = true
-		f.Position = UDim2.fromScale(0.5, 0.56)
-		TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+		local skala = f:FindFirstChildOfClass("UIScale")
+		if skala then -- springt auf
+			skala.Scale = fensterGroesse * 0.6
+			TweenService:Create(skala, TweenInfo.new(0.32, Enum.EasingStyle.Back), { Scale = fensterGroesse }):Play()
+		end
+		ton(1.3, 0.15)
 		if f.Name == "Rucksack" and rucksackBauen then
 			rucksackBauen()
 		end
@@ -269,7 +324,7 @@ local function fenster(name: string, titel: string, zeichen: string): Frame
 		BackgroundColor3 = CREME, Visible = false, ZIndex = 10, Active = true,
 	})
 	rund(f, 24)
-	rand(f, WEISS, 5)
+	rand(f, WEISS, 7)
 	skalieren(f)
 	verlauf(f, ColorSequence.new(WEISS, Color3.fromRGB(226, 212, 244)), 90)
 	-- Kopfleiste mit Farbverlauf (oben rund, unten gerade)
@@ -277,6 +332,7 @@ local function fenster(name: string, titel: string, zeichen: string): Frame
 	local kopf = neu("Frame", f, { Size = UDim2.fromOffset(760, 66), BackgroundColor3 = WEISS })
 	rund(kopf, 24)
 	verlauf(kopf, leistenFarbe, 0)
+	streifen(kopf, 24)
 	verlauf(neu("Frame", f, { Position = UDim2.fromOffset(0, 34), Size = UDim2.fromOffset(760, 32), BackgroundColor3 = WEISS }), leistenFarbe, 0)
 	text(f, zeichen, 34, { Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(50, 50), TextColor3 = WEISS })
 	local t = text(f, titel, 34, { Position = UDim2.fromOffset(76, 8), Size = UDim2.fromOffset(380, 50), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = WEISS })
@@ -360,16 +416,16 @@ local function ladenNeu()
 end
 
 -- Ein Tier als 3D-Bild in der Oberfläche
-local function tierBild(eltern: Instance, name: string, werte: { [string]: any }): ViewportFrame
+local function tierBild(eltern: Instance, name: string, werte: { [string]: any }, gold: boolean?): ViewportFrame
 	local v = neu("ViewportFrame", eltern, werte)
 	v.BackgroundTransparency = 1
 	v.Ambient = Color3.fromRGB(190, 190, 200)
 	v.LightColor = WEISS
 	v.LightDirection = Vector3.new(-1, -1, 1)
-	Tierbau.bauen(name).Parent = v
+	Tierbau.bauen(name, gold).Parent = v
 	local kamera = Instance.new("Camera")
 	kamera.FieldOfView = 40
-	kamera.CFrame = CFrame.lookAt(Vector3.new(3.4, 3.4, -7), Vector3.new(0, 1.75, 0))
+	kamera.CFrame = CFrame.lookAt(Vector3.new(3.2, 3.6, -7.4), Vector3.new(0, 1.95, 0))
 	kamera.Parent = v
 	v.CurrentCamera = kamera
 	return v
@@ -402,7 +458,7 @@ local tierFeld = neu("ScrollingFrame", rucksack, {
 })
 local leerText = text(rucksack, "Noch keine Tiere. Fang ein Ei in der Arena!", 24, { Position = UDim2.fromOffset(24, 220), Size = UDim2.fromOffset(712, 40) })
 
-type Tier = { Id: number, Name: string, Dabei: boolean }
+type Tier = { Id: number, Name: string, Dabei: boolean, Gold: boolean? }
 local meineTiere: { Tier } = {}
 local function rucksackNeu()
 	local tiere = meineTiere
@@ -413,49 +469,86 @@ local function rucksackNeu()
 		if a.Dabei ~= b.Dabei then
 			return a.Dabei
 		end
-		local ba, bb = Config.Tiere[a.Name].Bonus, Config.Tiere[b.Name].Bonus
+		local ba, bb = Config.tierBonus(a.Name, a.Gold), Config.tierBonus(b.Name, b.Gold)
 		if ba ~= bb then
 			return ba > bb
 		end
 		return a.Id < b.Id
 	end)
+	local gleiche: { [string]: number } = {} -- wie viele gleiche gibt es schon?
+	for _, tier in tiere do
+		if not tier.Gold then
+			gleiche[tier.Name] = (gleiche[tier.Name] or 0) + 1
+		end
+	end
 	for i, tier in tiere do
 		local info = Config.Tiere[tier.Name]
+		local farbe = if tier.Gold then GOLD else Config.SeltenheitFarben[info.Seltenheit]
 		local spalte, reihe = (i - 1) % 4, (i - 1) // 4
-		local karte = neu("Frame", tierFeld, { Position = UDim2.fromOffset(4 + spalte * 176, 4 + reihe * 232), Size = UDim2.fromOffset(166, 222), BackgroundColor3 = WEISS })
-		rund(karte, 16)
-		rand(karte, if tier.Dabei then GRUEN else Color3.fromRGB(225, 215, 230), 3)
-		local buehne = neu("Frame", karte, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(150, 96), BackgroundColor3 = Config.SeltenheitFarben[info.Seltenheit]:Lerp(WEISS, 0.55) })
-		rund(buehne, 12)
-		verlauf(buehne, ColorSequence.new(WEISS, Color3.fromRGB(205, 200, 222)), 90)
-		tierBild(karte, tier.Name, { Position = UDim2.fromOffset(23, 2), Size = UDim2.fromOffset(120, 104) })
-		text(karte, tier.Name, 20, { Position = UDim2.fromOffset(0, 104), Size = UDim2.fromOffset(166, 24) })
-		text(karte, info.Seltenheit .. "  +" .. math.round(info.Bonus * 100) .. "%", 16, {
-			Position = UDim2.fromOffset(0, 128), Size = UDim2.fromOffset(166, 20), TextColor3 = Config.SeltenheitFarben[info.Seltenheit],
+		local karte = neu("Frame", tierFeld, { Position = UDim2.fromOffset(6 + spalte * 176, 6 + reihe * 266), Size = UDim2.fromOffset(164, 254), BackgroundColor3 = farbe:Lerp(WEISS, 0.25) })
+		rund(karte, 18)
+		rand(karte, if tier.Dabei then Color3.fromRGB(70, 225, 110) else WEISS, 5)
+		verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(165, 150, 190)), 90)
+		streifen(karte, 18)
+		local schein = neu("Frame", karte, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(82, 62), Size = UDim2.fromOffset(108, 108), BackgroundColor3 = WEISS, BackgroundTransparency = 0.6 })
+		rund(schein, 54)
+		tierBild(karte, tier.Name, { Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(136, 122) }, tier.Gold)
+		if tier.Gold then
+			text(karte, "✨", 28, { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(34, 34) })
+		end
+		kontur(text(karte, tier.Name, 21, { Position = UDim2.fromOffset(0, 116), Size = UDim2.fromOffset(164, 26), TextColor3 = WEISS }), LILA, 2.5)
+		local zeile = text(karte, (if tier.Gold then "Gold" else info.Seltenheit) .. "  +" .. math.round(Config.tierBonus(tier.Name, tier.Gold) * 100) .. "%", 16, {
+			Position = UDim2.fromOffset(14, 144), Size = UDim2.fromOffset(136, 24), TextColor3 = WEISS, BackgroundTransparency = 0, BackgroundColor3 = farbe:Lerp(LILA, 0.35),
 		})
-		local b = knopf(karte, if tier.Dabei then "Dabei" else "Mitnehmen", 18, if tier.Dabei then GRUEN else BLAU, { Position = UDim2.fromOffset(10, 154), Size = UDim2.fromOffset(146, 30) })
+		rund(zeile, 12)
+		local b = knopf(karte, if tier.Dabei then "Dabei" else "Mitnehmen", 18, if tier.Dabei then GRUEN else BLAU, { Position = UDim2.fromOffset(10, 174), Size = UDim2.fromOffset(144, 32) })
 		b.Activated:Connect(function()
 			tierAktion:FireServer("Umschalten", tier.Id)
 		end)
-		local frei = neu("TextButton", karte, {
-			Position = UDim2.fromOffset(10, 188), Size = UDim2.fromOffset(146, 28), BackgroundTransparency = 1,
-			Text = "Freilassen", TextSize = 16, Font = SCHRIFT, TextColor3 = ROT,
-		})
+
+		-- Fünf gleiche Tiere werden zu einem goldenen
+		local genug = (gleiche[tier.Name] or 0) >= Config.TiereFuerGold
+		if not tier.Gold and genug then
+			local g = knopf(karte, "✨ Gold", 17, ORANGE, { Name = "GoldKnopf", Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(84, 32) })
+			local fragen = false
+			g.Activated:Connect(function()
+				if fragen then
+					tierAktion:FireServer("Gold", tier.Id)
+				else
+					fragen = true
+					g.Text = Config.TiereFuerGold .. " ➜ 1?"
+				end
+			end)
+		elseif not tier.Gold then
+			text(karte, "✨ " .. gleiche[tier.Name] .. "/" .. Config.TiereFuerGold, 17, { Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(80, 32), TextColor3 = WEISS })
+		end
+		local frei = knopf(karte, "Weg", 16, ROT, { Position = UDim2.fromOffset(100, 212), Size = UDim2.fromOffset(54, 32) })
 		local sicher = false
 		frei.Activated:Connect(function()
 			if sicher then
 				tierAktion:FireServer("Freilassen", tier.Id)
 			else
 				sicher = true
-				frei.Text = "Wirklich? Nochmal!"
+				frei.Text = "Sicher?"
+				frei.TextSize = 13
 			end
 		end)
 	end
-	tierFeld.CanvasSize = UDim2.fromOffset(0, math.ceil(#tiere / 4) * 232 + 8)
+	tierFeld.CanvasSize = UDim2.fromOffset(0, math.ceil(#tiere / 4) * 266 + 10)
 end
 rucksackBauen = rucksackNeu
 tierListe.OnClientEvent:Connect(function(tiere: { Tier })
 	meineTiere = tiere
+	local anzahl: { [string]: number } = {}
+	tierePunkt.Visible = false
+	for _, tier in tiere do
+		if not tier.Gold then
+			anzahl[tier.Name] = (anzahl[tier.Name] or 0) + 1
+			if anzahl[tier.Name] >= Config.TiereFuerGold then
+				tierePunkt.Visible = true -- man kann ein goldenes Tier machen
+			end
+		end
+	end
 	if rucksack.Visible then -- sonst erst beim Öffnen bauen, das spart Leistung
 		rucksackNeu()
 	end
@@ -469,6 +562,7 @@ for nr, welt in Config.Welten do
 	rund(karte, 20)
 	rand(karte, WEISS, 4)
 	verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(150, 130, 180)), 90)
+	streifen(karte, 20)
 	local kreis = neu("Frame", karte, { Position = UDim2.fromOffset(22, 22), Size = UDim2.fromOffset(130, 130), BackgroundColor3 = WEISS, BackgroundTransparency = 0.65 })
 	rund(kreis, 65)
 	text(karte, welt.Zeichen, 84, { Position = UDim2.fromOffset(0, 22), Size = UDim2.fromOffset(174, 130), TextColor3 = WEISS })
@@ -511,6 +605,52 @@ weltFenster.OnClientEvent:Connect(function()
 	zeigeFenster(weltenBild)
 end)
 
+-- Tägliches Geschenk -----------------------------------------------------------------------------------
+local geschenkBild = fenster("Geschenk", "Tägliches Geschenk", "🎁")
+type Tag = { Karte: Frame, Rand: UIStroke, Menge: TextLabel, Haken: TextLabel }
+local tage: { Tag } = {}
+for tag in Config.Geschenke do
+	local letzter = tag == #Config.Geschenke
+	local spalte, reihe = (tag - 1) % 4, (tag - 1) // 4
+	local karte = neu("Frame", geschenkBild, {
+		Position = UDim2.fromOffset(24 + spalte * 180, 84 + reihe * 154), Size = UDim2.fromOffset(if letzter then 352 else 172, 144),
+		BackgroundColor3 = if letzter then Color3.fromRGB(165, 95, 240) else Color3.fromRGB(110, 190, 255),
+	})
+	rund(karte, 18)
+	local r_ = neu("UIStroke", karte, { Color = WEISS, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(175, 160, 205)), 90)
+	streifen(karte, 18)
+	local mitte = if letzter then 352 else 172
+	kontur(text(karte, "Tag " .. tag, 20, { Position = UDim2.fromOffset(0, 6), Size = UDim2.fromOffset(mitte, 26), TextColor3 = WEISS }), LILA, 2)
+	text(karte, if letzter then "🪙 + 🥚" else (if tag >= 5 then "💰" else "🪙"), 52, { Position = UDim2.fromOffset(0, 32), Size = UDim2.fromOffset(mitte, 66), TextColor3 = WEISS })
+	local menge = text(karte, "", 21, { Position = UDim2.fromOffset(0, 104), Size = UDim2.fromOffset(mitte, 30), TextColor3 = Color3.fromRGB(255, 232, 120) })
+	kontur(menge, LILA, 2.5)
+	local haken = text(karte, "✅", 46, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(60, 60), Visible = false, ZIndex = 4 })
+	tage[tag] = { Karte = karte, Rand = r_, Menge = menge, Haken = haken }
+end
+local holKnopf = knopf(geschenkBild, "Abholen!", 30, GRUEN, { Name = "Abholen", Position = UDim2.fromOffset(240, 400), Size = UDim2.fromOffset(280, 76) })
+rand(holKnopf, WEISS, 4)
+holKnopf.Activated:Connect(function()
+	geschenk:FireServer()
+end)
+local function geschenkNeu()
+	local heute, da = math.max(wert("GeschenkTag"), 1), ich:GetAttribute("GeschenkDa") == true
+	for tag, t in tage do
+		-- Nach Tag 7 fängt es wieder bei 1 an: dann sind bis morgen alle abgehakt
+		local fertig = tag < heute or (heute == 1 and not da)
+		t.Haken.Visible = fertig
+		t.Menge.Text = "+" .. Config.zahl(Config.geschenkMuenzen(tag, wert("Platz"))) .. (if tag == #tage then " + Tier" else "")
+		t.Rand.Color = if tag == heute and da then GOLD else WEISS
+		t.Rand.Thickness = if tag == heute and da then 7 else 4
+	end
+	holKnopf.Text = if da then "Abholen!" else "Morgen wieder!"
+	holKnopf.BackgroundColor3 = if da then GRUEN else GRAU
+	geschenkPunkt.Visible = da
+end
+geschenkKnopf.Activated:Connect(function()
+	zeigeFenster(if offenesFenster == geschenkBild then nil else geschenkBild)
+end)
+
 ladenKnopf.Activated:Connect(function()
 	zeigeFenster(if offenesFenster == laden then nil else laden)
 end)
@@ -526,14 +666,18 @@ end)
 -- Ei öffnen: kleine Karte rechts, damit man weiterspielen kann -------------------------------------------
 local eiBild = neu("Frame", bild, {
 	Name = "EiBild", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.42, 0), Size = UDim2.fromOffset(250, 300),
-	BackgroundColor3 = WEISS, Visible = false, ZIndex = 8,
+	BackgroundColor3 = WEISS, Visible = false, ZIndex = 8, ClipsDescendants = true,
 })
 rund(eiBild, 26)
-rand(eiBild, WEISS, 5)
+rand(eiBild, WEISS, 7)
 skalieren(eiBild)
+-- Großer Schriftzug, wenn ein legendäres Tier kommt
+local jubel = text(bild, "LEGENDÄR!", 84, { Name = "Jubel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(700, 110), TextColor3 = Color3.fromRGB(255, 205, 50), Visible = false, ZIndex = 17 })
+kontur(jubel, LILA, 6)
+skalieren(jubel)
 local eiGrund = neu("UIGradient", eiBild, { Color = ColorSequence.new(WEISS), Rotation = 90 })
 local eiNr = 0
-local function zeigeTier(eiName: string, tierName: string)
+local function zeigeTier(eiName: string, tierName: string, gleich: boolean?)
 	eiNr += 1
 	local nr = eiNr
 	for _, altes in eiBild:GetChildren() do
@@ -552,32 +696,54 @@ local function zeigeTier(eiName: string, tierName: string)
 	Eibau.bauen(eiName).Parent = ei
 	local kamera = neu("Camera", ei, { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 1, -8.5), Vector3.new(0, 0.2, 0)) })
 	ei.CurrentCamera = kamera
-	for i = 1, 7 do -- das Ei wackelt immer stärker
+	for i = 1, if gleich then 0 else 7 do -- das Ei wackelt immer stärker und bekommt Risse
 		ei.Rotation = (if i % 2 == 0 then 1 else -1) * i * 3
+		if i >= 3 then
+			local riss = neu("Frame", eiBild, {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(70 + i * 16, 140 + (i % 2) * 14), Size = UDim2.fromOffset(25, 5),
+				Rotation = if i % 2 == 0 then 42 else -42, BackgroundColor3 = WEISS, ZIndex = 3,
+			})
+			rund(riss, 3)
+			rand(riss, sorte.Farbe:Lerp(LILA, 0.55), 2)
+			riss.Name = "Riss"
+		end
 		ton(0.8 + i * 0.1)
 		task.wait(0.07)
 		if nr ~= eiNr then
 			return
 		end
 	end
-	ei:Destroy()
+	for _, altes in eiBild:GetChildren() do
+		if altes:IsA("GuiObject") then
+			altes:Destroy()
+		end
+	end
 
 	local info = Config.Tiere[tierName]
 	local strahl = Config.SeltenheitFarben[info.Seltenheit]
 	eiGrund.Color = ColorSequence.new(strahl:Lerp(WEISS, 0.5), strahl:Lerp(LILA, 0.35))
-	for i, g in { 210, 160 } do -- Lichtkreise hinter dem Tier
-		local schein = neu("Frame", eiBild, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(125, 108), Size = UDim2.fromOffset(g, g), BackgroundColor3 = WEISS, BackgroundTransparency = 0.86 - i * 0.14 })
-		rund(schein, 105)
+	Effekte.strahlen(eiBild, 125, 108, 460, strahl:Lerp(WEISS, 0.75))
+	local schein = neu("Frame", eiBild, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(125, 108), Size = UDim2.fromOffset(170, 170), BackgroundColor3 = WEISS, BackgroundTransparency = 0.5 })
+	rund(schein, 85)
+	local tierV = tierBild(eiBild, tierName, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(125, 106), Size = UDim2.fromOffset(90, 90) })
+	TweenService:Create(tierV, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(214, 206) }):Play()
+	Effekte.konfetti(eiBild, 0.5, 0.36, 130, 18, strahl)
+	Effekte.melodie(info.Seltenheit)
+	local legende = info.Seltenheit == "Legendär"
+	if legende then -- der ganze Bildschirm feiert
+		jubel.Visible = true
+		jubel.Rotation = -8
+		TweenService:Create(jubel, TweenInfo.new(0.7, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+		Effekte.konfetti(bild, 0.5, 0.4, 520, 60, GOLD)
 	end
-	tierBild(eiBild, tierName, { Position = UDim2.fromOffset(25, 4), Size = UDim2.fromOffset(200, 196) })
 	kontur(text(eiBild, tierName .. "!", 30, { Position = UDim2.fromOffset(0, 200), Size = UDim2.fromOffset(250, 40), TextColor3 = WEISS }), LILA, 3)
 	local zeile = text(eiBild, info.Seltenheit .. "  +" .. math.round(info.Bonus * 100) .. "%", 21, {
 		Position = UDim2.fromOffset(28, 246), Size = UDim2.fromOffset(194, 38), TextColor3 = WEISS, BackgroundTransparency = 0, BackgroundColor3 = strahl,
 	})
 	rund(zeile, 19)
 	rand(zeile, WEISS, 3)
-	ton(2)
-	task.wait(1.6)
+	task.wait(if legende then 2.4 else 1.6)
+	jubel.Visible = false
 	if nr == eiNr then
 		eiBild.Visible = false
 	end
@@ -647,8 +813,19 @@ end
 plopp.OnClientEvent:Connect(function(muenzen: number)
 	muenzenFliegen()
 	fliegText("PLOPP! +" .. Config.zahl(muenzen), Color3.fromRGB(255, 215, 60), 42)
-	ton(0.5)
-	ton(1.8)
+	Effekte.melodie("Plopp")
+	Effekte.konfetti(bild, 0.5, 0.5, 260, 24, Config.Kaugummis[math.max(wert("KaugummiStufe"), 1)].Farbe)
+	muenzFeld.Rotation = 5
+	TweenService:Create(muenzFeld, TweenInfo.new(0.9, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+end)
+geschenk.OnClientEvent:Connect(function(_: number, muenzen: number, tierName: string?)
+	muenzenFliegen()
+	fliegText("GESCHENK! +" .. Config.zahl(muenzen), Color3.fromRGB(255, 215, 60), 42)
+	Effekte.melodie("Geschenk")
+	Effekte.konfetti(bild, 0.5, 0.45, 420, 50, GOLD)
+	if tierName then
+		zeigeTier(Config.Eier[1].Name, tierName, true)
+	end
 end)
 meldung.OnClientEvent:Connect(zeigeMeldung)
 
@@ -678,6 +855,11 @@ local function anzeigeNeu()
 	end
 	ladenNeu()
 	weltenNeu()
+	geschenkNeu()
+	local geld, naechster, offen = wert("Muenzen"), Config.Kaugummis[wert("KaugummiStufe") + 1], math.max(wert("WeltenOffen"), 1)
+	local stufe = math.max(wert("KlickStufe"), 1)
+	ladenPunkt.Visible = naechster ~= nil and geld >= naechster.Preis or stufe < Config.MaxKlickStufe and geld >= Config.klickPreis(stufe)
+	weltenPunkt.Visible = offen < #Config.Welten and geld >= Config.Welten[offen + 1].Preis
 end
 
 -- Himmel passend zur Welt
@@ -685,8 +867,12 @@ local himmelNr = 0
 local function himmelNeu()
 	local nr = math.max(wert("Welt"), 1)
 	if nr ~= himmelNr then
+		if himmelNr > 0 then
+			Effekte.melodie("Reise")
+		end
 		himmelNr = nr
 		Himmel.setzen(nr)
+		Effekte.weltSetzen(nr)
 		zeigeFenster(nil)
 	end
 end
@@ -700,7 +886,7 @@ local welt = Instance.new("Folder")
 welt.Name = "BlasenUndTiere"
 welt.Parent = workspace
 
-type Anzeige = { Blase: Part, Glanz: { Part }, Platzen: ParticleEmitter, Luft: number, Groesse: number, Tiere: { Model }, Liste: string }
+type Anzeige = { Blase: Part, Glanz: { Part }, Platzen: ParticleEmitter, Luft: number, Groesse: number, Stoss: number, Tiere: { Model }, Lider: { { BasePart } }, Liste: string }
 local anzeigen: { [Player]: Anzeige } = {}
 
 local function neueAnzeige(): Anzeige
@@ -735,7 +921,7 @@ local function neueAnzeige(): Anzeige
 	platzen.SpreadAngle = Vector2.new(180, 180)
 	platzen.LightEmission = 0.5
 	platzen.Parent = b
-	return { Glanz = glanz, Platzen = platzen, Luft = 0, Blase = b, Groesse = 0.1, Tiere = {}, Liste = "" }
+	return { Glanz = glanz, Platzen = platzen, Luft = 0, Blase = b, Groesse = 0.1, Stoss = 0, Tiere = {}, Lider = {}, Liste = "" }
 end
 
 local function anzeigeWeg(spieler: Player)
@@ -857,6 +1043,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 	eierBewegen(zeit)
 	local meineFigur = ich.Character
 	local meineWurzel = meineFigur and meineFigur:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local auge = workspace.CurrentCamera
+	Effekte.bewegen(zeit, meineWurzel, if auge then auge.CFrame.Position else Vector3.zero)
+	if geschenkPunkt.Visible then -- das Geschenk wackelt, bis man es abholt
+		geschenkKnopf.Rotation = if zeit % 2 < 0.6 then math.sin(zeit * 30) * 6 else 0
+	end
 	local weich = 1 - math.exp(-8 * dt)
 	for _, spieler in Players:GetPlayers() do
 		local figur = spieler.Character
@@ -885,8 +1076,10 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 		a.Groesse += (ziel - a.Groesse) * weich
 		a.Blase.Transparency = if luft > 0 then 0.25 else 1
-		a.Blase.Color = Config.Kaugummis[stufe].Farbe
-		a.Blase.Size = Vector3.one * a.Groesse
+		local kaugummiFarbe = Config.Kaugummis[stufe].Farbe
+		a.Blase.Color = kaugummiFarbe:Lerp(WEISS, 0.14 + math.sin(zeit * 2.2) * 0.12) -- schimmert
+		local dicke = a.Groesse * (1 + math.sin(zeit * 26) * 0.07 * a.Stoss)
+		a.Blase.Size = Vector3.one * dicke
 		a.Blase.CFrame = kopf.CFrame * CFrame.new(0, -0.25, -(kopf.Size.Z / 2 + a.Groesse / 2 - 0.05))
 		for i, g in a.Glanz do
 			local richtung = if i == 1 then Vector3.new(-0.5, 0.66, 0.5) else Vector3.new(0.45, 0.7, 0.5)
@@ -898,6 +1091,10 @@ RunService.RenderStepped:Connect(function(dt: number)
 			a.Platzen.Color = ColorSequence.new(a.Blase.Color)
 			a.Platzen:Emit(45)
 		end
+		if luft > a.Luft then
+			a.Stoss = 1 -- beim Tippen wackelt die Blase
+		end
+		a.Stoss = math.max(0, a.Stoss - dt * 3)
 		a.Luft = luft
 
 		-- Tiere laufen hinterher
@@ -907,18 +1104,30 @@ RunService.RenderStepped:Connect(function(dt: number)
 			for _, m in a.Tiere do
 				m:Destroy()
 			end
-			a.Tiere = {}
+			a.Tiere, a.Lider = {}, {}
 			if namen ~= "" then
 				for i, name in string.split(namen, ",") do
-					local m = Tierbau.bauen(name)
+					local gold = string.sub(name, 1, 1) == "*" -- ein Stern davor heißt golden
+					local m = Tierbau.bauen(if gold then string.sub(name, 2) else name, gold)
 					m:PivotTo(wurzel.CFrame * CFrame.new(plaetze[i] or Vector3.new(0, 0, 8)))
 					m.Parent = welt
 					table.insert(a.Tiere, m)
+					local lider: { BasePart } = {}
+					for _, p in m:GetChildren() do
+						if p.Name == "Lid" then
+							table.insert(lider, p :: BasePart)
+						end
+					end
+					table.insert(a.Lider, lider)
 				end
 			end
 		end
 		local laeuft = wurzel.AssemblyLinearVelocity.Magnitude > 2
 		for i, m in a.Tiere do
+			local zu = (zeit * 0.3 + i * 0.37) % 1 < 0.04 -- ab und zu blinzeln
+			for _, lid in a.Lider[i] do
+				lid.Transparency = if zu then 0 else 1
+			end
 			local huepfen = if laeuft then math.abs(math.sin(zeit * 10 + i)) * 0.8 else 0
 			local platz = plaetze[i] or Vector3.new(0, 0, 8)
 			local soll = wurzel.CFrame * CFrame.new(platz.X, -3 + huepfen, platz.Z)

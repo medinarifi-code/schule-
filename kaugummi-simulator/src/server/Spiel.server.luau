@@ -5,10 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 
+local ServerScriptService = game:GetService("ServerScriptService")
+
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Landschaft = require(ServerScriptService:WaitForChild("Landschaft"))
 local karte = workspace:WaitForChild("Karte")
 
-type Tier = { Id: number, Name: string, Dabei: boolean }
+type Tier = { Id: number, Name: string, Dabei: boolean, Gold: boolean? }
 type Daten = {
 	Luft: number,
 	Muenzen: number,
@@ -18,6 +21,9 @@ type Daten = {
 	Tiere: { Tier },
 	WeltenOffen: number, -- so viele Welten sind freigeschaltet
 	Welt: number, -- hier ist man gerade
+	Verdient: number, -- alle Münzen, die man je bekommen hat (für die Bestenliste)
+	GeschenkTag: number, -- dieses Geschenk kommt als Nächstes (1 bis 7)
+	LetztesGeschenk: number, -- an diesem Tag hat man das letzte abgeholt
 }
 type EiInDerArena = { Id: number, Name: string, Ort: Vector3 }
 
@@ -51,6 +57,7 @@ local plopp = ereignis("Plopp")
 local eierListe = ereignis("EierListe")
 local weltReise = ereignis("WeltReise")
 local weltFenster = ereignis("WeltFenster")
+local geschenk = ereignis("Geschenk")
 ereignisse.Parent = ReplicatedStorage
 
 -- Rechnen ------------------------------------------------------------------
@@ -58,7 +65,7 @@ local function tierBonus(d: Daten): number
 	local summe = 1
 	for _, tier in d.Tiere do
 		if tier.Dabei then
-			summe += Config.Tiere[tier.Name].Bonus
+			summe += Config.tierBonus(tier.Name, tier.Gold)
 		end
 	end
 	return summe
@@ -72,6 +79,11 @@ local function kraft(d: Daten): number
 	return Config.klickKraft(d.KlickStufe) * tierBonus(d)
 end
 
+-- Die Tage werden durchgezählt; ein neuer Tag beginnt um Mitternacht (Winterzeit in Deutschland)
+local function heute(): number
+	return (os.time() + 3600) // 86400
+end
+
 -- Schickt den aktuellen Stand an alle (als Attribute am Spieler)
 local function zeigen(spieler: Player)
 	local d = spielerDaten[spieler]
@@ -82,7 +94,7 @@ local function zeigen(spieler: Player)
 	local namen = {}
 	for _, tier in d.Tiere do
 		if tier.Dabei then
-			table.insert(namen, tier.Name)
+			table.insert(namen, (if tier.Gold then "*" else "") .. tier.Name) -- * heißt golden
 		end
 	end
 	spieler:SetAttribute("Luft", d.Luft)
@@ -93,6 +105,8 @@ local function zeigen(spieler: Player)
 	spieler:SetAttribute("KlickStufe", d.KlickStufe)
 	spieler:SetAttribute("WeltenOffen", d.WeltenOffen)
 	spieler:SetAttribute("Welt", d.Welt)
+	spieler:SetAttribute("GeschenkTag", if heute() - d.LetztesGeschenk > 1 then 1 else d.GeschenkTag)
+	spieler:SetAttribute("GeschenkDa", heute() > d.LetztesGeschenk)
 	spieler:SetAttribute("TiereDabei", table.concat(namen, ","))
 
 	local tafel = spieler:FindFirstChild("leaderstats")
@@ -115,6 +129,17 @@ do
 	end
 end
 
+-- Bestenliste: wer hat insgesamt am meisten Münzen verdient?
+local bestenSpeicher: OrderedDataStore? = nil
+do
+	local ok, ergebnis = pcall(function()
+		return DataStoreService:GetOrderedDataStore("KaugummiBestenliste1")
+	end)
+	if ok then
+		bestenSpeicher = ergebnis
+	end
+end
+
 local function speichern(spieler: Player)
 	local d = spielerDaten[spieler]
 	if not speicher or not d or not darfSpeichern[spieler] then
@@ -125,6 +150,11 @@ local function speichern(spieler: Player)
 	end)
 	if not ok then
 		warn("Speichern hat nicht geklappt:", fehler)
+	end
+	if bestenSpeicher and d.Verdient >= 1 then
+		pcall(function() -- ist nicht schlimm, wenn das mal nicht klappt
+			(bestenSpeicher :: OrderedDataStore):SetAsync(tostring(spieler.UserId), math.floor(math.min(d.Verdient, 2 ^ 53)))
+		end)
 	end
 end
 
@@ -148,7 +178,7 @@ local function laden(spieler: Player): (boolean, any)
 end
 
 local function neuerStand(alt: any): Daten
-	local d: Daten = { Luft = 0, Muenzen = 0, KaugummiStufe = 1, KlickStufe = 1, NaechsteId = 1, Tiere = {}, WeltenOffen = 1, Welt = 1 }
+	local d: Daten = { Luft = 0, Muenzen = 0, KaugummiStufe = 1, KlickStufe = 1, NaechsteId = 1, Tiere = {}, WeltenOffen = 1, Welt = 1, Verdient = 0, GeschenkTag = 1, LetztesGeschenk = 0 }
 	if type(alt) ~= "table" then
 		return d
 	end
@@ -159,9 +189,12 @@ local function neuerStand(alt: any): Daten
 	d.NaechsteId = alt.NaechsteId or 1
 	d.WeltenOffen = math.clamp(alt.WeltenOffen or 1, 1, #Config.Welten)
 	d.Welt = math.clamp(alt.Welt or 1, 1, d.WeltenOffen)
+	d.Verdient = math.max(alt.Verdient or 0, d.Muenzen) -- alte Spielstände haben das noch nicht
+	d.GeschenkTag = math.clamp(alt.GeschenkTag or 1, 1, #Config.Geschenke)
+	d.LetztesGeschenk = alt.LetztesGeschenk or 0
 	for _, tier in alt.Tiere or {} do
 		if Config.Tiere[tier.Name] then -- falls ein Tier aus der Config gelöscht wurde
-			table.insert(d.Tiere, { Id = tier.Id, Name = tier.Name, Dabei = tier.Dabei == true })
+			table.insert(d.Tiere, { Id = tier.Id, Name = tier.Name, Dabei = tier.Dabei == true, Gold = tier.Gold == true })
 		end
 	end
 	return d
@@ -304,7 +337,7 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 	if aktion == "Beste" then
 		local sortiert = table.clone(d.Tiere)
 		table.sort(sortiert, function(a: Tier, b: Tier)
-			local ba, bb = Config.Tiere[a.Name].Bonus, Config.Tiere[b.Name].Bonus
+			local ba, bb = Config.tierBonus(a.Name, a.Gold), Config.tierBonus(b.Name, b.Gold)
 			if ba == bb then
 				return a.Id < b.Id
 			end
@@ -322,7 +355,7 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 			end
 		end
 		table.sort(andere, function(a: Tier, b: Tier)
-			local ba, bb = Config.Tiere[a.Name].Bonus, Config.Tiere[b.Name].Bonus
+			local ba, bb = Config.tierBonus(a.Name, a.Gold), Config.tierBonus(b.Name, b.Gold)
 			if ba == bb then
 				return a.Id < b.Id
 			end
@@ -331,6 +364,41 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 		for i = 11, #andere do
 			table.remove(d.Tiere, table.find(d.Tiere, andere[i]))
 		end
+	elseif aktion == "Gold" then
+		-- fünf gleiche Tiere werden zu einem goldenen
+		local name: string? = nil
+		for _, tier in d.Tiere do
+			if tier.Id == id and not tier.Gold then
+				name = tier.Name
+			end
+		end
+		if not name then
+			return
+		end
+		local gleiche: { Tier } = {}
+		for _, tier in d.Tiere do
+			if tier.Name == name and not tier.Gold then
+				table.insert(gleiche, tier)
+			end
+		end
+		if #gleiche < Config.TiereFuerGold then
+			meldung:FireClient(spieler, "Du brauchst " .. Config.TiereFuerGold .. " gleiche Tiere für Gold.", false)
+			return
+		end
+		table.sort(gleiche, function(a: Tier, b: Tier) -- zuerst die, die nicht mitlaufen
+			if a.Dabei ~= b.Dabei then
+				return b.Dabei
+			end
+			return a.Id < b.Id
+		end)
+		local dabei = false
+		for i = 1, Config.TiereFuerGold do
+			dabei = dabei or gleiche[i].Dabei
+			table.remove(d.Tiere, table.find(d.Tiere, gleiche[i]))
+		end
+		table.insert(d.Tiere, { Id = d.NaechsteId, Name = name, Dabei = dabei or anzahlDabei(d) < Config.MaxTiereDabei, Gold = true })
+		d.NaechsteId += 1
+		meldung:FireClient(spieler, "Goldenes Tier: " .. name .. "!", true)
 	else
 		for i, tier in d.Tiere do
 			if tier.Id == id then
@@ -528,6 +596,35 @@ local function eierPflegen(spieler: Player, d: Daten, wurzel: BasePart?)
 	end
 end
 
+-- Tägliches Geschenk -------------------------------------------------------------
+geschenk.OnServerEvent:Connect(function(spieler: Player)
+	local d = spielerDaten[spieler]
+	if not d or heute() <= d.LetztesGeschenk then
+		return
+	end
+	local tag = if heute() - d.LetztesGeschenk > 1 then 1 else d.GeschenkTag -- einen Tag verpasst: von vorne
+	local letzter = tag == #Config.Geschenke
+	if letzter and #d.Tiere >= Config.MaxTiereImRucksack then
+		meldung:FireClient(spieler, "Heute gibt es ein Tier! Mach erst Platz im Rucksack.", false)
+		return
+	end
+	local muenzen = math.floor(Config.geschenkMuenzen(tag, platz(d)))
+	d.LetztesGeschenk = heute()
+	d.GeschenkTag = tag % #Config.Geschenke + 1
+	d.Muenzen += muenzen
+	d.Verdient += muenzen
+	local name: string? = nil
+	if letzter then -- ein Tier aus dem besten Ei, das man schon schafft
+		local sorten = Config.passendeEier(d.WeltenOffen, platz(d))
+		name = tierZiehen(sorten[#sorten] :: any)
+		table.insert(d.Tiere, { Id = d.NaechsteId, Name = name :: string, Dabei = anzahlDabei(d) < Config.MaxTiereDabei })
+		d.NaechsteId += 1
+		tierListe:FireClient(spieler, d.Tiere)
+	end
+	zeigen(spieler)
+	geschenk:FireClient(spieler, tag, muenzen, name)
+end)
+
 -- Welten -----------------------------------------------------------------------
 weltReise.OnServerEvent:Connect(function(spieler: Player, nr: any)
 	local d = spielerDaten[spieler]
@@ -578,6 +675,7 @@ local function platzen(spieler: Player)
 	end
 	d.Luft = 0
 	d.Muenzen += muenzen
+	d.Verdient += muenzen
 	zeigen(spieler)
 	plopp:FireClient(spieler, muenzen)
 end
@@ -618,6 +716,67 @@ task.spawn(function()
 		end
 	end
 end)
+
+-- Bestenliste auf den Tafeln am Start --------------------------------------------
+local namenMerker: { [string]: string } = {}
+local function spielerName(id: string): string
+	if not namenMerker[id] then
+		local ok, name = pcall(function()
+			return Players:GetNameFromUserIdAsync(tonumber(id) :: number)
+		end)
+		if not ok then
+			return "Spieler " .. id -- beim nächsten Mal noch einmal versuchen
+		end
+		namenMerker[id] = name
+	end
+	return namenMerker[id]
+end
+
+local function bestenlisteNeu()
+	if not bestenSpeicher then
+		return
+	end
+	local ok, seite = pcall(function()
+		return (bestenSpeicher :: OrderedDataStore):GetSortedAsync(false, 10):GetCurrentPage()
+	end)
+	if not ok then
+		return -- die alte Liste bleibt einfach stehen
+	end
+	local texte: { string } = {}
+	for platzNr, eintrag in seite :: { { key: string, value: number } } do
+		table.insert(texte, platzNr .. ".  " .. spielerName(eintrag.key) .. "   " .. Config.zahl(eintrag.value))
+	end
+	for _, welt in Config.Welten do
+		local tafel = (karte:FindFirstChild(welt.Name) :: Instance):FindFirstChild("Bestenliste")
+		local flaeche = tafel and tafel:FindFirstChild("Tafel")
+		if flaeche then
+			local labels: { TextLabel } = {}
+			for _, label in flaeche:GetChildren() do
+				if label:IsA("TextLabel") then
+					table.insert(labels, label)
+				end
+			end
+			table.sort(labels, function(a: TextLabel, b: TextLabel) -- von oben nach unten
+				return a.Position.Y.Scale < b.Position.Y.Scale
+			end)
+			for zeile = 2, #labels do -- die erste ist die Überschrift
+				labels[zeile].Text = texte[zeile - 1] or (if zeile == 2 then "Noch niemand" else "")
+			end
+		end
+	end
+end
+task.spawn(function()
+	while true do
+		bestenlisteNeu()
+		task.wait(60)
+		for spieler in table.clone(spielerDaten) do
+			zeigen(spieler) -- damit um Mitternacht das neue Geschenk auftaucht
+		end
+	end
+end)
+
+-- Berge, Wiesen und Wasser
+task.spawn(Landschaft.bauen)
 
 -- Start und Ende ----------------------------------------------------------------
 Players.PlayerAdded:Connect(spielerKommt)

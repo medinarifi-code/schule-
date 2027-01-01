@@ -64,8 +64,18 @@ local function schrift(inhalt: string, y: number, groesse: number, farbe: Color3
 	kontur.Parent = t
 	return t
 end
-schrift("KAUGUMMI", 0.53, 72, Color3.fromRGB(255, 190, 225))
-schrift("SIMULATOR", 0.66, 50, Color3.fromRGB(255, 222, 90))
+-- Bunte Eier am unteren Rand
+for i, farbe in { Color3.fromRGB(255, 120, 175), Color3.fromRGB(110, 200, 255), Color3.fromRGB(255, 210, 80), Color3.fromRGB(110, 225, 140), Color3.fromRGB(185, 125, 255), Color3.fromRGB(255, 150, 80) } do
+	local ei = kreis(if i <= 3 then i * 0.095 - 0.04 else 1.04 - (i - 3) * 0.095, 0.96 + (i % 2) * 0.03, 0, farbe, 0, hintergrund)
+	ei.Name = "Ei"
+	ei.Size = UDim2.fromOffset(120, 156)
+	ei.Rotation = if i % 2 == 0 then 10 else -12
+	for _, p in { { 0.28, 0.3, 0.2 }, { 0.68, 0.24, 0.16 }, { 0.5, 0.52, 0.22 } } do
+		kreis(p[1], p[2], 120 * p[3], Color3.new(1, 1, 1), 0.35, ei)
+	end
+end
+schrift("KAUGUMMI", 0.5, 104, Color3.fromRGB(255, 190, 225)).Rotation = -3
+schrift("SIMULATOR", 0.655, 72, Color3.fromRGB(255, 222, 90)).Rotation = -3
 schrift("Kaugummi wird gekaut ...", 0.88, 20, Color3.new(1, 1, 1))
 
 local leiste = Instance.new("Frame")

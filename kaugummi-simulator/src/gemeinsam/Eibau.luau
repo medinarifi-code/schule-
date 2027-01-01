@@ -80,6 +80,37 @@ function Eibau.bauen(name: string): Model
 			teil("Zacke", Vector3.new(0.4, 0.75, 0.4), CFrame.new(math.sin(w) * 0.7, 2.65, math.cos(w) * 0.7), gold, "Oval")
 		end
 	end
+	-- Glanz wie bei echten, lackierten Ostereiern
+	local glanz = teil("EiGlanz", Vector3.new(0.75, 1.35, 0.3), CFrame.new(-0.72, 1.2, -1.42) * CFrame.Angles(math.rad(28), math.rad(26), math.rad(-16)), Color3.new(1, 1, 1), "Oval")
+	glanz.Transparency = 0.35
+
+	-- Jede Welt schmückt ihre Eier anders
+	if ei.Welt == 1 then -- Schleife
+		for _, x in { -1, 1 } do
+			teil("Schleife", Vector3.new(1.3, 0.85, 0.5), CFrame.new(x * 0.62, 0.15, -1.95) * CFrame.Angles(0, 0, math.rad(24 * x)), Color3.fromRGB(255, 70, 130), "Oval")
+		end
+		teil("Schleife", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 0.1, -2.05), Color3.fromRGB(255, 190, 215), "Oval")
+	elseif ei.Welt == 2 then -- Blätternest
+		for i = 0, 7 do
+			local w = i * math.pi / 4
+			teil("Blatt", Vector3.new(1.1, 2, 0.3), CFrame.Angles(0, w, 0) * CFrame.new(0, -1.9, 1.35) * CFrame.Angles(math.rad(34), 0, 0), Color3.fromRGB(70, 165, 70):Lerp(Color3.fromRGB(150, 215, 90), (i % 2) * 0.5), "Oval")
+		end
+	elseif ei.Welt == 3 then -- Schneehaube
+		if ei.Muster ~= "krone" then
+			teil("Schnee", Vector3.new(2.5, 1.3, 2.5), CFrame.new(0, 2.05, 0), Color3.new(1, 1, 1), "Oval")
+		end
+		for i = 0, 5 do
+			local w = i * math.pi / 3
+			teil("Eis", Vector3.new(0.6, 1.9, 0.6), CFrame.Angles(0, w, 0) * CFrame.new(0, -1.95, 1.3) * CFrame.Angles(math.rad(30), 0, 0), Color3.fromRGB(185, 232, 255), "Oval")
+		end
+	else -- Ring wie beim Saturn mit Sternen
+		local lage = CFrame.Angles(math.rad(14), 0, math.rad(74))
+		teil("EiRing", Vector3.new(0.14, 6, 6), lage, hell, "Zylinder").Transparency = 0.45
+		for i = 0, 4 do
+			local w = i * math.pi * 2 / 5
+			teil("Stern", Vector3.new(0.5, 0.5, 0.5), lage * CFrame.new(0, math.sin(w) * 2.8, math.cos(w) * 2.8), Color3.fromRGB(255, 235, 140), "Oval").Material = Enum.Material.Neon
+		end
+	end
 	return modell
 end
 

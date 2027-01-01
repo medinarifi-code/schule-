@@ -64,7 +64,7 @@ function meta.__newindex(o, k, v)
 		if i.eltern then local l = intern[i.eltern].kinder; table.remove(l, table.find(l, o)) end
 		i.eltern = v
 		if v then table.insert(intern[v].kinder, o) end
-	elseif k == "PrimaryPart" or k == "CurrentCamera" or k == "Character" or k == "LocalPlayer" or k == "ViewportSize" or k == "UserId" or k == "AssemblyLinearVelocity" then
+	elseif k == "PrimaryPart" or k == "CurrentCamera" or k == "Character" or k == "LocalPlayer" or k == "ViewportSize" or k == "UserId" or k == "AssemblyLinearVelocity" or k == "Attachment0" or k == "Attachment1" then
 		i.p[k] = v
 	else
 		i.echt[k] = v -- wirft einen Fehler, wenn es die Eigenschaft nicht gibt
@@ -92,6 +92,25 @@ function methoden.FireClient(o, _, ...) local a = table.pack(...); planen(uhr, c
 function methoden.Play() end
 function methoden.Emit() end
 function methoden.RequestStreamAroundAsync() end
+function methoden.FindFirstChildOfClass(o, k) for _, c in intern[o].kinder do if c.ClassName == k then return c end end return nil end
+-- Terrain: merkt sich für jede Säule den höchsten Boden und ob Wasser darüber steht
+local saeulen, bodenFarben, meer = {}, {}, {}
+function methoden.SetMaterialColor(_, m, f) bodenFarben[m.Name] = f end
+function methoden.FillBlock(_, lage, groesse, m) assert(m.Name == "Water"); meer[math.round(lage.X / 4000) + 1] = lage.Y + groesse.Y / 2 end
+function methoden.WriteVoxels(_, region, v, stoff, menge)
+	local ecke = region.CFrame.Position - region.Size / 2
+	assert(#stoff == region.Size.X / v and #stoff[1] == region.Size.Y / v and #stoff[1][1] == region.Size.Z / v, "WriteVoxels: falsche Größe")
+	assert(ecke.X % v == 0 and ecke.Y % v == 0 and ecke.Z % v == 0, "WriteVoxels: nicht am Raster")
+	for a = 1, #stoff do for b = 1, #stoff[1][1] do
+		local s = {}
+		for c = #stoff[1], 1, -1 do
+			local n, m = stoff[a][c][b].Name, menge[a][c][b]
+			if n == "Water" and not s.w then s.w = ecke.Y + (c - 1 + m) * v end
+			if n ~= "Water" and n ~= "Air" and m > 0 then s.h, s.m = ecke.Y + (c - 1 + m) * v, n; break end
+		end
+		if s.h then saeulen[(ecke.X + (a - 0.5) * v) .. "," .. (ecke.Z + (b - 0.5) * v)] = s end
+	end end
+end
 function methoden.ScaleTo(o, s) intern[o].p.Scale_ = s end
 function methoden.GetScale(o) return intern[o].p.Scale_ or 1 end
 function methoden.GetAttributeChangedSignal(o, name)
@@ -145,14 +164,28 @@ dienste.TweenService = { Create = function(_, o, _, ziel)
 	local c = signal()
 	return { Completed = c, Play = function() task_.delay(0.3, function() for k, v in ziel do o[k] = v end; c.feuern() end) end }
 end }
+local besten = {}
+dienste.DataStoreService.GetOrderedDataStore = function() return {
+	SetAsync = function(_, k, v) if speicherKaputt then error("kaputt") end; assert(v % 1 == 0); besten[k] = v end,
+	GetSortedAsync = function(_, auf, n)
+		if speicherKaputt then error("kaputt") end
+		local l = {}
+		for k, v in besten do table.insert(l, { key = k, value = v }) end
+		table.sort(l, function(a, b) if auf then return a.value < b.value end return a.value > b.value end)
+		while #l > n do table.remove(l) end
+		return { GetCurrentPage = function() return l end }
+	end,
+} end
+methoden.GetNameFromUserIdAsync = function(_, id) if id == 666 then error("gibt es nicht") end return "Kind" .. id end
 local kamera = neu("Camera", R.Instance.new("Camera"))
 kamera.ViewportSize = R.Vector2.new(1280, 720)
 dienste.Workspace.CurrentCamera = kamera
 
 local warnungen = {}
+local tag = 0 -- so viele Tage sind vergangen
 local umgebung = {
 	game = { GetService = function(_, n) return assert(dienste[n], "Dienst fehlt: " .. n) end, BindToClose = function() end, IsLoaded = function() return true end },
-	workspace = dienste.Workspace, task = task_, os = { clock = function() return uhr end },
+	workspace = dienste.Workspace, task = task_, os = { clock = function() return uhr end, time = function() return 1700000000 + tag * 86400 + math.floor(uhr) end },
 	warn = function(...) table.insert(warnungen, table.concat({ ... }, " ")) end,
 	Instance = { new = function(k) return neu(k) end },
 	TweenInfo = { new = function() return {} end }, utf8 = utf8,
@@ -162,7 +195,7 @@ local umgebung = {
 		return { NextNumber = function(_, a, b) z = (z * 16807) % 2147483647; return a + z / 2147483647 * (b - a) end }
 	end },
 }
-for _, n in { "CFrame", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberRange" } do umgebung[n] = R[n] end
+for _, n in { "CFrame", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Region3" } do umgebung[n] = R[n] end
 umgebung.ColorSequence = { new = function(a, b) -- Lune vergisst sonst die zweite Farbe
 	if b then a = { R.ColorSequenceKeypoint.new(0, a), R.ColorSequenceKeypoint.new(1, b) } end
 	return R.ColorSequence.new(a)
@@ -192,10 +225,11 @@ figur.Parent = dienste.Workspace
 spieler.Character = figur
 local function hin(x, z, grad) figur:PivotTo(R.CFrame.new(x, 3.4, z) * R.CFrame.Angles(0, math.rad(grad or 0), 0)) end
 
-local function laufen(s)
+local function laufen(s, schritt)
+	schritt = schritt or 1 / 30
 	local ende = uhr + s
 	while uhr < ende - 1e-9 do
-		uhr += 1 / 30
+		uhr += schritt
 		while true do
 			local b
 			for i, e in warteschlange do if e.t <= uhr and (not b or e.n < warteschlange[b].n) then b = i end end
@@ -203,7 +237,7 @@ local function laufen(s)
 			local e = table.remove(warteschlange, b)
 			weiter(e.co, table.unpack(e.args, 1, e.args.n))
 		end
-		dienste.RunService.RenderStepped.feuern(1 / 30)
+		dienste.RunService.RenderStepped.feuern(schritt)
 	end
 end
 
@@ -212,8 +246,8 @@ local function farbe(c) return { c.R, c.G, c.B } end
 local function kette(o, nah) -- Teile in der Welt (oder in einem ViewportFrame)
 	local liste = {}
 	local function rein(x)
-		if nah and intern[x].echt:IsA("BasePart") and (x.Position - nah).Magnitude > 1600 then return end
-		if intern[x].echt:IsA("BasePart") then
+		if nah and x.ClassName ~= "Terrain" and intern[x].echt:IsA("BasePart") and (x.Position - nah).Magnitude > 1600 then return end
+		if intern[x].echt:IsA("BasePart") and x.ClassName ~= "Terrain" then
 			local form = x.Shape and x.Shape.Name or "Block"
 			for _, c in x:GetChildren() do if c.ClassName == "SpecialMesh" then form = "Ball" end end
 			if x.Transparency < 1 then table.insert(liste, { g = { x.Size.X, x.Size.Y, x.Size.Z }, c = { x.CFrame:GetComponents() }, f = farbe(x.Color), t = x.Transparency, s = form, n = x.Name, m = x.Material.Name, l = x:FindFirstChild("PointLight") and farbe(x.PointLight.Color), r = x.Reflectance }) end
@@ -273,13 +307,30 @@ local function gui(o)
 	elseif i.klasse == "UIGradient" then
 		d.dreh, d.punkte = o.Rotation, {}
 		for _, k in o.Color.Keypoints do table.insert(d.punkte, { k.Time, farbe(k.Value) }) end
+		if #o.Transparency.Keypoints > 2 then d.durch = {}; for _, k in o.Transparency.Keypoints do table.insert(d.durch, { k.Time, k.Value }) end end
 	elseif i.klasse == "UIScale" then d.skala = o.Scale end
 	for _, c in o:GetChildren() do local x = gui(c); if x then table.insert(d.kinder, x) end end
 	return d
 end
+local gelaendeDa = {}
+local function gelaendeSpeichern(nr) -- Höhenkarte für die Vorschau
+	local g, n = {}, 160
+	for a = 0, n - 1 do for b = 0, n - 1 do
+		local s = saeulen[((nr - 1) * 4000 - 318 + a * 4) .. "," .. (-318 + b * 4)]
+		table.insert(g, if s then { s.h, s.m } else 0)
+	end end
+	local f = {}
+	for k, v in bodenFarben do f[k] = farbe(v) end
+	fs.writeFile(ausgabe .. "/gelaende" .. nr .. ".json", serde.encode("json", { g = g, n = n, farben = f, meer = meer[nr], x = (nr - 1) * 4000, himmel = (function()
+		local st = module[dienste.ReplicatedStorage.Himmel].Stile[nr]
+		return { farbe(st.Oben), farbe(st.Mitte), farbe(st.Unten), farbe(st.Wasser) }
+	end)() }))
+end
 local function foto(name, kam, ziel, fov, oberflaeche)
 	if not ausgabe then return end
-	fs.writeFile(ausgabe .. "/" .. name .. ".json", serde.encode("json", { kam = kam, ziel = ziel, fov = fov, teile = kette(dienste.Workspace, R.Vector3.new(table.unpack(kam))), gui = gui(spieler.PlayerGui[oberflaeche or "KaugummiOberflaeche"]) }))
+	local nr = math.round(kam[1] / 4000) + 1
+	if name ~= "laden0" and not gelaendeDa[nr] then gelaendeDa[nr] = true; gelaendeSpeichern(nr) end
+	fs.writeFile(ausgabe .. "/" .. name .. ".json", serde.encode("json", { kam = kam, ziel = ziel, fov = fov, welt = if name == "laden0" then 0 else nr, teile = kette(dienste.Workspace, R.Vector3.new(table.unpack(kam))), gui = gui(spieler.PlayerGui[oberflaeche or "KaugummiOberflaeche"]) }))
 end
 
 -- TESTS -------------------------------------------------------------------------------------------
@@ -403,7 +454,7 @@ local zuKlein, zuGross = Config.blasenGroesse(10, 1000, 5), Config.blasenGroesse
 pruefe("Volle Blase reicht weiter", zuGross > zuKlein + 2)
 hin(0, 30); laufen(3)
 tippe(70); laufen(3)
-foto("karte", { 95, 105, 190 }, { 0, -8, 0 })
+foto("karte", { 190, 175, 330 }, { 0, -10, -10 }); foto("links", { -100, 24, 130 }, { -152, 8, 78 }); foto("rechts", { 100, 20, 90 }, { 150, 2, 45 }); foto("hinten", { 84, 26, -40 }, { 138, 18, -102 })
 foto("arena", { 9, 10, 50 }, { -1, 9.5, -20 })
 hin(0, 76); laufen(2); foto("start", { 5, 15, 100 }, { 0, 8, 40 }, 70); hin(0, 30); laufen(1)
 hin(0, 14, 200); laufen(3)
@@ -411,16 +462,16 @@ foto("titel", { -7, 5, 30 }, { 1.5, 7.5, 8 })
 foto("icon", { -9, 5.5, 25 }, { 0.6, 3.1, 14.5 }, 46)
 hin(-44, 40, 90); laufen(3); foto("ladenwelt", { -18, 15, 64 }, { -56, 8, 40 })
 dienste.ProximityPromptService.PromptTriggered.feuern(dienste.Workspace.Karte["Bonbon-Land"].LadenTheke.LadenTaste); laufen(0.1)
-pruefe("Laden geht auf", oben.Laden.Visible)
+laufen(0.5); pruefe("Laden geht auf", oben.Laden.Visible)
 foto("laden", { -22, 13, 62 }, { -56, 6, 40 })
 for _, c in oben.Links:GetChildren() do if c.ClassName == "TextButton" and c.Text == "Tiere" then c.Activated.feuern() end end
-laufen(0.1); pruefe("Rucksack geht auf, Laden zu", oben.Rucksack.Visible and not oben.Laden.Visible)
+laufen(0.6); pruefe("Rucksack geht auf, Laden zu", oben.Rucksack.Visible and not oben.Laden.Visible)
 foto("rucksack", { -22, 13, 62 }, { -56, 6, 40 })
 
 -- Welten
 E.WeltReise:FireServer(3); E.WeltReise:FireServer("x"); E.WeltReise:FireServer(99); E.WeltReise:FireServer(1.5); laufen(0.2)
 pruefe("Welten kann man nicht überspringen", A("Welt") == 1 and A("WeltenOffen") == 1 and A("Muenzen") == 165400)
-laufen(3); hin(0, 112); laufen(0.4)
+laufen(3); hin(0, 112); laufen(0.9)
 pruefe("Portal öffnet das Welten-Fenster", oben.Welten.Visible and not oben.Rucksack.Visible)
 foto("welten", { 0, 14, 84 }, { 0, 11, 115 })
 hin(-4, 90, 180); laufen(1); foto("portal", { 12, 9, 74 }, { 0, 12, 115 }, 66)
@@ -430,10 +481,10 @@ pruefe("Himmel wechselt mit", dienste.Workspace.Himmel:GetChildren()[1].Position
 for _, e in eier do assert(e.Name == "Bananen-Ei" or e.Name == "Tempel-Ei", "falsches Ei: " .. e.Name) end
 pruefe("In Welt 2 gibt es Dschungel-Eier", #eier == 8)
 local x = 4000
-hin(x, 20); laufen(3); foto("dschungel", { x + 14, 16, 74 }, { x - 2, 9, 0 }, 68); foto("dschungelkarte", { x + 95, 105, 190 }, { x, -8, 0 })
+hin(x, 20); laufen(3); foto("dschungel", { x + 14, 16, 74 }, { x - 2, 9, 0 }, 68); foto("dschungelkarte", { 4190, 175, 330 }, { 4000, -10, -10 }); foto("dschungellinks", { 3900, 26, 130 }, { 3848, 10, 78 }); foto("dschungelrechts", { 4100, 22, 90 }, { 4150, 4, 45 }); foto("dschungelhinten", { 3916, 26, -40 }, { 3862, 18, -102 })
 E.WeltReise:FireServer(3); laufen(0.5)
 pruefe("Dritte Welt", A("Welt") == 3 and A("Muenzen") == 10400)
-hin(8000, 20); laufen(3); foto("eis", { 8014, 16, 74 }, { 7998, 9, 0 }, 68); foto("eiskarte", { 8095, 105, 190 }, { 8000, -8, 0 })
+hin(8000, 20); laufen(3); foto("eis", { 8014, 16, 74 }, { 7998, 9, 0 }, 68); foto("eiskarte", { 8190, 175, 330 }, { 8000, -10, -10 }); foto("eislinks", { 7900, 26, 130 }, { 7848, 10, 78 }); foto("eisrechts", { 8100, 22, 90 }, { 8150, 4, 45 }); foto("eishinten", { 8084, 26, -40 }, { 8138, 18, -102 })
 E.WeltReise:FireServer(4); laufen(0.3)
 pruefe("Ohne Münzen keine Galaxie", A("Welt") == 3 and A("WeltenOffen") == 3)
 E.WeltReise:FireServer(1); laufen(0.3)
@@ -454,7 +505,7 @@ E.TierAktion:FireServer("Aufraeumen"); laufen(0.3)
 dienste.Players.PlayerRemoving.feuern(spieler)
 pruefe("Aufräumen behält die besten", #rueckstand().Tiere == 13 and rueckstand().Tiere[1].Name == "Panda", #rueckstand().Tiere)
 beitreten()
-hin(12000, 20); tippe(40); laufen(3); foto("galaxie", { 12014, 16, 74 }, { 11998, 9, 0 }, 68); foto("galaxiekarte", { 12095, 105, 190 }, { 12000, -8, 0 })
+hin(12000, 20); tippe(40); laufen(3); foto("galaxie", { 12014, 16, 74 }, { 11998, 9, 0 }, 68); foto("galaxiekarte", { 12190, 175, 330 }, { 12000, -10, -10 }); foto("galaxielinks", { 11900, 26, 130 }, { 11848, 10, 78 }); foto("galaxierechts", { 12100, 22, 90 }, { 12150, 4, 45 }); foto("galaxiehinten", { 12084, 26, -40 }, { 12138, 18, -102 })
 if ausgabe then -- alle Tiere zusammen für ein Gruppenbild
 	E.WeltReise:FireServer(1); laufen(0.5)
 	local schau, namen = {}, {}
@@ -468,8 +519,152 @@ if ausgabe then -- alle Tiere zusammen für ein Gruppenbild
 		m:PivotTo(R.CFrame.new(((i - 1) % 9 - 4) * 3.5 + (reihe % 2) * 1.2, 100 + reihe * 1.6, reihe * 4)); m.Parent = dienste.Workspace
 		table.insert(schau, m)
 	end
-	foto("tiere", { 0, 110, -23 }, { 0, 104, 4 }, 46)
+	foto("tiere", { 0, 111, -24 }, { 0, 104.5, 4 }, 46); foto("tierehinten", { 0, 117, 44 }, { 0, 104, 10 }, 46)
 	for _, m in schau do m:Destroy() end
+end
+
+-- Tägliches Geschenk
+E.WeltReise:FireServer(1); laufen(3)
+hin(0, 76); laufen(1)
+local function geschenkTaste() for _, c in oben.Links:GetChildren() do if c.ClassName == "TextButton" and c.Text == "Geschenk" then c.Activated.feuern() end end end
+pruefe("Am ersten Tag wartet Geschenk 1", A("GeschenkDa") == true and A("GeschenkTag") == 1)
+geschenkTaste(); laufen(0.6)
+pruefe("Geschenk-Fenster geht auf", oben.Geschenk.Visible)
+foto("geschenk", { 5, 15, 100 }, { 0, 8, 40 }, 70)
+local davor, platzJetzt = A("Muenzen"), A("Platz")
+oben.Geschenk.Abholen.Activated.feuern(); laufen(0.2)
+pruefe("Geschenk gibt Münzen passend zum Fortschritt", A("Muenzen") == davor + math.floor(Config.geschenkMuenzen(1, platzJetzt)), A("Muenzen") - davor)
+pruefe("Danach ist Tag 2 dran, aber erst morgen", A("GeschenkDa") == false and A("GeschenkTag") == 2)
+davor = A("Muenzen")
+for _ = 1, 5 do E.Geschenk:FireServer() end
+laufen(0.2)
+pruefe("Geschenk gibt es nur einmal am Tag", A("Muenzen") == davor)
+tag += 1; laufen(61, 1)
+pruefe("Am nächsten Tag taucht es von selbst auf", A("GeschenkDa") == true and A("GeschenkTag") == 2)
+for i = 2, 6 do E.Geschenk:FireServer(); laufen(0.1); tag += 1 end
+dienste.Players.PlayerRemoving.feuern(spieler); beitreten()
+pruefe("Die Serie wird gespeichert", A("GeschenkTag") == 7 and A("GeschenkDa") == true, A("GeschenkTag"))
+local function tierZahl() dienste.Players.PlayerRemoving.feuern(spieler); local n = #rueckstand().Tiere; beitreten(); return n end
+local vorTier = tierZahl()
+E.Geschenk:FireServer(); laufen(3)
+pruefe("Am 7. Tag gibt es ein Tier dazu", tierZahl() == vorTier + 1)
+pruefe("Nach Tag 7 geht es bei 1 weiter", A("GeschenkTag") == 1 and A("GeschenkDa") == false)
+tag += 1; laufen(61, 1); E.Geschenk:FireServer(); laufen(0.2)
+tag += 2; laufen(61, 1)
+pruefe("Tag verpasst: wieder Geschenk 1", A("GeschenkTag") == 1 and A("GeschenkDa") == true)
+dienste.Players.PlayerRemoving.feuern(spieler)
+local voll_ = rueckstand()
+voll_.GeschenkTag, voll_.LetztesGeschenk = 7, (1700000000 + tag * 86400 + math.floor(uhr) + 3600) // 86400 - 1
+while #voll_.Tiere < Config.MaxTiereImRucksack do table.insert(voll_.Tiere, { Id = 1000 + #voll_.Tiere, Name = "Maus", Dabei = false }) end
+gespeichert.Spieler_1 = serde.encode("json", voll_); beitreten()
+E.Geschenk:FireServer(); laufen(0.2)
+pruefe("Rucksack voll: das Geschenk wartet", A("GeschenkDa") == true and A("GeschenkTag") == 7)
+
+-- Goldene Tiere
+dienste.Players.PlayerRemoving.feuern(spieler)
+local g = rueckstand()
+g.Tiere, g.NaechsteId = {}, 100
+for i, n in { "Katze", "Katze", "Katze", "Katze", "Katze", "Katze", "Hase", "Hase", "Hase", "Hase", "Drache" } do
+	table.insert(g.Tiere, { Id = i, Name = n, Dabei = i == 6 or i == 11 })
+end
+gespeichert.Spieler_1 = serde.encode("json", g); beitreten()
+local ohne = A("Platz")
+E.TierAktion:FireServer("Gold", 7); E.TierAktion:FireServer("Gold", 11); E.TierAktion:FireServer("Gold", "x"); E.TierAktion:FireServer("Gold", 99); laufen(0.1)
+pruefe("Gold geht nur mit 5 gleichen Tieren", A("TiereDabei") == "Katze,Drache", A("TiereDabei"))
+for _, c in oben.Links:GetChildren() do if c.ClassName == "TextButton" and c.Text == "Tiere" then c.Activated.feuern() end end
+laufen(0.5); foto("gold1", { 5, 15, 100 }, { 0, 8, 40 }, 70)
+local function goldTaste(o) for _, c in o:GetChildren() do if c.Name == "GoldKnopf" then return c end; local f = goldTaste(c); if f then return f end end return nil end
+local taste = goldTaste(oben.Rucksack)
+taste.Activated.feuern(); laufen(0.1)
+pruefe("Vor dem Verschmelzen wird gefragt", A("TiereDabei") == "Katze,Drache" and taste.Text:find("?") ~= nil)
+taste.Activated.feuern(); laufen(0.3)
+pruefe("Aus 5 Katzen wird eine goldene", A("TiereDabei") == "Katze,Drache,*Katze", A("TiereDabei"))
+pruefe("Die goldene Katze zählt doppelt", math.abs(Config.tierBonus("Katze", true) - 2 * Config.tierBonus("Katze")) < 1e-9 and A("Platz") > ohne)
+pruefe("Goldene kann man nicht noch mal verschmelzen", goldTaste(oben.Rucksack) == nil)
+foto("gold2", { 5, 15, 100 }, { 0, 8, 40 }, 70)
+dienste.Players.PlayerRemoving.feuern(spieler)
+local z = {}
+for _, t in rueckstand().Tiere do local n = (if t.Gold then "*" else "") .. t.Name; z[n] = (z[n] or 0) + 1 end
+pruefe("Kein anderes Tier geht verloren", z.Katze == 1 and z["*Katze"] == 1 and z.Hase == 4 and z.Drache == 1 and #rueckstand().Tiere == 7)
+beitreten()
+pruefe("Goldene Tiere werden gespeichert", A("TiereDabei") == "Katze,Drache,*Katze", A("TiereDabei"))
+
+-- Bestenliste
+for i = 2, 14 do besten[tostring(i)] = i * 1000000000000 end
+besten["666"] = 9e15
+laufen(61, 1)
+local function zeilen(nr) local t = {}; for _, c in dienste.Workspace.Karte[Config.Welten[nr].Name].Bestenliste.Tafel:GetChildren() do if c.ClassName == "TextLabel" then table.insert(t, c.Text) end end return t end
+local liste = zeilen(1)
+pruefe("Bestenliste: die Besten stehen oben", #liste == 11 and liste[2]:find("^1%.") ~= nil and liste[3]:find("Kind14") ~= nil and liste[11]:find("Kind6 ") ~= nil, table.concat(liste, "/"))
+pruefe("Unbekannter Name macht nichts kaputt", liste[2]:find("Spieler 666") ~= nil)
+pruefe("Bestenliste steht in allen Welten", zeilen(2)[3] == liste[3] and zeilen(3)[3] == liste[3] and zeilen(4)[3] == liste[3])
+speicherKaputt = true; laufen(61, 1)
+pruefe("Speicher kaputt: die Liste bleibt stehen", zeilen(1)[3] == liste[3])
+speicherKaputt = false
+hin(0, 76); laufen(2); foto("bestenliste", { 12, 9, 82 }, { 31, 7, 60 })
+
+-- Die Karte: Boden flach, Wege frei, nichts schwebt
+local Gelaende = module[dienste.ReplicatedStorage.Gelaende]
+local function kasten(p) -- die Hülle eines (gedrehten) Teils
+	local c, h = p.CFrame, p.Size / 2
+	local _, _, _, a, b, c_, d, e, f, g_, h_, i = c:GetComponents()
+	local m = c.Position
+	local x, y, z_ = math.abs(a) * h.X + math.abs(b) * h.Y + math.abs(c_) * h.Z, math.abs(d) * h.X + math.abs(e) * h.Y + math.abs(f) * h.Z, math.abs(g_) * h.X + math.abs(h_) * h.Y + math.abs(i) * h.Z
+	return { m.X - x, m.Y - y, m.Z - z_, m.X + x, m.Y + y, m.Z + z_, n = p.Name, fest = p.CanCollide }
+end
+-- Das soll schweben: unsichtbare Lichter, das goldene Ei im Tempel, Ufos und kleine Planeten
+local SCHWEBT = { Grenze = true, HausLicht = true, Portal = true, GoldEi = true, Ufo = true, UfoKuppel = true, UfoLicht = true, Miniplanet = true, MiniRing = true }
+for nr, w_ in Config.Welten do
+	local kaesten, ox = {}, w_.Ort.X
+	local function rein(o) for _, c in o:GetChildren() do if intern[c].echt:IsA("BasePart") then table.insert(kaesten, kasten(intern[c].echt)) end; rein(c) end end
+	rein(dienste.Workspace.Karte[w_.Name])
+	assert(#kaesten <= 1500, "zu viele Teile")
+	-- Gelände darf auf dem Spielfeld nirgends aus dem Boden ragen
+	for x = -70, 70, 4 do for z_ = -40, 120, 4 do
+		if Gelaende.spielplatz(x, z_, 0) then
+			local s = saeulen[(ox + x) .. "," .. (z_ + 2)]
+			assert(s, "kein Boden"); assert(s.h <= 0.3, "Hügel auf dem Spielfeld " .. x .. "," .. z_)
+		end
+	end end
+	-- die Wege vom Start: auf Körperhöhe darf nichts Festes stehen
+	for _, weg in { { 0, 74, 0, 10 }, { 0, 74, 0, 108 }, { 0, 40, -40, 40 }, { 0, 40, 52, 40 } } do
+		for t = 0, 1, 0.02 do
+			local x, z_ = ox + weg[1] + (weg[3] - weg[1]) * t, weg[2] + (weg[4] - weg[2]) * t
+			for _, k in kaesten do
+				if k.fest and k[1] < x + 1.5 and k[4] > x - 1.5 and k[3] < z_ + 1.5 and k[6] > z_ - 1.5 and k[2] < 5 and k[5] > 2 then
+					error(w_.Name .. ": Weg versperrt durch " .. k.n .. " bei " .. math.round(x - ox) .. "," .. math.round(z_), 0)
+				end
+			end
+		end
+	end
+	-- Teile, die sich berühren, gehören zusammen; jede Gruppe muss irgendwo am Boden stehen
+	local gruppe = {}
+	for i = 1, #kaesten do gruppe[i] = i end
+	local function wurzel(i) while gruppe[i] ~= i do gruppe[i] = gruppe[gruppe[i]]; i = gruppe[i] end return i end
+	table.sort(kaesten, function(a, b) return a[1] < b[1] end)
+	for i, a in kaesten do
+		for k = i + 1, #kaesten do
+			local b = kaesten[k]
+			if b[1] > a[4] + 0.3 then break end
+			if b[2] < a[5] + 0.3 and b[5] > a[2] - 0.3 and b[3] < a[6] + 0.3 and b[6] > a[3] - 0.3 and a.n ~= "Grenze" and b.n ~= "Grenze" and a.n ~= "Insel" then
+				gruppe[wurzel(i)] = wurzel(k)
+			end
+		end
+	end
+	local steht, offen = {}, {}
+	for i, k in kaesten do
+		local mx, mz = (k[1] + k[4]) / 2 - ox, (k[3] + k[6]) / 2
+		local boden = if math.sqrt(mx ^ 2 + mz ^ 2) < Gelaende.Rand then math.max(Gelaende.hoehe(nr, mx, mz), 0 - (if Gelaende.spielplatz(mx, mz, 0) then 0 else 99)) else -99
+		if k[2] <= boden + 0.8 then steht[wurzel(i)] = true end
+	end
+	for i, k in kaesten do
+		if not steht[wurzel(i)] and not SCHWEBT[k.n] then
+			offen[k.n] = string.format("(%d,%d,%d)", (k[1] + k[4]) / 2 - ox, k[2], (k[3] + k[6]) / 2)
+		end
+	end
+	local namen = {}
+	for n, wo in offen do table.insert(namen, n .. wo) end
+	pruefe(w_.Name .. ": flach, Wege frei, nichts schwebt", #namen == 0, table.concat(namen, " "))
 end
 
 -- Kaputter Speicher darf alten Stand nicht überschreiben
