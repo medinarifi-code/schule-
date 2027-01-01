@@ -353,7 +353,17 @@ pruefe("Auto-Klicker wird gebremst", A("Luft") - l <= 30, A("Luft") - l)
 tippe(20)
 local ziel = eier[1] -- das Ei, das am nächsten an der Mitte liegt
 for _, e in eier do if (e.Ort - Config.ArenaOrt).Magnitude < (ziel.Ort - Config.ArenaOrt).Magnitude then ziel = e end end
-zumEi(ziel, 14); laufen(0.5)
+-- Abstand suchen, bei dem die Blase wirklich kein anderes Ei berührt (die Plätze sind Zufall)
+local blase, abstand = Config.blasenGroesse(50, 50, 1), nil
+for weg = 9, 40 do
+	local naechstes = math.huge
+	for _, e in eier do
+		naechstes = math.min(naechstes, math.sqrt((e.Ort.X - ziel.Ort.X) ^ 2 + (e.Ort.Z - (ziel.Ort.Z + weg - 0.6 - blase / 2)) ^ 2))
+	end
+	if naechstes > blase / 2 + 2.5 then abstand = weg; break end
+end
+zumEi(ziel, abstand); laufen(0.5)
+assert(#eier == 8, "Testaufbau: es wurde doch ein Ei berührt")
 pruefe("Ei bleibt liegen, wenn die Blase es nicht berührt", A("TiereDabei") == "" and A("Luft") >= 40, A("Luft"))
 foto("fangen", { ziel.Ort.X + 11, 9, ziel.Ort.Z + 17 }, { ziel.Ort.X - 2, 4, ziel.Ort.Z - 2 })
 zumEi(ziel, 3.5); laufen(0.35)
