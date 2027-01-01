@@ -246,7 +246,7 @@ Config.SeltenheitFarben = {
 	["Selten"] = Color3.fromRGB(45, 130, 240),
 	["Episch"] = Color3.fromRGB(165, 65, 225),
 	["Legendär"] = Color3.fromRGB(235, 140, 0),
-}
+} :: { [string]: Color3 }
 
 -- Macht aus 1500 den Text "1.5K"
 function Config.zahl(n: number): string

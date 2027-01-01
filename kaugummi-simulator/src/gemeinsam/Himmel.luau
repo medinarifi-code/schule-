@@ -9,7 +9,11 @@ local Himmel = {}
 
 local rgb = Color3.fromRGB
 -- Oben, Mitte und Unten sind die Farben vom Himmel
-local STIL = {
+type Stil = {
+	Oben: Color3, Mitte: Color3, Unten: Color3, Wolke: Color3, Schatten: Color3, Uhr: number, Hell: number,
+	Innen: Color3, Aussen: Color3, Sonne: Color3?, Polarlicht: boolean?, Sterne: boolean?,
+}
+local STIL: { Stil } = {
 	{
 		Oben = rgb(70, 150, 255), Mitte = rgb(150, 205, 255), Unten = rgb(255, 205, 235),
 		Wolke = rgb(255, 250, 253), Schatten = rgb(255, 205, 232), Uhr = 14, Hell = 2.6,
@@ -138,10 +142,11 @@ function Himmel.setzen(nr: number)
 		end
 	end
 
-	if stil.Sonne then
+	local sonne = stil.Sonne
+	if sonne then
 		local ort = CFrame.new(mitte + Vector3.new(380, 430, -690))
-		teil("Sonne", Vector3.new(120, 120, 120), ort, stil.Sonne, Enum.Material.Neon, Enum.PartType.Ball)
-		teil("SonneSchein", Vector3.new(175, 175, 175), ort, stil.Sonne, Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.75
+		teil("Sonne", Vector3.new(120, 120, 120), ort, sonne, Enum.Material.Neon, Enum.PartType.Ball)
+		teil("SonneSchein", Vector3.new(175, 175, 175), ort, sonne, Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.75
 	end
 	if nr == 1 then -- Regenbogen hinter der Arena
 		for i, farbe in { rgb(255, 105, 130), rgb(255, 180, 90), rgb(255, 235, 120), rgb(130, 225, 150), rgb(120, 190, 255), rgb(185, 140, 255) } do

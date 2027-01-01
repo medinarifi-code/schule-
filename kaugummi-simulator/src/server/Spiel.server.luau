@@ -303,7 +303,7 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 	end
 	if aktion == "Beste" then
 		local sortiert = table.clone(d.Tiere)
-		table.sort(sortiert, function(a, b)
+		table.sort(sortiert, function(a: Tier, b: Tier)
 			local ba, bb = Config.Tiere[a.Name].Bonus, Config.Tiere[b.Name].Bonus
 			if ba == bb then
 				return a.Id < b.Id
@@ -315,13 +315,13 @@ tierAktion.OnServerEvent:Connect(function(spieler: Player, aktion: any, id: any)
 		end
 	elseif aktion == "Aufraeumen" then
 		-- lässt schwache Tiere frei, behält alle, die dabei sind, und die 10 besten anderen
-		local andere = {}
+		local andere: { Tier } = {}
 		for _, tier in d.Tiere do
 			if not tier.Dabei then
 				table.insert(andere, tier)
 			end
 		end
-		table.sort(andere, function(a, b)
+		table.sort(andere, function(a: Tier, b: Tier)
 			local ba, bb = Config.Tiere[a.Name].Bonus, Config.Tiere[b.Name].Bonus
 			if ba == bb then
 				return a.Id < b.Id
@@ -403,7 +403,8 @@ local function taste(teil: BasePart, name: string, aktion: string, objekt: strin
 	return p
 end
 
-local function tierZiehen(ei): string
+type EiSorte = { Name: string, Preis: number, Tiere: { { Name: string, Chance: number } } }
+local function tierZiehen(ei: EiSorte): string
 	local wurf = math.random() * 100
 	for _, t in ei.Tiere do
 		wurf -= t.Chance
@@ -424,7 +425,7 @@ local function hinweis(spieler: Player, text: string)
 end
 
 -- Gibt true zurück, wenn das Ei wirklich aufgegangen ist
-local function eiOeffnen(spieler: Player, ei, eiId: number): boolean
+local function eiOeffnen(spieler: Player, ei: EiSorte, eiId: number): boolean
 	local d = spielerDaten[spieler]
 	if not d then
 		return false
@@ -481,10 +482,10 @@ local function eierPflegen(spieler: Player, d: Daten, wurzel: BasePart?)
 		arenaEier[spieler] = liste
 	end
 	local mitte = Config.Welten[d.Welt].Ort + Config.ArenaOrt
-	local passend = {}
+	local passend: { [string]: EiSorte } = {}
 	local sorten = Config.passendeEier(d.Welt, platz(d))
 	for _, ei in sorten do
-		passend[ei.Name] = ei
+		passend[ei.Name] = ei :: any
 	end
 	for i = #liste, 1, -1 do
 		if not passend[liste[i].Name] then

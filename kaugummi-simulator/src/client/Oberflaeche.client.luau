@@ -409,7 +409,7 @@ local function rucksackNeu()
 	tierFeld:ClearAllChildren()
 	leerText.Visible = #tiere == 0
 	tiere = table.clone(tiere)
-	table.sort(tiere, function(a, b)
+	table.sort(tiere, function(a: Tier, b: Tier)
 		if a.Dabei ~= b.Dabei then
 			return a.Dabei
 		end
