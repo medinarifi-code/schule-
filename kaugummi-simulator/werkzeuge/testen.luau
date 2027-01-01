@@ -178,7 +178,7 @@ dienste.DataStoreService.GetOrderedDataStore = function() return {
 } end
 methoden.GetNameFromUserIdAsync = function(_, id) if id == 666 then error("gibt es nicht") end return "Kind" .. id end
 local kamera = neu("Camera", R.Instance.new("Camera"))
-kamera.ViewportSize = R.Vector2.new(1280, 720)
+kamera.ViewportSize = R.Vector2.new(tonumber(process.env.BREIT) or 1280, tonumber(process.env.HOCH) or 720) -- auch iPad- und Handy-Format
 dienste.Workspace.CurrentCamera = kamera
 
 local warnungen = {}
@@ -248,7 +248,7 @@ local function kette(o, nah) -- Teile in der Welt (oder in einem ViewportFrame)
 	local function rein(x)
 		if nah and x.ClassName ~= "Terrain" and intern[x].echt:IsA("BasePart") and (x.Position - nah).Magnitude > 1600 then return end
 		if intern[x].echt:IsA("BasePart") and x.ClassName ~= "Terrain" then
-			local form = x.Shape and x.Shape.Name or "Block"
+			local form = if x.ClassName == "WedgePart" then "Keil" else x.Shape and x.Shape.Name or "Block"
 			for _, c in x:GetChildren() do if c.ClassName == "SpecialMesh" then form = "Ball" end end
 			if x.Transparency < 1 then table.insert(liste, { g = { x.Size.X, x.Size.Y, x.Size.Z }, c = { x.CFrame:GetComponents() }, f = farbe(x.Color), t = x.Transparency, s = form, n = x.Name, m = x.Material.Name, l = x:FindFirstChild("PointLight") and farbe(x.PointLight.Color), r = x.Reflectance }) end
 			local s = x:FindFirstChild("Schild")
@@ -290,6 +290,7 @@ local function kette(o, nah) -- Teile in der Welt (oder in einem ViewportFrame)
 	rein(o)
 	return liste
 end
+local emojis = {}
 local function gui(o)
 	local i = intern[o]
 	local d = { k = i.klasse, kinder = {} }
@@ -301,6 +302,9 @@ local function gui(o)
 		d.f, d.t, d.z, d.r, d.clip = farbe(o.BackgroundColor3), o.BackgroundTransparency, o.ZIndex, o.Rotation, o.ClipsDescendants or i.klasse == "ScrollingFrame"
 		if i.klasse == "ScrollingFrame" then d.scroll = math.clamp(o.CanvasPosition.Y, 0, math.max(0, o.CanvasSize.Y.Offset - o.Size.Y.Offset)) end
 		if i.klasse == "ViewportFrame" then d.teile = kette(o); d.kam = { o.CurrentCamera.CFrame.X, o.CurrentCamera.CFrame.Y, o.CurrentCamera.CFrame.Z }; d.r = o.Rotation; return d end
+		if i.klasse:find("Text") then
+			for _, c in utf8.codes(o.Text) do if c > 0x2190 then emojis[o.Text] = true end end -- Symbole und Emojis
+		end
 		if i.klasse:find("Text") then d.text, d.tg, d.tf, d.links = o.Text, o.TextSize, farbe(o.TextColor3), o.TextXAlignment.Name == "Left"; d.unten = o.TextYAlignment.Name == "Bottom"; d.ts = o.TextStrokeTransparency < 1 end
 	elseif i.klasse == "UICorner" then d.radius = { o.CornerRadius.Scale, o.CornerRadius.Offset }
 	elseif i.klasse == "UIStroke" then d.f, d.dicke, d.schrift = farbe(o.Color), o.Thickness, o.ApplyStrokeMode.Name == "Contextual"
@@ -327,10 +331,11 @@ local function gelaendeSpeichern(nr) -- Höhenkarte für die Vorschau
 	end)() }))
 end
 local function foto(name, kam, ziel, fov, oberflaeche)
+	local menue = gui(spieler.PlayerGui[oberflaeche or "KaugummiOberflaeche"]) -- sucht auch nach Emojis
 	if not ausgabe then return end
 	local nr = math.round(kam[1] / 4000) + 1
 	if name ~= "laden0" and not gelaendeDa[nr] then gelaendeDa[nr] = true; gelaendeSpeichern(nr) end
-	fs.writeFile(ausgabe .. "/" .. name .. ".json", serde.encode("json", { kam = kam, ziel = ziel, fov = fov, welt = if name == "laden0" then 0 else nr, teile = kette(dienste.Workspace, R.Vector3.new(table.unpack(kam))), gui = gui(spieler.PlayerGui[oberflaeche or "KaugummiOberflaeche"]) }))
+	fs.writeFile(ausgabe .. "/" .. name .. ".json", serde.encode("json", { kam = kam, ziel = ziel, fov = fov, welt = if name == "laden0" then 0 else nr, teile = kette(dienste.Workspace, R.Vector3.new(table.unpack(kam))), gui = menue }))
 end
 
 -- TESTS -------------------------------------------------------------------------------------------
@@ -460,7 +465,7 @@ hin(0, 76); laufen(2); foto("start", { 5, 15, 100 }, { 0, 8, 40 }, 70); hin(0, 3
 hin(0, 14, 200); laufen(3)
 foto("titel", { -7, 5, 30 }, { 1.5, 7.5, 8 })
 foto("icon", { -9, 5.5, 25 }, { 0.6, 3.1, 14.5 }, 46)
-hin(-44, 40, 90); laufen(3); foto("ladenwelt", { -18, 15, 64 }, { -56, 8, 40 })
+hin(-44, 40, 90); laufen(3); foto("ladenwelt", { -18, 15, 64 }, { -56, 8, 40 }); foto("innen", { -46, 8, 47 }, { -63, 5.5, 39 }, 62); foto("figur", { -21.5, 5, 60 }, { -25, 2.8, 52 }, 46)
 dienste.ProximityPromptService.PromptTriggered.feuern(dienste.Workspace.Karte["Bonbon-Land"].LadenTheke.LadenTaste); laufen(0.1)
 laufen(0.5); pruefe("Laden geht auf", oben.Laden.Visible)
 foto("laden", { -22, 13, 62 }, { -56, 6, 40 })
@@ -519,7 +524,7 @@ if ausgabe then -- alle Tiere zusammen für ein Gruppenbild
 		m:PivotTo(R.CFrame.new(((i - 1) % 9 - 4) * 3.5 + (reihe % 2) * 1.2, 100 + reihe * 1.6, reihe * 4)); m.Parent = dienste.Workspace
 		table.insert(schau, m)
 	end
-	foto("tiere", { 0, 111, -24 }, { 0, 104.5, 4 }, 46); foto("tierehinten", { 0, 117, 44 }, { 0, 104, 10 }, 46)
+	foto("tiere", { 0, 111, -24 }, { 0, 104.5, 4 }, 46); foto("tierenah", { 0, 107.5, -14 }, { 0, 102.6, 2 }, 46); foto("tierehinten", { 0, 117, 44 }, { 0, 104, 10 }, 46)
 	for _, m in schau do m:Destroy() end
 end
 
@@ -665,7 +670,31 @@ for nr, w_ in Config.Welten do
 	local namen = {}
 	for n, wo in offen do table.insert(namen, n .. wo) end
 	pruefe(w_.Name .. ": flach, Wege frei, nichts schwebt", #namen == 0, table.concat(namen, " "))
+	-- Figuren und Möbel sind nur Deko: man läuft nie dagegen, und sie stehen neben den Wegen
+	local MOEBEL = { Bank = true, Tisch = true, Stuhl = true, Kiste = true, ZaunPfosten = true, ZaunLatte = true, Wegweiser = true, Rumpf = true }
+	local da, falsch = {}, {}
+	for _, k in kaesten do
+		if MOEBEL[k.n] then
+			da[k.n] = (da[k.n] or 0) + 1
+			local x1, x2, z1, z2 = k[1] - ox, k[4] - ox, k[3], k[6]
+			if k.fest or (x1 < 8 and x2 > -8 and z2 > 0 and z1 < 110) or (x1 < 45 and x2 > -45 and z1 < 46 and z2 > 34) then table.insert(falsch, k.n .. math.round(x1) .. "," .. math.round(z1)) end
+		end
+	end
+	pruefe(w_.Name .. ": Figuren und Möbel stehen nicht im Weg", da.Rumpf == 4 and da.Bank and da.Tisch and da.Kiste and #falsch == 0, table.concat(falsch, " "))
 end
+
+-- Alle Tiere haben einen Kopf, vier Beine (mit Pfoten) und zwei Augenlider, auch in Gold
+local tierZahl, kaputt = 0, {}
+for name in Config.Tiere do
+	tierZahl += 1
+	for _, gold in { false, true } do
+		local z = {}
+		for _, t in module[dienste.ReplicatedStorage.Tierbau].bauen(name, gold):GetChildren() do z[t.Name] = (z[t.Name] or 0) + 1 end
+		if z.Kopf ~= 1 or z.Bein ~= 8 or z.Lid ~= 2 or z.Auge ~= 2 then table.insert(kaputt, name) end
+	end
+end
+pruefe("Alle 41 Tiere haben Kopf, Beine und Lider", tierZahl == 41 and #kaputt == 0, tierZahl .. " " .. table.concat(kaputt, " "))
+pruefe("Kein Emoji in den Menüs", next(emojis) == nil, table.concat((function() local t = {}; for k in emojis do table.insert(t, k) end return t end)(), " | "))
 
 -- Kaputter Speicher darf alten Stand nicht überschreiben
 dienste.Players.PlayerRemoving.feuern(spieler)

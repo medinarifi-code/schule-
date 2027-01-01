@@ -60,11 +60,6 @@ function Effekte.konfetti(eltern: Instance, x: number, y: number, weit: number, 
 		s.Position = UDim2.fromScale(x, y)
 		s.ZIndex = 18
 		s.Parent = eltern
-		if i % 3 == 0 then
-			local ecke = Instance.new("UICorner")
-			ecke.CornerRadius = UDim.new(0.5, 0)
-			ecke.Parent = s
-		end
 		local w, r = math.random() * math.pi * 2, weit * (0.35 + math.random() * 0.65)
 		local hin = UDim2.new(x, math.cos(w) * r, y, math.sin(w) * r)
 		local raus = TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = hin, Rotation = s.Rotation + math.random(-200, 200) })
@@ -230,8 +225,10 @@ local ringe: { BasePart } = {}
 local speichen: { BasePart } = {}
 local gondeln: { [BasePart]: number } = {}
 local achse: CFrame? = nil
+type Figur = { Koepfe: { BasePart }, Arme: { BasePart }, Fuss: CFrame, Nr: number }
+local figuren: { Figur } = {}
 local function suchen(mitte: Vector3, augen: Vector3)
-	ringe, speichen, gondeln, achse = {}, {}, {}, nil
+	ringe, speichen, gondeln, achse, figuren = {}, {}, {}, nil, {}
 	local karte = workspace:FindFirstChild("Karte")
 	local welt = karte and karte:FindFirstChild(Config.Welten[weltNr].Name)
 	if not welt then
@@ -242,6 +239,20 @@ local function suchen(mitte: Vector3, augen: Vector3)
 			if p.Name == "PortalRing" and p:IsA("BasePart") then
 				table.insert(ringe, p)
 			end
+		end
+	end
+	for _, m in welt:GetChildren() do -- Verkäufer und Besucher
+		local rumpf = m.Name == "Figur" and m:FindFirstChild("Rumpf") :: BasePart?
+		if rumpf and (augen - rumpf.Position).Magnitude < 90 then
+			local f: Figur = { Koepfe = {}, Arme = {}, Fuss = rumpf.CFrame * CFrame.new(0, -3, 0), Nr = rumpf.Position.X + rumpf.Position.Z }
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and string.sub(p.Name, 1, 4) == "Kopf" then
+					table.insert(f.Koepfe, p)
+				elseif p:IsA("BasePart") and string.sub(p.Name, 1, 4) == "Wink" then
+					table.insert(f.Arme, p)
+				end
+			end
+			table.insert(figuren, f)
 		end
 	end
 	local rad = welt:FindFirstChild("Riesenrad")
@@ -310,6 +321,19 @@ function Effekte.bewegen(zeit: number, figur: BasePart?, augen: Vector3)
 		local dreh = CFrame.new(portal) * CFrame.Angles(0, 0, zeit * 0.7) * CFrame.new(-portal)
 		for _, p in ringe do
 			p.CFrame = dreh * start(p)
+		end
+	end
+	for _, f in figuren do -- schauen sich um und winken alle paar Sekunden
+		local t = (zeit + f.Nr) % 7
+		local hoch = math.clamp(math.min(t, 3 - t) * 3, 0, 1)
+		local kopf = f.Fuss * CFrame.Angles(0, math.sin(zeit * 0.8 + f.Nr) * 0.45 * (1 - hoch), 0) * f.Fuss:Inverse()
+		for _, p in f.Koepfe do
+			p.CFrame = kopf * start(p)
+		end
+		local schulter = f.Fuss * CFrame.new(1.25, 3.75, 0)
+		local arm = schulter * CFrame.Angles(math.sin(zeit * 1.6 + f.Nr) * 0.1, 0, hoch * (2.6 + math.sin(zeit * 9) * 0.3)) * schulter:Inverse()
+		for _, p in f.Arme do
+			p.CFrame = arm * start(p)
 		end
 	end
 	if achse then

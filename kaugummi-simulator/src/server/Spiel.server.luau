@@ -452,7 +452,7 @@ local function schild(teil: BasePart, akzent: Color3, hoehe: number, breite: num
 		label.BackgroundTransparency = 1
 		label.Text = z.Text
 		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.BuilderSansExtraBold
 		label.TextColor3 = z.Farbe
 		label.Parent = karteBild
 	end

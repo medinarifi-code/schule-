@@ -15,6 +15,8 @@
 9. **✨ Goldene Tiere:** Aus 5 gleichen Tieren machst du ein goldenes. Es zählt doppelt. Der Knopf „Gold“ ist bei „Tiere“.
 10. **🏆 Bestenliste:** Auf der Tafel am Start stehen die 10 Spieler, die am meisten Münzen verdient haben.
 
+Der Verkäufer im Laden und die Besucher sind nur Deko. Sie winken dir zu, stehen aber nie im Weg.
+
 Ein roter Punkt an einem Knopf heißt: Hier gibt es etwas Neues. Nichts im Spiel kostet echtes Geld.
 
 | Welt | Preis | Eier |
@@ -31,6 +33,7 @@ Drin sind 4 Welten, 12 Eier, 41 Tiere, 10 Kaugummis und 20 Klick-Stufen.
 | ![](bilder/04-ei-fangen.jpg) | ![](bilder/05-ei-geht-auf.jpg) |
 | ![](bilder/02-start.jpg) | ![](bilder/14-dschungel.jpg) |
 | ![](bilder/16-eis-welt.jpg) | ![](bilder/18-galaxie.jpg) |
+| ![](bilder/08-laden.jpg) | ![](bilder/31-laden-innen.jpg) |
 | ![](bilder/24-riesenrad.jpg) | ![](bilder/25-wasserfall.jpg) |
 | ![](bilder/26-eisschloss.jpg) | ![](bilder/27-rakete.jpg) |
 | ![](bilder/21-geschenk.jpg) | ![](bilder/22-goldene-tiere.jpg) |

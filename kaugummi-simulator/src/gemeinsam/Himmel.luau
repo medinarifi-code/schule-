@@ -70,6 +70,14 @@ local function effekt(klasse: string): any
 	return e
 end
 
+-- Eine eckige Wolke: flache Blöcke, unten etwas dunkler
+local function blockWolke(stil: Stil, lage: CFrame, g: number)
+	for i, t in { { 0, 0, 0, 62, 11, 30 }, { -15, 9, 2, 30, 12, 22 }, { 13, 7, -2, 26, 9, 20 }, { 2, -6, 0, 46, 4, 24 } } do
+		local farbe = if i == 4 then stil.Schatten else stil.Wolke
+		teil("Wolke", Vector3.new(t[4], t[5], t[6]) * g, lage * CFrame.new(t[1] * g, t[2] * g, t[3] * g), farbe, Enum.Material.SmoothPlastic)
+	end
+end
+
 -- Die Galaxie: dunkler Himmel mit Farbverlauf, Sternen, Planeten und Felsbrocken
 local function weltraum(stil: Stil, mitte: Vector3, zahl: (number, number) -> number)
 	-- Rundherum 16 große Wände mit Farbverlauf und ein Deckel
@@ -105,31 +113,24 @@ local function weltraum(stil: Stil, mitte: Vector3, zahl: (number, number) -> nu
 
 	teil("HimmelBoden", Vector3.new(2000, 2, 2000), CFrame.new(mitte + Vector3.new(0, -445, 0)), stil.Unten, Enum.Material.Neon)
 
-	-- Nebelwolken unter der Insel
+	-- Nebelwolken aus Blöcken unter der Insel
 	for i = 1, 9 do
-		local winkel, weit, dick = i * 2.4, zahl(300, 480), zahl(55, 85)
-		local ort = mitte + Vector3.new(math.sin(winkel) * weit, zahl(-170, -110), math.cos(winkel) * weit)
-		for k = -2, 2 do
-			local d = dick * (1 - math.abs(k) * 0.2)
-			local seite = CFrame.new(ort) * CFrame.Angles(0, winkel, 0) * CFrame.new(k * dick * 0.52, d * 0.3, 0)
-			teil("Wolke", Vector3.new(d, d, d), seite, if k == 2 or k == -2 then stil.Schatten else stil.Wolke, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-		end
+		local winkel, weit = i * 2.4, zahl(300, 480)
+		blockWolke(stil, CFrame.new(mitte + Vector3.new(math.sin(winkel) * weit, zahl(-170, -110), math.cos(winkel) * weit)) * CFrame.Angles(0, winkel, 0), zahl(1.6, 2.4))
 	end
 	-- Felsbrocken schweben herum
 	for i = 1, 26 do
-		local winkel, weit, d = i * 2.4, zahl(310, 520), zahl(7, 30)
-		local ort = mitte + Vector3.new(math.sin(winkel) * weit, zahl(-60, 190), math.cos(winkel) * weit)
-		for k = 0, 2 do
-			local g = d * (1 - k * 0.25)
-			teil("Asteroid", Vector3.new(g, g, g), CFrame.new(ort) * CFrame.Angles(i, k * 2.2, i * 0.7) * CFrame.new(k * d * 0.3, 0, 0), rgb(96, 72, 150), Enum.Material.Slate, Enum.PartType.Ball)
-		end
+		local winkel, weit, d = i * 2.4, zahl(310, 520), zahl(7, 26)
+		local ort = CFrame.new(mitte + Vector3.new(math.sin(winkel) * weit, zahl(-60, 190), math.cos(winkel) * weit)) * CFrame.Angles(i, i * 2.2, i * 0.7)
+		teil("Asteroid", Vector3.new(d, d * 0.8, d * 0.9), ort, rgb(96, 72, 150), Enum.Material.Slate)
+		teil("Asteroid", Vector3.new(d * 0.6, d * 0.7, d * 0.6), ort * CFrame.new(d * 0.45, d * 0.2, 0) * CFrame.Angles(0, 0.6, 0.3), rgb(112, 86, 168), Enum.Material.Slate)
 	end
 	for i = 1, 130 do
 		local w, h = zahl(0, math.pi * 2), zahl(60, 860)
 		local r = 880
 		local d = if i % 9 == 0 then 11 else zahl(3, 6)
 		local farbe = if i % 3 == 0 then rgb(255, 215, 245) else rgb(255, 255, 255)
-		teil("Stern", Vector3.new(d, d, d), CFrame.new(mitte + Vector3.new(math.sin(w) * r, h, math.cos(w) * r)), farbe, Enum.Material.Neon, Enum.PartType.Ball)
+		teil("Stern", Vector3.new(d, d, d), CFrame.new(mitte + Vector3.new(math.sin(w) * r, h, math.cos(w) * r)) * CFrame.Angles(0.78, w, 0.78), farbe, Enum.Material.Neon)
 	end
 	for _, p in {
 		{ -330, 330, -660, 230, rgb(255, 150, 90), rgb(255, 215, 150) },
@@ -164,7 +165,7 @@ function Himmel.setzen(nr: number)
 	Lighting.Ambient = stil.Innen
 	Lighting.OutdoorAmbient = stil.Aussen
 	local luft = effekt("Atmosphere")
-	luft.Density = if nr == 4 then 0.04 else 0.27
+	luft.Density = if nr == 4 then 0.04 else 0.24
 	luft.Offset = if nr == 4 then 0 else 0.15
 	luft.Haze = if nr == 4 then 0 else 1.1
 	luft.Glare = if nr == 4 then 0 else 0.25
@@ -172,12 +173,6 @@ function Himmel.setzen(nr: number)
 	luft.Decay = stil.Mitte
 	local terrain = workspace.Terrain
 	terrain.WaterColor = stil.Wasser
-	local wolken = terrain:FindFirstChildOfClass("Clouds")
-	if wolken then
-		wolken.Enabled = nr ~= 4
-		wolken.Color = stil.Wolke
-	end
-
 	local zufall = Random.new(nr * 7)
 	local function zahl(von: number, bis: number): number
 		return zufall:NextNumber(von, bis)
@@ -187,6 +182,10 @@ function Himmel.setzen(nr: number)
 		teil("FernesMeer", Vector3.new(2000, 4, 2000), CFrame.new(mitte + Vector3.new(0, -24, 0)), stil.Wasser, Enum.Material.SmoothPlastic)
 		for _, s in { { 0, -1000, 2000, 720 }, { 0, 1000, 2000, 720 }, { -1000, 0, 720, 1280 }, { 1000, 0, 720, 1280 } } do
 			teil("FernesMeer", Vector3.new(s[3], 4, s[4]), CFrame.new(mitte + Vector3.new(s[1], Gelaende.Wasser - 2.4, s[2])), stil.Wasser, Enum.Material.SmoothPlastic)
+		end
+		for i = 1, 16 do -- Blockwolken rundherum
+			local winkel, weit = i * 2.4, zahl(430, 800)
+			blockWolke(stil, CFrame.new(mitte + Vector3.new(math.sin(winkel) * weit, zahl(190, 330), math.cos(winkel) * weit)) * CFrame.Angles(0, winkel + zahl(-0.4, 0.4), 0), zahl(0.9, 1.7))
 		end
 	else
 		weltraum(stil, mitte, zahl)

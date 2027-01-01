@@ -28,7 +28,7 @@ local function wege(nr: number): { { { number } } }
 end
 
 local KRATER = { { -185, -60, 20 }, { -120, 140, 16 }, { 185, -20, 18 }, { 95, 165, 20 }, { -60, -165, 18 }, { 60, -160, 15 }, { -20, 180, 17 } }
-local GIPFEL = { 62, 56, 92, 50 }
+local GIPFEL = { 12, 14, 14, 10 } -- nur sanfte Hügel: Die hohen Berge sind aus Blöcken gebaut
 
 -- 0 unter a, 1 über b, dazwischen ganz weich
 local function glatt(a: number, b: number, x: number): number

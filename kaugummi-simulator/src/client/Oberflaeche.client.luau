@@ -27,16 +27,18 @@ local geschenk = ereignisse:WaitForChild("Geschenk") :: RemoteEvent
 
 local ich = Players.LocalPlayer
 local PINK = Color3.fromRGB(255, 85, 165)
-local LILA = Color3.fromRGB(58, 28, 88)
+local DUNKEL = Color3.fromRGB(20, 21, 34) -- Umrisse
+local TAFEL = Color3.fromRGB(33, 36, 56) -- Fenster und Anzeigen
+local KARTE = Color3.fromRGB(52, 57, 86) -- Karten in den Fenstern
 local GRUEN = Color3.fromRGB(45, 175, 85)
 local ROT = Color3.fromRGB(225, 65, 80)
 local BLAU = Color3.fromRGB(60, 135, 240)
 local GOLD = Color3.fromRGB(255, 200, 60)
 local ORANGE = Color3.fromRGB(255, 150, 40)
-local GRAU = Color3.fromRGB(150, 145, 165)
-local CREME = Color3.fromRGB(255, 244, 250)
+local GRAU = Color3.fromRGB(104, 109, 134)
+local HELLGRAU = Color3.fromRGB(176, 184, 212)
 local WEISS = Color3.new(1, 1, 1)
-local SCHRIFT = Enum.Font.FredokaOne
+local SCHRIFT = Enum.Font.BuilderSansExtraBold
 
 local function wert(name: string): number
 	return (ich:GetAttribute(name) or 0) :: number
@@ -74,46 +76,22 @@ end
 local function verlauf(o: Instance, farben: ColorSequence, drehung: number)
 	neu("UIGradient", o, { Color = farben, Rotation = drehung })
 end
--- Oben hell, unten eine dunkle Kante: so sieht ein Knopf dick und rund aus
-local KNOPF_FORM = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, WEISS),
-	ColorSequenceKeypoint.new(0.84, Color3.fromRGB(226, 226, 232)),
-	ColorSequenceKeypoint.new(0.85, Color3.fromRGB(168, 164, 182)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 156, 176)),
-})
+-- Glatte Farbe und unten eine dicke, dunkle Kante: so sieht eine Fläche aus wie ein 3D-Block
+local function kante(o: Instance, anteil: number)
+	neu("UIGradient", o, { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, WEISS),
+		ColorSequenceKeypoint.new(1 - anteil, WEISS),
+		ColorSequenceKeypoint.new(1.002 - anteil, Color3.fromRGB(170, 170, 184)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 170, 184)),
+	}) })
+end
 local function kontur(o: Instance, farbe: Color3, dicke: number)
 	neu("UIStroke", o, { Color = farbe, Thickness = dicke, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual })
 end
 
--- Schräge, helle Streifen über einer Fläche
-local STREIFEN = {}
-do
-	for i = 0, 3 do
-		for k, t in { 1, 0.87, 0.87, 1 } do
-			table.insert(STREIFEN, NumberSequenceKeypoint.new(math.min(0.999, i * 0.25 + ({ 0.1, 0.101, 0.22, 0.221 })[k]), t))
-		end
-	end
-	table.insert(STREIFEN, 1, NumberSequenceKeypoint.new(0, 1))
-	table.insert(STREIFEN, NumberSequenceKeypoint.new(1, 1))
-end
-local function streifen(o: GuiObject, radius: number)
-	local f = neu("Frame", o, { Name = "Streifen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WEISS })
-	rund(f, radius)
-	neu("UIGradient", f, { Transparency = NumberSequence.new(STREIFEN), Rotation = 32 })
-end
--- Schatten unter einem Knopf: ein eigener Rahmen daneben, der hinter dem Knopf liegt
-local function schatten(o: GuiObject, radius: number, tief: number): Frame
-	local f = neu("Frame", o.Parent :: Instance, {
-		Name = "Schatten", AnchorPoint = o.AnchorPoint, Position = o.Position + UDim2.fromOffset(0, tief), Size = o.Size + UDim2.fromOffset(6, 4),
-		BackgroundColor3 = Color3.fromRGB(30, 10, 50), BackgroundTransparency = 0.6, ZIndex = o.ZIndex - 1,
-	})
-	rund(f, radius)
-	return f
-end
-
 local function text(eltern: Instance, inhalt: string, groesse: number, werte: { [string]: any }): TextLabel
 	local alle: { [string]: any } = {
-		BackgroundTransparency = 1, Text = inhalt, TextSize = groesse, Font = SCHRIFT, TextColor3 = LILA,
+		BackgroundTransparency = 1, Text = inhalt, TextSize = groesse, Font = SCHRIFT, TextColor3 = WEISS,
 	}
 	for k, v in werte do
 		alle[k] = v
@@ -136,12 +114,10 @@ local function knopf(eltern: Instance, inhalt: string, groesse: number, farbe: C
 	end
 	alle.AutoButtonColor = false
 	local k = neu("TextButton", eltern, alle)
-	rund(k, 14)
-	if (alle.Size :: UDim2).Y.Offset >= 40 then
-		streifen(k, 14)
-	end
-	verlauf(k, KNOPF_FORM, 90)
-	kontur(k, LILA, math.max(1.2, groesse / 14))
+	rund(k, 8)
+	kante(k, math.clamp(6 / (alle.Size :: UDim2).Y.Offset, 0.06, 0.13))
+	rand(k, DUNKEL, if groesse >= 20 then 3 else 2)
+	kontur(k, DUNKEL, math.max(1.2, groesse / 16))
 	local normal = alle.Size :: UDim2
 	local function gross(faktor: number)
 		return function()
@@ -159,6 +135,90 @@ local function knopf(eltern: Instance, inhalt: string, groesse: number, farbe: C
 		TweenService:Create(k, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 	end)
 	return k
+end
+
+-- EIGENE SYMBOLE: kleine 3D-Bilder aus Blöcken statt Emojis.
+-- Jeder Block: Breite, Höhe, Tiefe, x, y, z, Farbe, gedreht um (Grad), rund?
+local function f3(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+type Stein = { any }
+local GELB, HOLZ, BLATT, EIS = f3(255, 200, 60), f3(150, 98, 62), f3(80, 200, 90), f3(225, 242, 255)
+local SYMBOLE: { [string]: { Stein } } = {
+	Laden = { -- Einkaufswagen
+		{ 2.5, 0.26, 2, -0.2, 0.95, 0, f3(205, 212, 228) }, { 2.9, 1.3, 0.24, -0.2, 1.9, -1, f3(240, 244, 252) }, { 2.9, 1.3, 0.24, -0.2, 1.9, 1, f3(205, 212, 228) },
+		{ 0.24, 1.3, 2, 1.2, 1.9, 0, f3(225, 230, 242) }, { 0.24, 1.3, 2, -1.6, 1.9, 0, f3(225, 230, 242) }, { 1, 0.3, 1.9, 1.7, 2.75, 0, f3(235, 70, 85) },
+		{ 0.5, 0.5, 0.4, 0.8, 0.45, -0.7, DUNKEL }, { 0.5, 0.5, 0.4, -1.2, 0.45, -0.7, DUNKEL }, { 0.5, 0.5, 0.4, 0.8, 0.45, 0.8, DUNKEL },
+		{ 1, 1.2, 1, 0.5, 2.5, 0, f3(255, 120, 185), 8 }, { 1, 1, 1, -0.8, 2.5, 0.1, GELB, -10 },
+	},
+	Tiere = { -- Pfote
+		{ 2, 1.5, 0.8, 0, 1.2, 0, WEISS }, { 1.3, 0.6, 0.8, 0, 2.05, 0, WEISS }, { 0.72, 1, 0.8, 1.5, 2.1, 0, WEISS, -14 }, { 0.72, 1, 0.8, -1.5, 2.1, 0, WEISS, 14 },
+		{ 0.72, 1.05, 0.8, 0.56, 3.1, 0, WEISS, -4 }, { 0.72, 1.05, 0.8, -0.56, 3.1, 0, WEISS, 4 },
+		{ 1.3, 0.9, 0.1, 0, 1.2, -0.45, f3(255, 150, 185) }, { 0.4, 0.5, 0.1, 0.56, 3.1, -0.45, f3(255, 150, 185) }, { 0.4, 0.5, 0.1, -0.56, 3.1, -0.45, f3(255, 150, 185) },
+	},
+	Welten = { -- Weltkugel aus Blöcken
+		{ 3.2, 1.9, 1.9, 0, 1.95, 0, f3(70, 160, 250) }, { 1.9, 3.2, 1.9, 0, 1.95, 0, f3(70, 160, 250) }, { 1.9, 1.9, 3.2, 0, 1.95, 0, f3(70, 160, 250) }, { 2.7, 2.7, 2.7, 0, 1.95, 0, f3(60, 145, 235) },
+		{ 1.1, 0.9, 0.3, 0.3, 2.5, -1.55, BLATT }, { 0.6, 0.8, 0.3, -0.5, 1.6, -1.55, BLATT }, { 1.3, 0.3, 1, 0.2, 3.5, 0, BLATT }, { 0.5, 0.9, 0.4, 1, 1.5, -1.25, BLATT }, { 0.3, 0.8, 1, 1.55, 2.1, 0, BLATT },
+	},
+	Geschenk = {
+		{ 2.5, 1.8, 2.5, 0, 1.3, 0, f3(255, 236, 245) }, { 2.9, 0.7, 2.9, 0, 2.5, 0, WEISS }, { 0.6, 1.9, 2.6, 0, 1.3, 0, f3(255, 70, 100) }, { 2.6, 1.9, 0.6, 0, 1.3, 0, f3(255, 70, 100) },
+		{ 0.6, 0.75, 3, 0, 2.5, 0, f3(255, 70, 100) }, { 3, 0.75, 0.6, 0, 2.5, 0, f3(255, 70, 100) }, { 1, 0.7, 0.5, 0.6, 3.2, 0, f3(255, 70, 100), 28 }, { 1, 0.7, 0.5, -0.6, 3.2, 0, f3(255, 70, 100), -28 },
+	},
+	Muenze = { { 0.6, 3.6, 3.6, 0, 1.95, 0, f3(240, 165, 30), 0, true }, { 0.7, 2.8, 2.8, 0, 1.95, 0, f3(255, 215, 80), 0, true }, { 0.5, 1.5, 0.2, 0, 1.95, -0.4, f3(240, 165, 30) }, { 1, 0.4, 0.2, 0, 2.5, -0.4, f3(240, 165, 30) } },
+	Muenzen = {
+		{ 0.5, 2.2, 2.2, 0.9, 1, 0.3, f3(240, 165, 30), 90, true }, { 0.5, 2.1, 2.1, 0.9, 1.55, 0.3, f3(255, 210, 75), 90, true }, { 0.5, 2.2, 2.2, 0.8, 2.1, 0.3, f3(240, 165, 30), 90, true }, { 0.5, 2.1, 2.1, 0.9, 2.65, 0.3, f3(255, 210, 75), 90, true },
+		{ 0.5, 2.2, 2.2, -1, 1, -0.4, f3(240, 165, 30), 90, true }, { 0.5, 2.1, 2.1, -1, 1.55, -0.4, f3(255, 210, 75), 90, true },
+	},
+	Blitz = { { 1, 1.9, 0.6, -0.35, 2.8, 0, GELB, 24 }, { 2, 0.7, 0.6, 0, 1.95, 0, GELB }, { 0.8, 1.9, 0.6, 0.35, 1.1, 0, GELB, 24 } },
+	Haken = { { 0.8, 1.7, 0.7, 0.85, 1.5, 0, f3(90, 235, 120), 45 }, { 0.8, 3, 0.7, -0.5, 2, 0, f3(90, 235, 120), -38 } },
+	Welt1 = { -- Bonbon
+		{ 2, 2, 1.6, 0, 1.95, 0, f3(255, 90, 150) }, { 0.5, 2.05, 1.65, 0, 1.95, 0, WEISS }, { 0.8, 1, 0.9, 1.35, 1.95, 0, f3(255, 190, 220) }, { 0.8, 1, 0.9, -1.35, 1.95, 0, f3(255, 190, 220) },
+		{ 0.5, 1.8, 1.2, 1.9, 1.95, 0, f3(255, 90, 150) }, { 0.5, 1.8, 1.2, -1.9, 1.95, 0, f3(255, 90, 150) },
+	},
+	Welt2 = { -- Palme
+		{ 3, 0.6, 2.4, 0, 0.4, 0, f3(235, 205, 140) }, { 0.55, 1.3, 0.55, 0.1, 1.2, 0, HOLZ }, { 0.5, 1.3, 0.5, -0.05, 2.2, 0, f3(175, 120, 78), 8 },
+		{ 1.9, 0.4, 0.8, 1, 3, 0, BLATT, -18 }, { 1.9, 0.4, 0.8, -1, 3, 0, BLATT, 18 }, { 0.8, 0.4, 1.9, 0, 3.05, -0.9, f3(60, 175, 75) }, { 1, 0.5, 1, 0, 3.25, 0, f3(110, 220, 110) }, { 0.45, 0.45, 0.45, 0.4, 2.65, -0.4, f3(100, 64, 42) },
+	},
+	Welt3 = { -- Schneemann
+		{ 2.1, 1.7, 2, 0, 1, 0, EIS }, { 1.6, 1.4, 1.6, 0, 2.5, 0, WEISS }, { 1.75, 0.35, 1.75, 0, 1.9, 0, f3(235, 60, 85) }, { 0.2, 0.3, 0.1, 0.35, 2.75, -0.82, DUNKEL }, { 0.2, 0.3, 0.1, -0.35, 2.75, -0.82, DUNKEL },
+		{ 0.25, 0.25, 0.7, 0, 2.45, -1.1, f3(255, 140, 40) }, { 2, 0.2, 2, 0, 3.25, 0, DUNKEL }, { 1.2, 0.7, 1.2, 0, 3.65, 0, f3(52, 54, 78) },
+	},
+	Welt4 = { -- Rakete
+		{ 1.3, 2, 1.3, 0, 1.8, 0, WEISS }, { 1.35, 0.3, 1.35, 0, 1.15, 0, f3(240, 60, 95) }, { 1, 0.5, 1, 0, 3, 0, f3(240, 60, 95) }, { 0.55, 0.5, 0.55, 0, 3.45, 0, f3(255, 100, 125) }, { 0.7, 0.7, 0.15, 0, 2.1, -0.68, f3(90, 215, 255) },
+		{ 0.5, 1, 0.3, 0.9, 0.95, 0, f3(240, 60, 95) }, { 0.5, 1, 0.3, -0.9, 0.95, 0, f3(240, 60, 95) }, { 0.8, 0.5, 0.8, 0, 0.5, 0, GELB }, { 0.5, 0.5, 0.5, 0, 0.1, 0, f3(255, 130, 50) },
+	},
+}
+local function bildKamera(v: any, hoch: number, weg: number)
+	v.BackgroundTransparency = 1
+	v.Ambient = f3(190, 190, 200)
+	v.LightColor = WEISS
+	v.LightDirection = Vector3.new(-1, -1, 1)
+	local kamera = Instance.new("Camera")
+	kamera.FieldOfView = 40
+	kamera.CFrame = CFrame.lookAt(Vector3.new(3.2, hoch + 1.65, -7.4) * Vector3.new(weg, 1, weg), Vector3.new(0, hoch, 0))
+	kamera.Parent = v
+	v.CurrentCamera = kamera
+end
+local function symbol(eltern: Instance, art: string, werte: { [string]: any }): ViewportFrame
+	local v = neu("ViewportFrame", eltern, werte)
+	v.Name = "Symbol"
+	bildKamera(v, 1.95, 1)
+	for _, s in SYMBOLE[art] do
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.Material = Enum.Material.SmoothPlastic
+		p.Size = Vector3.new(s[1], s[2], s[3])
+		p.Color = s[7]
+		p.CFrame = CFrame.new(s[4], s[5], s[6]) * CFrame.Angles(0, 0, math.rad(s[8] or 0))
+		if s[9] then
+			p.Shape = Enum.PartType.Cylinder
+			if s[8] == 0 then -- steht aufrecht und schaut nach vorne
+				p.CFrame *= CFrame.Angles(0, math.rad(90), 0)
+			end
+		end
+		p.Parent = v
+	end
+	return v
 end
 
 -- Alles wird auf kleinen Handys automatisch kleiner
@@ -186,27 +246,25 @@ local oben = neu("Frame", bild, {
 	Size = UDim2.fromOffset(440, 84), BackgroundTransparency = 1,
 })
 skalieren(oben)
-local balken = neu("Frame", oben, { Size = UDim2.fromOffset(440, 46), BackgroundColor3 = Color3.fromRGB(44, 26, 66), ClipsDescendants = true })
-rund(balken, 23)
-rand(balken, WEISS, 3)
+local balken = neu("Frame", oben, { Size = UDim2.fromOffset(440, 46), BackgroundColor3 = TAFEL, BackgroundTransparency = 0.1, ClipsDescendants = true })
+rund(balken, 10)
+rand(balken, DUNKEL, 4)
 local fuellung = neu("Frame", balken, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = PINK })
-rund(fuellung, 23)
-verlauf(fuellung, ColorSequence.new(WEISS, Color3.fromRGB(190, 180, 205)), 90)
-local schimmer = neu("Frame", balken, { Position = UDim2.fromOffset(24, 7), Size = UDim2.fromOffset(392, 7), BackgroundColor3 = WEISS, BackgroundTransparency = 0.72, ZIndex = 2 })
-rund(schimmer, 4)
+rund(fuellung, 10)
+kante(fuellung, 0.18)
 local balkenText = text(balken, "", 24, { Size = UDim2.fromScale(1, 1), ZIndex = 3, TextColor3 = WEISS })
-kontur(balkenText, LILA, 2)
+kontur(balkenText, DUNKEL, 2)
 local balkenBlase = neu("Frame", oben, { Position = UDim2.fromOffset(-22, -7), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = PINK, ZIndex = 4 })
 rund(balkenBlase, 30)
-rand(balkenBlase, WEISS, 3)
+rand(balkenBlase, DUNKEL, 4)
 verlauf(balkenBlase, ColorSequence.new(WEISS, Color3.fromRGB(195, 180, 210)), 60)
 local blasenGlanz = neu("Frame", balkenBlase, { Position = UDim2.fromOffset(13, 11), Size = UDim2.fromOffset(15, 15), BackgroundColor3 = WEISS, BackgroundTransparency = 0.15 })
 rund(blasenGlanz, 8)
 local hinweis = text(oben, "", 18, {
 	Position = UDim2.fromOffset(20, 54), Size = UDim2.fromOffset(400, 32), TextColor3 = WEISS,
-	BackgroundTransparency = 0.35, BackgroundColor3 = Color3.fromRGB(44, 26, 66),
+	BackgroundTransparency = 0.25, BackgroundColor3 = TAFEL,
 })
-rund(hinweis, 16)
+rund(hinweis, 8)
 
 -- Links: Münzen und Knöpfe --------------------------------------------------------------
 local links = neu("Frame", bild, {
@@ -214,64 +272,49 @@ local links = neu("Frame", bild, {
 	Size = UDim2.fromOffset(200, 280), BackgroundTransparency = 1,
 })
 skalieren(links)
-local muenzFeld = neu("Frame", links, { Size = UDim2.fromOffset(196, 56), BackgroundColor3 = Color3.fromRGB(70, 38, 104) })
-verlauf(muenzFeld, ColorSequence.new(WEISS, Color3.fromRGB(150, 130, 170)), 90)
-schatten(muenzFeld, 28, 7)
-rund(muenzFeld, 27)
-rand(muenzFeld, GOLD, 3)
-local muenze = neu("Frame", muenzFeld, { Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = GOLD })
-rund(muenze, 20)
-rand(muenze, Color3.fromRGB(205, 130, 20), 3)
-verlauf(muenze, ColorSequence.new(WEISS, Color3.fromRGB(235, 190, 150)), 60)
-local praegung = neu("Frame", muenze, { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromRGB(255, 226, 130) })
-rund(praegung, 11)
-rand(praegung, Color3.fromRGB(225, 155, 35), 2)
+local muenzFeld = neu("Frame", links, { Size = UDim2.fromOffset(196, 58), BackgroundColor3 = TAFEL, BackgroundTransparency = 0.08 })
+kante(muenzFeld, 0.1)
+rund(muenzFeld, 10)
+rand(muenzFeld, DUNKEL, 4)
+local muenze = symbol(muenzFeld, "Muenze", { Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(54, 54) })
 local muenzText = text(muenzFeld, "0", 31, { Position = UDim2.fromOffset(60, 0), Size = UDim2.fromOffset(120, 54), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 226, 110) })
-kontur(muenzText, LILA, 2.5)
+kontur(muenzText, DUNKEL, 2.5)
 -- Runder roter Punkt: hier gibt es etwas Neues
 local function punkt(eltern: Instance): Frame
 	local p = neu("Frame", eltern, { Name = "Punkt", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(86, 6), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromRGB(255, 50, 70), Visible = false, ZIndex = 5 })
-	rund(p, 15)
-	rand(p, WEISS, 3)
+	rund(p, 8)
+	rand(p, DUNKEL, 3)
 	text(p, "!", 23, { Size = UDim2.fromScale(1, 1), TextColor3 = WEISS, ZIndex = 6 })
 	return p
 end
-local function iconKnopf(name: string, zeichen: string, farbe: Color3, x: number, y: number): (TextButton, Frame)
+local function iconKnopf(name: string, art: string, farbe: Color3, x: number, y: number): (TextButton, Frame)
 	local k = knopf(links, name, 21, farbe, {
 		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(92, 92), TextYAlignment = Enum.TextYAlignment.Bottom,
 	})
-	rand(k, WEISS, 4)
-	schatten(k, 18, 7)
-	local schein = neu("Frame", k, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(46, 34), Size = UDim2.fromOffset(64, 64), BackgroundColor3 = WEISS, BackgroundTransparency = 0.72 })
-	rund(schein, 32)
-	local glanz = neu("Frame", k, { Position = UDim2.fromOffset(9, 5), Size = UDim2.fromOffset(74, 14), BackgroundColor3 = WEISS, BackgroundTransparency = 0.7 })
-	rund(glanz, 7)
-	text(k, zeichen, 52, { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(92, 62), TextColor3 = WEISS, ZIndex = 2 })
+	neu("UIPadding", k, { PaddingBottom = UDim.new(0, 9) })
+	symbol(k, art, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(46, 35), Size = UDim2.fromOffset(74, 70), ZIndex = 2 })
 	return k, punkt(k)
 end
-local ladenKnopf, ladenPunkt = iconKnopf("Laden", "🛒", GRUEN, 0, 76)
-local tiereKnopf, tierePunkt = iconKnopf("Tiere", "🐾", BLAU, 104, 76)
-local weltenKnopf, weltenPunkt = iconKnopf("Welten", "🌍", ORANGE, 0, 182)
-local geschenkKnopf, geschenkPunkt = iconKnopf("Geschenk", "🎁", PINK, 104, 182)
+local ladenKnopf, ladenPunkt = iconKnopf("Laden", "Laden", GRUEN, 0, 76)
+local tiereKnopf, tierePunkt = iconKnopf("Tiere", "Tiere", BLAU, 104, 76)
+local weltenKnopf, weltenPunkt = iconKnopf("Welten", "Welten", ORANGE, 0, 182)
+local geschenkKnopf, geschenkPunkt = iconKnopf("Geschenk", "Geschenk", PINK, 104, 182)
 
 -- Unten: der große Tipp-Knopf -----------------------------------------------------------
 local tippKnopf = knopf(bild, "TIPPEN!", 40, PINK, {
 	Name = "TippKnopf", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(280, 104),
 })
-rand(tippKnopf, WEISS, 5)
-local tippSchatten = schatten(tippKnopf, 20, 9)
-local tippGlanz = neu("Frame", tippKnopf, { Position = UDim2.fromOffset(14, 7), Size = UDim2.fromOffset(252, 20), BackgroundColor3 = WEISS, BackgroundTransparency = 0.68 })
-rund(tippGlanz, 10)
 skalieren(tippKnopf)
-skalieren(tippSchatten)
 
 -- Meldungen ---------------------------------------------------------------------------------
 local meldungText = text(bild, "", 24, {
 	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.82, 0), Size = UDim2.fromOffset(560, 50),
 	BackgroundTransparency = 0, BackgroundColor3 = GRUEN, TextColor3 = WEISS, Visible = false, ZIndex = 20,
 })
-rund(meldungText, 25)
-rand(meldungText, WEISS, 3)
+rund(meldungText, 10)
+rand(meldungText, DUNKEL, 4)
+kante(meldungText, 0.12)
+kontur(meldungText, DUNKEL, 2)
 skalieren(meldungText)
 local meldungNr = 0
 local function zeigeMeldung(inhalt: string, gut: boolean)
@@ -318,25 +361,23 @@ local function zeigeFenster(f: Frame?)
 	end
 end
 
-local function fenster(name: string, titel: string, zeichen: string): Frame
+local function fenster(name: string, titel: string, art: string, farbe: Color3): Frame
 	local f = neu("Frame", bild, {
 		Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 500),
-		BackgroundColor3 = CREME, Visible = false, ZIndex = 10, Active = true,
+		BackgroundColor3 = TAFEL, BackgroundTransparency = 0.05, Visible = false, ZIndex = 10, Active = true,
 	})
-	rund(f, 24)
-	rand(f, WEISS, 7)
+	rund(f, 12)
+	rand(f, DUNKEL, 6)
 	skalieren(f)
-	verlauf(f, ColorSequence.new(WEISS, Color3.fromRGB(226, 212, 244)), 90)
-	-- Kopfleiste mit Farbverlauf (oben rund, unten gerade)
-	local leistenFarbe = ColorSequence.new(Color3.fromRGB(255, 92, 168), Color3.fromRGB(124, 72, 220))
-	local kopf = neu("Frame", f, { Size = UDim2.fromOffset(760, 66), BackgroundColor3 = WEISS })
-	rund(kopf, 24)
-	verlauf(kopf, leistenFarbe, 0)
-	streifen(kopf, 24)
-	verlauf(neu("Frame", f, { Position = UDim2.fromOffset(0, 34), Size = UDim2.fromOffset(760, 32), BackgroundColor3 = WEISS }), leistenFarbe, 0)
-	text(f, zeichen, 34, { Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(50, 50), TextColor3 = WEISS })
+	kante(f, 0.014)
+	-- Kopfleiste (oben rund, unten gerade)
+	local kopf = neu("Frame", f, { Name = "Kopfleiste", Size = UDim2.fromOffset(760, 66), BackgroundColor3 = farbe })
+	rund(kopf, 12)
+	neu("Frame", f, { Name = "Kopfleiste", Position = UDim2.fromOffset(0, 40), Size = UDim2.fromOffset(760, 20), BackgroundColor3 = farbe })
+	neu("Frame", f, { Name = "Kopfleiste", Position = UDim2.fromOffset(0, 58), Size = UDim2.fromOffset(760, 8), BackgroundColor3 = farbe:Lerp(DUNKEL, 0.35) })
+	symbol(f, art, { Position = UDim2.fromOffset(10, 1), Size = UDim2.fromOffset(60, 58) })
 	local t = text(f, titel, 34, { Position = UDim2.fromOffset(76, 8), Size = UDim2.fromOffset(380, 50), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = WEISS })
-	kontur(t, LILA, 2.5)
+	kontur(t, DUNKEL, 2.5)
 	knopf(f, "X", 28, ROT, { Position = UDim2.fromOffset(700, 10), Size = UDim2.fromOffset(46, 46) }).Activated:Connect(function()
 		zeigeFenster(nil)
 	end)
@@ -344,26 +385,28 @@ local function fenster(name: string, titel: string, zeichen: string): Frame
 end
 
 -- Laden ------------------------------------------------------------------------------------------
-local laden = fenster("Laden", "Kaugummi-Laden", "🛒")
+local laden = fenster("Laden", "Kaugummi-Laden", "Laden", GRUEN)
 local liste = neu("ScrollingFrame", laden, {
 	Position = UDim2.fromOffset(24, 76), Size = UDim2.fromOffset(430, 400), BackgroundTransparency = 1,
-	CanvasSize = UDim2.fromOffset(0, #Config.Kaugummis * 78 + 4), ScrollBarThickness = 8, ScrollBarImageColor3 = LILA,
+	CanvasSize = UDim2.fromOffset(0, #Config.Kaugummis * 78 + 4), ScrollBarThickness = 8, ScrollBarImageColor3 = HELLGRAU,
 })
 ladenListe = liste
 type Zeile = { Knopf: TextButton, Nr: number }
 local zeilen: { Zeile } = {}
 for nr, k in Config.Kaugummis do
-	local z = neu("Frame", liste, { Position = UDim2.fromOffset(0, (nr - 1) * 78), Size = UDim2.fromOffset(412, 70), BackgroundColor3 = WEISS })
-	rund(z, 16)
-	rand(z, Color3.fromRGB(224, 208, 236), 2)
+	local z = neu("Frame", liste, { Position = UDim2.fromOffset(0, (nr - 1) * 78), Size = UDim2.fromOffset(412, 70), BackgroundColor3 = KARTE })
+	rund(z, 8)
+	rand(z, DUNKEL, 2)
+	kante(z, 0.07)
 	z.Position += UDim2.fromOffset(3, 3)
+	rund(neu("Frame", z, { Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = TAFEL }), 6)
 	local kugel = neu("Frame", z, { Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = k.Farbe })
 	rund(kugel, 24)
 	verlauf(kugel, ColorSequence.new(WEISS, Color3.fromRGB(180, 165, 195)), 60)
 	local glanz = neu("Frame", kugel, { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = WEISS, BackgroundTransparency = 0.2 })
 	rund(glanz, 6)
 	text(z, k.Name, 24, { Position = UDim2.fromOffset(74, 8), Size = UDim2.fromOffset(190, 30), TextXAlignment = Enum.TextXAlignment.Left })
-	text(z, Config.zahl(k.Platz) .. " Platz", 18, { Position = UDim2.fromOffset(74, 37), Size = UDim2.fromOffset(190, 24), TextColor3 = GRAU, TextXAlignment = Enum.TextXAlignment.Left })
+	text(z, Config.zahl(k.Platz) .. " Platz", 18, { Position = UDim2.fromOffset(74, 37), Size = UDim2.fromOffset(190, 24), TextColor3 = HELLGRAU, TextXAlignment = Enum.TextXAlignment.Left })
 	local b = knopf(z, "", 20, GRUEN, { Position = UDim2.fromOffset(272, 12), Size = UDim2.fromOffset(128, 46) })
 	b.Activated:Connect(function()
 		if nr == wert("KaugummiStufe") + 1 then
@@ -373,16 +416,18 @@ for nr, k in Config.Kaugummis do
 	table.insert(zeilen, { Knopf = b, Nr = nr })
 end
 
-local klickFeld = neu("Frame", laden, { Position = UDim2.fromOffset(474, 76), Size = UDim2.fromOffset(262, 400), BackgroundColor3 = WEISS })
-rund(klickFeld, 18)
-rand(klickFeld, Color3.fromRGB(224, 208, 236), 2)
-local blitz = neu("Frame", klickFeld, { Position = UDim2.fromOffset(21, 96), Size = UDim2.fromOffset(220, 118), BackgroundColor3 = Color3.fromRGB(255, 234, 244) })
-rund(blitz, 16)
-text(klickFeld, "⚡ Klick-Power", 26, { Position = UDim2.fromOffset(0, 20), Size = UDim2.fromOffset(262, 36) })
-local klickStufe = text(klickFeld, "", 20, { Position = UDim2.fromOffset(0, 60), Size = UDim2.fromOffset(262, 28), TextColor3 = GRAU })
-local klickJetzt = text(klickFeld, "", 56, { Position = UDim2.fromOffset(0, 108), Size = UDim2.fromOffset(262, 70), TextColor3 = PINK })
+local klickFeld = neu("Frame", laden, { Position = UDim2.fromOffset(474, 76), Size = UDim2.fromOffset(262, 400), BackgroundColor3 = KARTE })
+rund(klickFeld, 8)
+rand(klickFeld, DUNKEL, 2)
+kante(klickFeld, 0.014)
+local blitz = neu("Frame", klickFeld, { Position = UDim2.fromOffset(21, 96), Size = UDim2.fromOffset(220, 118), BackgroundColor3 = TAFEL })
+rund(blitz, 8)
+symbol(klickFeld, "Blitz", { Position = UDim2.fromOffset(18, 14), Size = UDim2.fromOffset(46, 46) })
+text(klickFeld, "Klick-Power", 28, { Position = UDim2.fromOffset(66, 20), Size = UDim2.fromOffset(180, 36), TextXAlignment = Enum.TextXAlignment.Left })
+local klickStufe = text(klickFeld, "", 20, { Position = UDim2.fromOffset(0, 60), Size = UDim2.fromOffset(262, 28), TextColor3 = HELLGRAU })
+local klickJetzt = text(klickFeld, "", 56, { Position = UDim2.fromOffset(0, 108), Size = UDim2.fromOffset(262, 70), TextColor3 = GOLD })
 text(klickFeld, "Luft pro Tipp", 20, { Position = UDim2.fromOffset(0, 178), Size = UDim2.fromOffset(262, 28) })
-local klickDanach = text(klickFeld, "", 20, { Position = UDim2.fromOffset(0, 244), Size = UDim2.fromOffset(262, 28), TextColor3 = GRUEN })
+local klickDanach = text(klickFeld, "", 20, { Position = UDim2.fromOffset(0, 244), Size = UDim2.fromOffset(262, 28), TextColor3 = Color3.fromRGB(110, 235, 140) })
 local klickKnopf = knopf(klickFeld, "", 24, GRUEN, { Position = UDim2.fromOffset(26, 306), Size = UDim2.fromOffset(210, 66) })
 klickKnopf.Activated:Connect(function()
 	kaufen:FireServer("Klick")
@@ -418,21 +463,13 @@ end
 -- Ein Tier als 3D-Bild in der Oberfläche
 local function tierBild(eltern: Instance, name: string, werte: { [string]: any }, gold: boolean?): ViewportFrame
 	local v = neu("ViewportFrame", eltern, werte)
-	v.BackgroundTransparency = 1
-	v.Ambient = Color3.fromRGB(190, 190, 200)
-	v.LightColor = WEISS
-	v.LightDirection = Vector3.new(-1, -1, 1)
+	bildKamera(v, 2.45, 1.16) -- so passen auch lange Ohren ins Bild
 	Tierbau.bauen(name, gold).Parent = v
-	local kamera = Instance.new("Camera")
-	kamera.FieldOfView = 40
-	kamera.CFrame = CFrame.lookAt(Vector3.new(3.2, 3.6, -7.4), Vector3.new(0, 1.95, 0))
-	kamera.Parent = v
-	v.CurrentCamera = kamera
 	return v
 end
 
 -- Rucksack mit Tieren --------------------------------------------------------------------------------
-local rucksack = fenster("Rucksack", "Meine Tiere", "🐾")
+local rucksack = fenster("Rucksack", "Meine Tiere", "Tiere", BLAU)
 local besteKnopf = knopf(rucksack, "Beste nehmen", 22, GRUEN, { Position = UDim2.fromOffset(506, 10), Size = UDim2.fromOffset(180, 46) })
 besteKnopf.Activated:Connect(function()
 	tierAktion:FireServer("Beste")
@@ -454,7 +491,7 @@ aufraeumKnopf.Activated:Connect(function() -- lässt schwache Tiere frei, erst n
 end)
 local tierFeld = neu("ScrollingFrame", rucksack, {
 	Position = UDim2.fromOffset(24, 76), Size = UDim2.fromOffset(716, 400), BackgroundTransparency = 1,
-	CanvasSize = UDim2.new(), ScrollBarThickness = 8, ScrollBarImageColor3 = LILA,
+	CanvasSize = UDim2.new(), ScrollBarThickness = 8, ScrollBarImageColor3 = HELLGRAU,
 })
 local leerText = text(rucksack, "Noch keine Tiere. Fang ein Ei in der Arena!", 24, { Position = UDim2.fromOffset(24, 220), Size = UDim2.fromOffset(712, 40) })
 
@@ -485,22 +522,20 @@ local function rucksackNeu()
 		local info = Config.Tiere[tier.Name]
 		local farbe = if tier.Gold then GOLD else Config.SeltenheitFarben[info.Seltenheit]
 		local spalte, reihe = (i - 1) % 4, (i - 1) // 4
-		local karte = neu("Frame", tierFeld, { Position = UDim2.fromOffset(6 + spalte * 176, 6 + reihe * 266), Size = UDim2.fromOffset(164, 254), BackgroundColor3 = farbe:Lerp(WEISS, 0.25) })
-		rund(karte, 18)
-		rand(karte, if tier.Dabei then Color3.fromRGB(70, 225, 110) else WEISS, 5)
-		verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(165, 150, 190)), 90)
-		streifen(karte, 18)
-		local schein = neu("Frame", karte, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(82, 62), Size = UDim2.fromOffset(108, 108), BackgroundColor3 = WEISS, BackgroundTransparency = 0.6 })
-		rund(schein, 54)
+		local karte = neu("Frame", tierFeld, { Position = UDim2.fromOffset(6 + spalte * 176, 6 + reihe * 266), Size = UDim2.fromOffset(164, 254), BackgroundColor3 = KARTE })
+		rund(karte, 10)
+		rand(karte, if tier.Dabei then Color3.fromRGB(90, 235, 120) else DUNKEL, 4)
+		kante(karte, 0.03)
+		rund(neu("Frame", karte, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(148, 108), BackgroundColor3 = farbe }), 6)
 		tierBild(karte, tier.Name, { Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(136, 122) }, tier.Gold)
 		if tier.Gold then
-			text(karte, "✨", 28, { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(34, 34) })
+			symbol(karte, "Muenze", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(34, 34) })
 		end
-		kontur(text(karte, tier.Name, 21, { Position = UDim2.fromOffset(0, 116), Size = UDim2.fromOffset(164, 26), TextColor3 = WEISS }), LILA, 2.5)
+		kontur(text(karte, tier.Name, 21, { Position = UDim2.fromOffset(0, 116), Size = UDim2.fromOffset(164, 26), TextColor3 = WEISS }), DUNKEL, 2.5)
 		local zeile = text(karte, (if tier.Gold then "Gold" else info.Seltenheit) .. "  +" .. math.round(Config.tierBonus(tier.Name, tier.Gold) * 100) .. "%", 16, {
-			Position = UDim2.fromOffset(14, 144), Size = UDim2.fromOffset(136, 24), TextColor3 = WEISS, BackgroundTransparency = 0, BackgroundColor3 = farbe:Lerp(LILA, 0.35),
+			Position = UDim2.fromOffset(14, 144), Size = UDim2.fromOffset(136, 24), TextColor3 = WEISS, BackgroundTransparency = 0, BackgroundColor3 = farbe:Lerp(DUNKEL, 0.45),
 		})
-		rund(zeile, 12)
+		rund(zeile, 6)
 		local b = knopf(karte, if tier.Dabei then "Dabei" else "Mitnehmen", 18, if tier.Dabei then GRUEN else BLAU, { Position = UDim2.fromOffset(10, 174), Size = UDim2.fromOffset(144, 32) })
 		b.Activated:Connect(function()
 			tierAktion:FireServer("Umschalten", tier.Id)
@@ -509,18 +544,18 @@ local function rucksackNeu()
 		-- Fünf gleiche Tiere werden zu einem goldenen
 		local genug = (gleiche[tier.Name] or 0) >= Config.TiereFuerGold
 		if not tier.Gold and genug then
-			local g = knopf(karte, "✨ Gold", 17, ORANGE, { Name = "GoldKnopf", Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(84, 32) })
+			local g = knopf(karte, "Gold", 17, ORANGE, { Name = "GoldKnopf", Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(84, 32) })
 			local fragen = false
 			g.Activated:Connect(function()
 				if fragen then
 					tierAktion:FireServer("Gold", tier.Id)
 				else
 					fragen = true
-					g.Text = Config.TiereFuerGold .. " ➜ 1?"
+					g.Text = Config.TiereFuerGold .. " zu 1?"
 				end
 			end)
 		elseif not tier.Gold then
-			text(karte, "✨ " .. gleiche[tier.Name] .. "/" .. Config.TiereFuerGold, 17, { Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(80, 32), TextColor3 = WEISS })
+			text(karte, "Gold " .. gleiche[tier.Name] .. "/" .. Config.TiereFuerGold, 17, { Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(80, 32), TextColor3 = WEISS })
 		end
 		local frei = knopf(karte, "Weg", 16, ROT, { Position = UDim2.fromOffset(100, 212), Size = UDim2.fromOffset(54, 32) })
 		local sicher = false
@@ -555,25 +590,25 @@ tierListe.OnClientEvent:Connect(function(tiere: { Tier })
 end)
 
 -- Welten -------------------------------------------------------------------------------------------
-local weltenBild = fenster("Welten", "Welten", "🌍")
+local weltenBild = fenster("Welten", "Welten", "Welten", ORANGE)
 local weltKnoepfe: { TextButton } = {}
 for nr, welt in Config.Welten do
-	local karte = neu("Frame", weltenBild, { Position = UDim2.fromOffset(20 + (nr - 1) * 182, 84), Size = UDim2.fromOffset(174, 394), BackgroundColor3 = welt.Farbe })
-	rund(karte, 20)
-	rand(karte, WEISS, 4)
-	verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(150, 130, 180)), 90)
-	streifen(karte, 20)
-	local kreis = neu("Frame", karte, { Position = UDim2.fromOffset(22, 22), Size = UDim2.fromOffset(130, 130), BackgroundColor3 = WEISS, BackgroundTransparency = 0.65 })
-	rund(kreis, 65)
-	text(karte, welt.Zeichen, 84, { Position = UDim2.fromOffset(0, 22), Size = UDim2.fromOffset(174, 130), TextColor3 = WEISS })
-	kontur(text(karte, welt.Name, 25, { Position = UDim2.fromOffset(0, 162), Size = UDim2.fromOffset(174, 34), TextColor3 = WEISS }), LILA, 2.5)
+	local karte = neu("Frame", weltenBild, { Position = UDim2.fromOffset(20 + (nr - 1) * 182, 84), Size = UDim2.fromOffset(174, 394), BackgroundColor3 = KARTE })
+	rund(karte, 10)
+	rand(karte, DUNKEL, 4)
+	kante(karte, 0.02)
+	local tafelBild = neu("Frame", karte, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(158, 144), BackgroundColor3 = welt.Farbe })
+	rund(tafelBild, 6)
+	kante(tafelBild, 0.05)
+	symbol(karte, "Welt" .. nr, { Position = UDim2.fromOffset(15, 10), Size = UDim2.fromOffset(144, 136) })
+	kontur(text(karte, welt.Name, 25, { Position = UDim2.fromOffset(0, 162), Size = UDim2.fromOffset(174, 34), TextColor3 = WEISS }), DUNKEL, 2.5)
 	local zeile = 0
 	for _, ei in Config.Eier do
 		if ei.Welt == nr then
 			local punkt = neu("Frame", karte, { Position = UDim2.fromOffset(18, 212 + zeile * 32), Size = UDim2.fromOffset(18, 24), BackgroundColor3 = ei.Farbe })
 			rund(punkt, 9)
-			rand(punkt, WEISS, 2)
-			kontur(text(karte, ei.Name, 17, { Position = UDim2.fromOffset(46, 210 + zeile * 32), Size = UDim2.fromOffset(124, 28), TextColor3 = WEISS, TextXAlignment = Enum.TextXAlignment.Left }), LILA, 1.5)
+			rand(punkt, DUNKEL, 2)
+			kontur(text(karte, ei.Name, 17, { Position = UDim2.fromOffset(46, 210 + zeile * 32), Size = UDim2.fromOffset(124, 28), TextColor3 = WEISS, TextXAlignment = Enum.TextXAlignment.Left }), DUNKEL, 1.5)
 			zeile += 1
 		end
 	end
@@ -606,30 +641,32 @@ weltFenster.OnClientEvent:Connect(function()
 end)
 
 -- Tägliches Geschenk -----------------------------------------------------------------------------------
-local geschenkBild = fenster("Geschenk", "Tägliches Geschenk", "🎁")
-type Tag = { Karte: Frame, Rand: UIStroke, Menge: TextLabel, Haken: TextLabel }
+local geschenkBild = fenster("Geschenk", "Tägliches Geschenk", "Geschenk", PINK)
+type Tag = { Karte: Frame, Rand: UIStroke, Menge: TextLabel, Haken: ViewportFrame }
 local tage: { Tag } = {}
 for tag in Config.Geschenke do
 	local letzter = tag == #Config.Geschenke
 	local spalte, reihe = (tag - 1) % 4, (tag - 1) // 4
 	local karte = neu("Frame", geschenkBild, {
 		Position = UDim2.fromOffset(24 + spalte * 180, 84 + reihe * 154), Size = UDim2.fromOffset(if letzter then 352 else 172, 144),
-		BackgroundColor3 = if letzter then Color3.fromRGB(165, 95, 240) else Color3.fromRGB(110, 190, 255),
+		BackgroundColor3 = if letzter then Color3.fromRGB(140, 84, 225) else KARTE,
 	})
-	rund(karte, 18)
-	local r_ = neu("UIStroke", karte, { Color = WEISS, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-	verlauf(karte, ColorSequence.new(WEISS, Color3.fromRGB(175, 160, 205)), 90)
-	streifen(karte, 18)
+	rund(karte, 10)
+	local r_ = neu("UIStroke", karte, { Color = DUNKEL, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	kante(karte, 0.05)
 	local mitte = if letzter then 352 else 172
-	kontur(text(karte, "Tag " .. tag, 20, { Position = UDim2.fromOffset(0, 6), Size = UDim2.fromOffset(mitte, 26), TextColor3 = WEISS }), LILA, 2)
-	text(karte, if letzter then "🪙 + 🥚" else (if tag >= 5 then "💰" else "🪙"), 52, { Position = UDim2.fromOffset(0, 32), Size = UDim2.fromOffset(mitte, 66), TextColor3 = WEISS })
+	kontur(text(karte, "Tag " .. tag, 20, { Position = UDim2.fromOffset(0, 6), Size = UDim2.fromOffset(mitte, 26), TextColor3 = WEISS }), DUNKEL, 2)
+	symbol(karte, if tag >= 5 then "Muenzen" else "Muenze", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(if letzter then 120 else 86, 30), Size = UDim2.fromOffset(84, 76) })
+	if letzter then
+		kontur(text(karte, "+", 40, { Position = UDim2.fromOffset(160, 44), Size = UDim2.fromOffset(32, 44) }), DUNKEL, 2.5)
+		tierBild(karte, "Katze", { Position = UDim2.fromOffset(190, 26), Size = UDim2.fromOffset(92, 84) })
+	end
 	local menge = text(karte, "", 21, { Position = UDim2.fromOffset(0, 104), Size = UDim2.fromOffset(mitte, 30), TextColor3 = Color3.fromRGB(255, 232, 120) })
-	kontur(menge, LILA, 2.5)
-	local haken = text(karte, "✅", 46, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(60, 60), Visible = false, ZIndex = 4 })
+	kontur(menge, DUNKEL, 2.5)
+	local haken = symbol(karte, "Haken", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(104, 104), Visible = false, ZIndex = 4 })
 	tage[tag] = { Karte = karte, Rand = r_, Menge = menge, Haken = haken }
 end
 local holKnopf = knopf(geschenkBild, "Abholen!", 30, GRUEN, { Name = "Abholen", Position = UDim2.fromOffset(240, 400), Size = UDim2.fromOffset(280, 76) })
-rand(holKnopf, WEISS, 4)
 holKnopf.Activated:Connect(function()
 	geschenk:FireServer()
 end)
@@ -640,7 +677,7 @@ local function geschenkNeu()
 		local fertig = tag < heute or (heute == 1 and not da)
 		t.Haken.Visible = fertig
 		t.Menge.Text = "+" .. Config.zahl(Config.geschenkMuenzen(tag, wert("Platz"))) .. (if tag == #tage then " + Tier" else "")
-		t.Rand.Color = if tag == heute and da then GOLD else WEISS
+		t.Rand.Color = if tag == heute and da then GOLD else DUNKEL
 		t.Rand.Thickness = if tag == heute and da then 7 else 4
 	end
 	holKnopf.Text = if da then "Abholen!" else "Morgen wieder!"
@@ -668,12 +705,12 @@ local eiBild = neu("Frame", bild, {
 	Name = "EiBild", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.42, 0), Size = UDim2.fromOffset(250, 300),
 	BackgroundColor3 = WEISS, Visible = false, ZIndex = 8, ClipsDescendants = true,
 })
-rund(eiBild, 26)
-rand(eiBild, WEISS, 7)
+rund(eiBild, 12)
+rand(eiBild, DUNKEL, 6)
 skalieren(eiBild)
 -- Großer Schriftzug, wenn ein legendäres Tier kommt
 local jubel = text(bild, "LEGENDÄR!", 84, { Name = "Jubel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(700, 110), TextColor3 = Color3.fromRGB(255, 205, 50), Visible = false, ZIndex = 17 })
-kontur(jubel, LILA, 6)
+kontur(jubel, DUNKEL, 6)
 skalieren(jubel)
 local eiGrund = neu("UIGradient", eiBild, { Color = ColorSequence.new(WEISS), Rotation = 90 })
 local eiNr = 0
@@ -686,7 +723,7 @@ local function zeigeTier(eiName: string, tierName: string, gleich: boolean?)
 		end
 	end
 	local sorte = Eibau.finden(eiName)
-	eiGrund.Color = ColorSequence.new(sorte.Farbe:Lerp(WEISS, 0.45), sorte.Farbe:Lerp(LILA, 0.35))
+	eiGrund.Color = ColorSequence.new(sorte.Farbe:Lerp(WEISS, 0.45), sorte.Farbe:Lerp(DUNKEL, 0.35))
 	eiBild.Visible = true
 
 	local ei = neu("ViewportFrame", eiBild, {
@@ -704,7 +741,7 @@ local function zeigeTier(eiName: string, tierName: string, gleich: boolean?)
 				Rotation = if i % 2 == 0 then 42 else -42, BackgroundColor3 = WEISS, ZIndex = 3,
 			})
 			rund(riss, 3)
-			rand(riss, sorte.Farbe:Lerp(LILA, 0.55), 2)
+			rand(riss, sorte.Farbe:Lerp(DUNKEL, 0.55), 2)
 			riss.Name = "Riss"
 		end
 		ton(0.8 + i * 0.1)
@@ -721,7 +758,7 @@ local function zeigeTier(eiName: string, tierName: string, gleich: boolean?)
 
 	local info = Config.Tiere[tierName]
 	local strahl = Config.SeltenheitFarben[info.Seltenheit]
-	eiGrund.Color = ColorSequence.new(strahl:Lerp(WEISS, 0.5), strahl:Lerp(LILA, 0.35))
+	eiGrund.Color = ColorSequence.new(strahl:Lerp(WEISS, 0.5), strahl:Lerp(DUNKEL, 0.35))
 	Effekte.strahlen(eiBild, 125, 108, 460, strahl:Lerp(WEISS, 0.75))
 	local schein = neu("Frame", eiBild, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(125, 108), Size = UDim2.fromOffset(170, 170), BackgroundColor3 = WEISS, BackgroundTransparency = 0.5 })
 	rund(schein, 85)
@@ -736,12 +773,13 @@ local function zeigeTier(eiName: string, tierName: string, gleich: boolean?)
 		TweenService:Create(jubel, TweenInfo.new(0.7, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 		Effekte.konfetti(bild, 0.5, 0.4, 520, 60, GOLD)
 	end
-	kontur(text(eiBild, tierName .. "!", 30, { Position = UDim2.fromOffset(0, 200), Size = UDim2.fromOffset(250, 40), TextColor3 = WEISS }), LILA, 3)
+	kontur(text(eiBild, tierName .. "!", 30, { Position = UDim2.fromOffset(0, 200), Size = UDim2.fromOffset(250, 40), TextColor3 = WEISS }), DUNKEL, 3)
 	local zeile = text(eiBild, info.Seltenheit .. "  +" .. math.round(info.Bonus * 100) .. "%", 21, {
 		Position = UDim2.fromOffset(28, 246), Size = UDim2.fromOffset(194, 38), TextColor3 = WEISS, BackgroundTransparency = 0, BackgroundColor3 = strahl,
 	})
-	rund(zeile, 19)
-	rand(zeile, WEISS, 3)
+	rund(zeile, 8)
+	rand(zeile, DUNKEL, 3)
+	kontur(zeile, DUNKEL, 1.5)
 	task.wait(if legende then 2.4 else 1.6)
 	jubel.Visible = false
 	if nr == eiNr then
@@ -754,7 +792,7 @@ local function fliegText(inhalt: string, farbe: Color3, groesse: number)
 	local x = 0.5 + (math.random() - 0.5) * 0.3
 	local t = text(bild, inhalt, groesse, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.62), Size = UDim2.fromOffset(300, 50),
-		TextColor3 = farbe, TextStrokeColor3 = LILA, TextStrokeTransparency = 0, ZIndex = 5,
+		TextColor3 = farbe, TextStrokeColor3 = DUNKEL, TextStrokeTransparency = 0, ZIndex = 5,
 	})
 	local tween = TweenService:Create(t, TweenInfo.new(0.7), { Position = UDim2.fromScale(x, 0.45), TextTransparency = 1, TextStrokeTransparency = 1 })
 	tween.Completed:Connect(function()
@@ -886,7 +924,8 @@ local welt = Instance.new("Folder")
 welt.Name = "BlasenUndTiere"
 welt.Parent = workspace
 
-type Anzeige = { Blase: Part, Glanz: { Part }, Platzen: ParticleEmitter, Luft: number, Groesse: number, Stoss: number, Tiere: { Model }, Lider: { { BasePart } }, Liste: string }
+type Bein = { Teil: BasePart, Ort: CFrame, Huefte: CFrame, Takt: number }
+type Anzeige = { Blase: Part, Glanz: { Part }, Platzen: ParticleEmitter, Luft: number, Groesse: number, Stoss: number, Tiere: { Model }, Lider: { { BasePart } }, Beine: { { Bein } }, Lief: boolean, Liste: string }
 local anzeigen: { [Player]: Anzeige } = {}
 
 local function neueAnzeige(): Anzeige
@@ -921,7 +960,7 @@ local function neueAnzeige(): Anzeige
 	platzen.SpreadAngle = Vector2.new(180, 180)
 	platzen.LightEmission = 0.5
 	platzen.Parent = b
-	return { Glanz = glanz, Platzen = platzen, Luft = 0, Blase = b, Groesse = 0.1, Stoss = 0, Tiere = {}, Lider = {}, Liste = "" }
+	return { Glanz = glanz, Platzen = platzen, Luft = 0, Blase = b, Groesse = 0.1, Stoss = 0, Tiere = {}, Lider = {}, Beine = {}, Lief = false, Liste = "" }
 end
 
 local function anzeigeWeg(spieler: Player)
@@ -968,9 +1007,9 @@ local function neuesEi(info: EiInfo): ArenaEi
 		Name = "EiSchild", Size = UDim2.fromScale(7, 2.6), StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0), MaxDistance = 90, LightInfluence = 0,
 	})
 	local oben_ = text(schild, sorte.Name, 20, { Size = UDim2.fromScale(1, 0.5), TextScaled = true, TextColor3 = WEISS })
-	kontur(oben_, LILA, 2)
+	kontur(oben_, DUNKEL, 2)
 	local unten = text(schild, Config.zahl(sorte.Preis) .. " Luft", 20, { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), TextScaled = true })
-	kontur(unten, LILA, 2)
+	kontur(unten, DUNKEL, 2)
 	return { Modell = modell, Ring = ring, Ort = info.Ort, Preis = sorte.Preis, Schrift = unten, Geboren = os.clock() }
 end
 
@@ -1104,11 +1143,19 @@ RunService.RenderStepped:Connect(function(dt: number)
 			for _, m in a.Tiere do
 				m:Destroy()
 			end
-			a.Tiere, a.Lider = {}, {}
+			a.Tiere, a.Lider, a.Beine = {}, {}, {}
 			if namen ~= "" then
 				for i, name in string.split(namen, ",") do
 					local gold = string.sub(name, 1, 1) == "*" -- ein Stern davor heißt golden
 					local m = Tierbau.bauen(if gold then string.sub(name, 2) else name, gold)
+					local beine: { Bein } = {}
+					for _, p in m:GetChildren() do
+						if p.Name == "Bein" and p:IsA("BasePart") then -- vorne links und hinten rechts laufen im gleichen Takt
+							local ort = p.CFrame
+							table.insert(beine, { Teil = p, Ort = ort, Huefte = CFrame.new(ort.X, 0.8, if ort.Z < 0.5 then -0.25 else 1.25), Takt = if (ort.X > 0) == (ort.Z > 0.5) then 1 else -1 })
+						end
+					end
+					table.insert(a.Beine, beine)
 					m:PivotTo(wurzel.CFrame * CFrame.new(plaetze[i] or Vector3.new(0, 0, 8)))
 					m.Parent = welt
 					table.insert(a.Tiere, m)
@@ -1142,7 +1189,15 @@ RunService.RenderStepped:Connect(function(dt: number)
 			else
 				m:PivotTo(jetzt:Lerp(soll, weich))
 			end
+			if laeuft or a.Lief then -- die Beine schwingen; beim Anhalten stellen sie sich wieder gerade hin
+				local lage = m:GetPivot()
+				local schwung = if laeuft then math.sin(zeit * 14 + i) * 0.7 else 0
+				for _, b in a.Beine[i] do
+					b.Teil.CFrame = lage * b.Huefte * CFrame.Angles(schwung * b.Takt, 0, 0) * b.Huefte:Inverse() * b.Ort
+				end
+			end
 		end
+		a.Lief = laeuft
 	end
 end)
 
